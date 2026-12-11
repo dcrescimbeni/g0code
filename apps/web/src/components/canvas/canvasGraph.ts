@@ -19,6 +19,16 @@ export type CanvasSlice = {
 
 export const wholeCard = { kind: "whole_card" } as const;
 export const CARD_WIDTH = 384;
+export const CARD_SIZE_LIMITS: Record<
+  CanvasNode["kind"],
+  { readonly minWidth: number; readonly minHeight: number }
+> = {
+  prompt: { minWidth: 300, minHeight: 176 },
+  response: { minWidth: 280, minHeight: 160 },
+  diff: { minWidth: 300, minHeight: 180 },
+  image: { minWidth: 220, minHeight: 160 },
+  zettel: { minWidth: 280, minHeight: 160 },
+};
 export const CANVAS_SLICE_DRAG_TYPE = "application/x-t3-canvas-slice";
 
 export function makeCanvasNode(

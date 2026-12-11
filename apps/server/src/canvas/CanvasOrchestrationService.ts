@@ -127,11 +127,11 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
 }
 
 function nextPosition(prompt: CanvasNode, nodes: ReadonlyArray<CanvasNode>) {
-  const x = prompt.position.x + 560;
+  const x = prompt.position.x + (prompt.width ?? 384) + 176;
   let y = prompt.position.y;
   const height = 420;
   for (const node of nodes.toSorted((a, b) => a.position.y - b.position.y)) {
-    const nodeHeight = estimatedNodeHeight(node.kind);
+    const nodeHeight = node.height ?? estimatedNodeHeight(node.kind);
     if (
       !node.collapsed &&
       !node.tuckedIntoNodeId &&

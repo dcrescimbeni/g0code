@@ -1,19 +1,32 @@
-import type { CanvasNodeId } from "@t3tools/contracts";
-import { Handle, Position } from "@xyflow/react";
+import type { CanvasNode, CanvasNodeId } from "@t3tools/contracts";
+import { Handle, NodeResizeControl, Position, ResizeControlVariant } from "@xyflow/react";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
-import { useCanvas } from "../canvasContext";
+import { useCanvas, type CanvasResizeDirection } from "../canvasContext";
+import { CARD_SIZE_LIMITS } from "../canvasGraph";
+
+const EDGE_CONTROLS = [
+  { position: "left", direction: "horizontal" },
+  { position: "right", direction: "horizontal" },
+  { position: "top", direction: "vertical" },
+  { position: "bottom", direction: "vertical" },
+] as const;
+
+const CORNER_CONTROLS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
 
 export function CanvasCard({
   children,
   label,
   actions,
   nodeId,
+  kind,
   selected,
+  explicitHeight = false,
   input = false,
   contextSource = false,
   output = true,
@@ -24,7 +37,9 @@ export function CanvasCard({
   label: ReactNode;
   actions?: ReactNode;
   nodeId: CanvasNodeId;
+  kind: CanvasNode["kind"];
   selected: boolean;
+  explicitHeight?: boolean;
   input?: boolean;
   contextSource?: boolean;
   output?: boolean;
@@ -32,14 +47,75 @@ export function CanvasCard({
   changesOutput?: boolean;
 }) {
   const gt = useGT();
-  const { canEdit, deleteNode, nodesById, runningNodes, tuckedPromptsById } = useCanvas();
+  const {
+    canEdit,
+    deleteNode,
+    nodesById,
+    runningNodes,
+    tuckedPromptsById,
+    onNodeResizeStart,
+    onNodeResize,
+    onNodeResizeEnd,
+    resetNodeHeight,
+  } = useCanvas();
   const hasHiddenCards =
     nodesById.get(nodeId)?.zettelChildNodeIds?.length || tuckedPromptsById.has(nodeId);
+  const canResize = canEdit && !runningNodes.has(nodeId);
+  const limits = CARD_SIZE_LIMITS[kind];
+
+  const handleDoubleClick = (event: MouseEvent) => {
+    if (!canResize || !explicitHeight) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(".react-flow__resize-control.top, .react-flow__resize-control.bottom")
+    ) {
+      event.stopPropagation();
+      void resetNodeHeight(nodeId);
+    }
+  };
+
   return (
     <article
       data-selected={selected || undefined}
-      className="rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary"
+      onDoubleClick={handleDoubleClick}
+      className={cn(
+        "rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
+        explicitHeight && "flex h-full flex-col",
+      )}
     >
+      {canResize && (
+        <>
+          {EDGE_CONTROLS.map(({ position, direction }) => (
+            <NodeResizeControl
+              key={position}
+              nodeId={nodeId}
+              position={position}
+              variant={ResizeControlVariant.Line}
+              resizeDirection={direction}
+              minWidth={limits.minWidth}
+              minHeight={limits.minHeight}
+              onResizeStart={() => onNodeResizeStart(nodeId)}
+              onResize={() => onNodeResize(nodeId)}
+              onResizeEnd={(_event, params) => onNodeResizeEnd(nodeId, direction, params)}
+            />
+          ))}
+          {CORNER_CONTROLS.map((position) => (
+            <NodeResizeControl
+              key={position}
+              nodeId={nodeId}
+              position={position}
+              variant={ResizeControlVariant.Handle}
+              minWidth={limits.minWidth}
+              minHeight={limits.minHeight}
+              onResizeStart={() => onNodeResizeStart(nodeId)}
+              onResize={() => onNodeResize(nodeId)}
+              onResizeEnd={(_event, params) =>
+                onNodeResizeEnd(nodeId, "both" satisfies CanvasResizeDirection, params)
+              }
+            />
+          ))}
+        </>
+      )}
       {input && (
         <Handle
           type="target"
@@ -64,7 +140,7 @@ export function CanvasCard({
       )}
       <header
         data-canvas-card-header
-        className="flex min-h-10 items-center justify-between gap-2 rounded-t-xl border-b border-border bg-muted/35 px-3 py-1"
+        className="flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b border-border bg-muted/35 px-3 py-1"
       >
         <div className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</div>
         <div

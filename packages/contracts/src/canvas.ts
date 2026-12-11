@@ -122,6 +122,7 @@ export const CanvasNode = Schema.Struct({
   kind: CanvasNodeKind,
   position: CanvasPosition,
   width: Schema.optionalKey(Schema.Number),
+  height: Schema.optionalKey(Schema.Number),
   collapsed: Schema.optionalKey(Schema.Boolean),
   tuckedIntoNodeId: Schema.optionalKey(CanvasNodeId),
   title: Schema.optionalKey(Schema.String),

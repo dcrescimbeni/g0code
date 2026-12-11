@@ -289,9 +289,11 @@ function DiffVersion({
 export const DiffNode = memo(function DiffNode({
   data: { card },
   selected,
+  height,
 }: NodeProps<FlowCanvasNode>) {
   const canvas = useCanvas();
   const gt = useGT();
+  const hasHeight = height !== undefined;
   const [inspected, setInspected] = useState<number>();
   const [restoring, setRestoring] = useState(false);
   const versions = card.diffVersions ?? [];
@@ -303,7 +305,9 @@ export const DiffNode = memo(function DiffNode({
     <CanvasCard
       label={card.title ?? <T>Diff</T>}
       nodeId={card.id}
+      kind="diff"
       selected={selected || canvas.selectedSlices.some(({ nodeId }) => nodeId === card.id)}
+      explicitHeight={hasHeight}
       input
       contextSource={canPull}
       changesInput
@@ -326,8 +330,11 @@ export const DiffNode = memo(function DiffNode({
       }
     >
       <div
-        // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves patch scrolling and selection to the card.
-        className="nodrag nopan nowheel max-h-128 overflow-auto"
+        className={cn(
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves patch scrolling and selection to the card.
+          "nodrag nopan nowheel overflow-auto",
+          hasHeight ? "min-h-0 flex-1" : "max-h-128",
+        )}
       >
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
           {versions.map(({ version: number }) => (

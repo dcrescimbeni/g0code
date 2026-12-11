@@ -32,6 +32,7 @@ import {
   type NodeTypes,
   type OnNodesChange,
   type ReactFlowProps,
+  type ResizeParams,
 } from "@xyflow/react";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
@@ -70,6 +71,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import {
   CanvasContext,
   canvasSliceKey,
+  type CanvasResizeDirection,
   type FlowCanvasEdge,
   type FlowCanvasNode,
 } from "./canvasContext";
@@ -103,13 +105,32 @@ const EDGE_TYPES = { canvasArrow: CanvasArrowEdge } satisfies EdgeTypes;
 const DELETE_KEYS = ["Backspace", "Delete"];
 const ARROW_MARKER = { type: MarkerType.ArrowClosed, width: 16, height: 16 };
 const HIDDEN_ATTRIBUTION = { hideAttribution: true };
-const POSITION_SAVE_DELAY = 160;
+const LAYOUT_SAVE_DELAY = 160;
 
 type Position = CanvasNode["position"];
-type NodeView = Pick<FlowCanvasNode, "selected" | "measured" | "dragging"> & {
+type LayoutPatch = {
   position?: Position;
+  width?: number;
+  height?: number | null;
+};
+type NodeView = Pick<FlowCanvasNode, "selected" | "measured" | "dragging" | "resizing"> & {
+  position?: Position;
+  width?: number;
+  height?: number;
 };
 type CanvasFlowProps = ReactFlowProps<FlowCanvasNode, FlowCanvasEdge>;
+
+function mergeNodeLayout(node: CanvasNode, patch: LayoutPatch, updatedAt: string): CanvasNode {
+  const { height: previousHeight, ...withoutHeight } = node;
+  const nextHeight = patch.height === null ? undefined : (patch.height ?? previousHeight);
+  return {
+    ...withoutHeight,
+    position: patch.position ?? node.position,
+    ...(patch.width !== undefined ? { width: patch.width } : {}),
+    ...(nextHeight !== undefined ? { height: nextHeight } : {}),
+    updatedAt,
+  };
+}
 
 function isImage(file: File) {
   return classifyComposerAttachmentFile(file) === "image";
@@ -183,8 +204,9 @@ function CanvasSurface({
   const sidebar = useSidebar();
   const surface = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const queuedPositions = useRef(new Map<CanvasNodeId, Position>());
-  const positionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
+  const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const resizingNodes = useRef(new Map<CanvasNodeId, boolean>());
   const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
@@ -301,6 +323,7 @@ function CanvasSurface({
     data: { card },
     position: card.position,
     width: card.width ?? CARD_WIDTH,
+    ...(card.height !== undefined ? { height: card.height } : {}),
     dragHandle: "[data-canvas-card-header]",
     draggable: canEdit && !runningNodes.has(card.id),
     ...nodeViews.get(card.id),
@@ -349,42 +372,60 @@ function CanvasSurface({
     return false;
   };
 
-  const flushPositions = useStableCallback(async () => {
-    clearTimeout(positionTimer.current);
-    const pending = [...queuedPositions.current];
-    queuedPositions.current.clear();
+  const flushLayout = useStableCallback(async () => {
+    clearTimeout(layoutTimer.current);
+    const pending = [...queuedLayout.current];
+    queuedLayout.current.clear();
     if (pending.length === 0) return;
-    const upsertNodes = pending.flatMap(([id, position]) => {
+    const updatedAt = new Date().toISOString();
+    const upsertNodes = pending.flatMap(([id, patch]) => {
       const node = nodesById.get(id);
-      return node && !runningNodes.has(id)
-        ? [{ ...node, position, updatedAt: new Date().toISOString() }]
-        : [];
+      return node && !runningNodes.has(id) ? [mergeNodeLayout(node, patch, updatedAt)] : [];
     });
     if (upsertNodes.length > 0) await save({ upsertNodes });
     setNodeViews((current) => {
       const next = new Map(current);
-      for (const [id, position] of pending) {
+      for (const [id, patch] of pending) {
         const view = next.get(id);
-        if (view?.position !== position) continue;
-        const { position: _position, ...rest } = view;
-        next.set(id, rest);
+        if (!view) continue;
+        const nextView = { ...view };
+        if (patch.position !== undefined && nextView.position === patch.position) {
+          delete nextView.position;
+        }
+        if (patch.width !== undefined && nextView.width === patch.width) {
+          delete nextView.width;
+        }
+        if (
+          patch.height === null ||
+          (patch.height !== undefined && nextView.height === patch.height)
+        ) {
+          delete nextView.height;
+        }
+        next.set(id, nextView);
       }
       return next;
     });
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes the final drag position if the user leaves before its save timer fires
+  const scheduleLayoutSave = () => {
+    clearTimeout(layoutTimer.current);
+    layoutTimer.current = setTimeout(() => {
+      void flushLayout();
+    }, LAYOUT_SAVE_DELAY);
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes the final drag/resize geometry if the user leaves before its save timer fires
   useEffect(
     () => () => {
-      void flushPositions();
+      void flushLayout();
     },
-    [flushPositions],
+    [flushLayout],
   );
 
   const rollbackDiff = useStableCallback(
     async (input: Omit<CanvasRollbackDiffInput, "canvasId">) => {
       if (!canRollback || runningNodes.has(input.nodeId)) return false;
-      await flushPositions();
+      await flushLayout();
       const result = await rollbackDiffCommand({
         environmentId,
         input: { canvasId: board.id, ...input },
@@ -398,7 +439,7 @@ function CanvasSurface({
   const collapseSelection = useStableCallback(async () => {
     if (!showCollapse || !canCollapseSelection || collapsing) return;
     setCollapsing(true);
-    await flushPositions();
+    await flushLayout();
     const result = await collapseZettelCommand({
       environmentId,
       input: { canvasId: board.id, nodeIds: selectedNodeIds },
@@ -412,7 +453,7 @@ function CanvasSurface({
 
   const expandZettel = useStableCallback(async (zettelNodeId: CanvasNodeId) => {
     if (!canExpandZettel) return false;
-    await flushPositions();
+    await flushLayout();
     const result = await expandZettelCommand({
       environmentId,
       input: { canvasId: board.id, zettelNodeId },
@@ -443,7 +484,7 @@ function CanvasSurface({
     )
       return false;
     await promptSaves.current.get(prompt.id);
-    await flushPositions();
+    await flushLayout();
     const newest = flow.getNode(prompt.id)?.data.card ?? prompt;
     return save({
       upsertNodes: [
@@ -464,6 +505,71 @@ function CanvasSurface({
     return save({ upsertNodes: [{ ...prompt, updatedAt: new Date().toISOString() }] });
   });
 
+  const onNodeResizeStart = useStableCallback((nodeId: CanvasNodeId) => {
+    resizingNodes.current.set(nodeId, false);
+  });
+
+  const onNodeResize = useStableCallback((nodeId: CanvasNodeId) => {
+    resizingNodes.current.set(nodeId, true);
+  });
+
+  const onNodeResizeEnd = useStableCallback(
+    (nodeId: CanvasNodeId, direction: CanvasResizeDirection, params: ResizeParams) => {
+      const didResize = resizingNodes.current.get(nodeId) === true;
+      resizingNodes.current.delete(nodeId);
+      if (!didResize || !canEdit || runningNodes.has(nodeId)) return;
+      if (params.width <= 0 || params.height <= 0) return;
+      const position: Position = { x: params.x, y: params.y };
+      const width = direction !== "vertical" ? Math.round(params.width) : undefined;
+      const height = direction !== "horizontal" ? Math.round(params.height) : undefined;
+      setNodeViews((current) => {
+        const next = new Map(current);
+        const view = next.get(nodeId) ?? {};
+        next.set(nodeId, {
+          ...view,
+          position,
+          ...(width !== undefined ? { width } : {}),
+          ...(height !== undefined ? { height } : {}),
+          resizing: false,
+        });
+        return next;
+      });
+      const existing = queuedLayout.current.get(nodeId);
+      queuedLayout.current.set(nodeId, {
+        ...existing,
+        position,
+        ...(width !== undefined ? { width } : {}),
+        ...(height !== undefined ? { height } : {}),
+      });
+      scheduleLayoutSave();
+    },
+  );
+
+  const resetNodeHeight = useStableCallback(async (nodeId: CanvasNodeId) => {
+    if (!canEdit || runningNodes.has(nodeId)) return false;
+    const node = nodesById.get(nodeId);
+    if (!node) return false;
+    const existing = queuedLayout.current.get(nodeId);
+    if (existing) {
+      queuedLayout.current.set(nodeId, { ...existing, height: null });
+      await flushLayout();
+      return true;
+    }
+    setNodeViews((current) => {
+      const view = current.get(nodeId);
+      if (!view || view.height === undefined) return current;
+      const next = new Map(current);
+      const { height: _height, ...rest } = view;
+      next.set(nodeId, rest);
+      return next;
+    });
+    if (node.height === undefined) return true;
+    const { height: _height, ...withoutHeight } = node;
+    return save({
+      upsertNodes: [{ ...withoutHeight, updatedAt: new Date().toISOString() }],
+    });
+  });
+
   const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
     (changes) => {
       const batch = [...changes].filter(
@@ -480,7 +586,22 @@ function CanvasSurface({
               next.set(change.id, { ...view, selected: change.selected });
               break;
             case "dimensions":
-              if (change.dimensions) next.set(change.id, { ...view, measured: change.dimensions });
+              if (change.resizing === true && change.dimensions) {
+                next.set(change.id, {
+                  ...view,
+                  resizing: true,
+                  ...(change.setAttributes === true || change.setAttributes === "width"
+                    ? { width: Math.round(change.dimensions.width) }
+                    : {}),
+                  ...(change.setAttributes === true || change.setAttributes === "height"
+                    ? { height: Math.round(change.dimensions.height) }
+                    : {}),
+                });
+              } else if (change.resizing === false) {
+                next.set(change.id, { ...view, resizing: false });
+              } else if (change.dimensions) {
+                next.set(change.id, { ...view, measured: change.dimensions });
+              }
               break;
             case "position":
               if (change.position) {
@@ -499,24 +620,37 @@ function CanvasSurface({
         if (change.type !== "position" || !change.position || !canEdit) continue;
         const card = nodesById.get(change.id as CanvasNodeId);
         if (!card || runningNodes.has(card.id)) continue;
+        const isResizePosition =
+          resizingNodes.current.has(card.id) ||
+          batch.some(
+            (other) =>
+              other.id === change.id && other.type === "dimensions" && other.resizing !== undefined,
+          );
+        if (isResizePosition) continue;
         if (change.dragging) {
-          queuedPositions.current.delete(card.id);
+          const existing = queuedLayout.current.get(card.id);
+          if (existing) {
+            const { position: _position, ...rest } = existing;
+            if (rest.width === undefined && rest.height === undefined) {
+              queuedLayout.current.delete(card.id);
+            } else {
+              queuedLayout.current.set(card.id, rest);
+            }
+          }
         } else {
-          queuedPositions.current.set(card.id, change.position);
-          clearTimeout(positionTimer.current);
-          positionTimer.current = setTimeout(() => {
-            void flushPositions();
-          }, POSITION_SAVE_DELAY);
+          const existing = queuedLayout.current.get(card.id);
+          queuedLayout.current.set(card.id, { ...existing, position: change.position });
+          scheduleLayoutSave();
         }
       }
     },
   );
 
   const occupied = () =>
-    flow.getNodes().map(({ id, position, measured, width }) => ({
+    flow.getNodes().map(({ id, position, measured, width, height }) => ({
       ...position,
       width: measured?.width ?? width ?? CARD_WIDTH,
-      height: measured?.height ?? flow.getInternalNode(id)?.measured.height ?? 360,
+      height: measured?.height ?? height ?? flow.getInternalNode(id)?.measured.height ?? 360,
     }));
 
   const viewportCenter = useStableCallback(() => {
@@ -599,15 +733,18 @@ function CanvasSurface({
       const write = async () => {
         const newest = flow.getNode(id)?.data.card ?? node;
         if (runningNodes.has(id)) return false;
+        const pendingLayout = queuedLayout.current.get(id);
+        const updatedAt = new Date().toISOString();
+        const base = pendingLayout ? mergeNodeLayout(newest, pendingLayout, updatedAt) : newest;
         return save({
           upsertNodes: [
             {
-              ...newest,
+              ...base,
               ...(changes.promptText === undefined ? {} : { promptText: changes.promptText }),
               ...(changes.modelSelection === undefined
                 ? {}
                 : { modelSelection: changes.modelSelection }),
-              updatedAt: new Date().toISOString(),
+              updatedAt,
             },
           ],
         });
@@ -624,7 +761,7 @@ function CanvasSurface({
   const runPrompt = useStableCallback(
     async (promptNodeId: CanvasNodeId, promptText: string, modelSelection: ModelSelection) => {
       await promptSaves.current.get(promptNodeId);
-      await flushPositions();
+      await flushLayout();
       const result = await dispatch({
         environmentId,
         input: {
@@ -808,6 +945,10 @@ function CanvasSurface({
         savePrompt,
         runPrompt,
         pinTrace,
+        onNodeResizeStart,
+        onNodeResize,
+        onNodeResizeEnd,
+        resetNodeHeight,
       }}
     >
       <WorkspacePageHeader electron={isElectron} className="border-b">

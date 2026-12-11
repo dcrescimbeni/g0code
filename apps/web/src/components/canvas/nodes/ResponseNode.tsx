@@ -26,9 +26,11 @@ const GRIPS: Record<CanvasAstBlockNode["type"], string> = {
 export const ResponseNode = memo(function ResponseNode({
   data: { card },
   selected,
+  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
+  const hasHeight = height !== undefined;
   const [hideUnpulled, setHideUnpulled] = useState(false);
   const [restoringCode, setRestoringCode] = useState(false);
   const [hovered, setHovered] = useState<readonly string[]>([]);
@@ -75,7 +77,9 @@ export const ResponseNode = memo(function ResponseNode({
     <CanvasCard
       label={card.title ?? <T>Response</T>}
       nodeId={card.id}
+      kind="response"
       selected={selected || slices.length > 0}
+      explicitHeight={hasHeight}
       input
       contextSource
       changesInput
@@ -106,8 +110,11 @@ export const ResponseNode = memo(function ResponseNode({
       }
     >
       <div
-        // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection and wheel scrolling to the card.
-        className="nodrag nopan nowheel max-h-128 overflow-auto rounded-b-xl"
+        className={cn(
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection and wheel scrolling to the card.
+          "nodrag nopan nowheel overflow-auto rounded-b-xl",
+          hasHeight ? "min-h-0 flex-1" : "max-h-128",
+        )}
       >
         {card.runError && (
           <p className="px-4 pt-3 text-sm text-destructive" role="alert">

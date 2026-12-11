@@ -6,6 +6,7 @@ import { memo } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { AttachmentImage } from "~/components/media/AttachmentImage";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
 import { useCanvas, type FlowCanvasNode } from "../canvasContext";
 import { wholeCard } from "../canvasGraph";
@@ -14,9 +15,11 @@ import { CanvasCard } from "./CanvasCard";
 export const ImageNode = memo(function ImageNode({
   data: { card },
   selected,
+  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
+  const hasHeight = height !== undefined;
   const asset = useAssetUrlState(
     canvas.environmentId,
     card.imageAttachmentId ? { _tag: "attachment", attachmentId: card.imageAttachmentId } : null,
@@ -28,7 +31,9 @@ export const ImageNode = memo(function ImageNode({
     <CanvasCard
       label={<T>Image</T>}
       nodeId={card.id}
+      kind="image"
       selected={selected || canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
+      explicitHeight={hasHeight}
       contextSource
       actions={
         canvas.canEdit && (
@@ -39,10 +44,15 @@ export const ImageNode = memo(function ImageNode({
         )
       }
     >
-      <figure className="overflow-hidden rounded-b-xl">
+      <figure
+        className={cn("overflow-hidden rounded-b-xl", hasHeight && "flex min-h-0 flex-1 flex-col")}
+      >
         <button
           type="button"
-          className="grid w-full place-items-center bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className={cn(
+            "grid w-full place-items-center bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            hasHeight && "min-h-0 flex-1 overflow-hidden",
+          )}
           aria-label={gt`Select image ${{ name }}`}
           aria-pressed={canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
           disabled={!canvas.canEdit}
@@ -55,7 +65,7 @@ export const ImageNode = memo(function ImageNode({
               mimeType={card.imageMimeType}
               alt={name}
               draggable={false}
-              className="max-h-80 w-full object-contain"
+              className={cn("w-full object-contain", hasHeight ? "h-full" : "max-h-80")}
             />
           ) : (
             <span className="p-4 text-sm text-muted-foreground">
@@ -63,7 +73,9 @@ export const ImageNode = memo(function ImageNode({
             </span>
           )}
         </button>
-        <figcaption className="truncate px-3 py-2 text-xs text-muted-foreground">{name}</figcaption>
+        <figcaption className="shrink-0 truncate px-3 py-2 text-xs text-muted-foreground">
+          {name}
+        </figcaption>
       </figure>
     </CanvasCard>
   );

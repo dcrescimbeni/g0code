@@ -7,6 +7,7 @@ import ChatMarkdown from "~/components/ChatMarkdown";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { cn } from "~/lib/utils";
 
 import { useCanvas, type FlowCanvasNode } from "../canvasContext";
 import { wholeCard } from "../canvasGraph";
@@ -15,9 +16,11 @@ import { CanvasCard } from "./CanvasCard";
 export const ZettelNode = memo(function ZettelNode({
   data: { card },
   selected,
+  height,
 }: NodeProps<FlowCanvasNode>) {
   const canvas = useCanvas();
   const gt = useGT();
+  const hasHeight = height !== undefined;
   const [draft, setDraft] = useState<string>();
   const [expanding, setExpanding] = useState(false);
   const count = card.zettelChildNodeIds?.length ?? 0;
@@ -31,12 +34,16 @@ export const ZettelNode = memo(function ZettelNode({
   };
 
   const expandOnDoubleClick = (event: MouseEvent) => {
-    if (event.target instanceof Element && event.target.closest("input, button, a")) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("input, button, a, .react-flow__resize-control")
+    )
+      return;
     void expand();
   };
 
   return (
-    <div onDoubleClick={expandOnDoubleClick}>
+    <div className={cn(hasHeight && "h-full")} onDoubleClick={expandOnDoubleClick}>
       <CanvasCard
         label={
           canvas.canEdit ? (
@@ -76,7 +83,9 @@ export const ZettelNode = memo(function ZettelNode({
           )
         }
         nodeId={card.id}
+        kind="zettel"
         selected={selected}
+        explicitHeight={hasHeight}
         input
         contextSource
         actions={
@@ -110,8 +119,11 @@ export const ZettelNode = memo(function ZettelNode({
         }
       >
         <div
-          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves editing and scrolling to the card.
-          className="nodrag nopan nowheel max-h-96 space-y-3 overflow-auto p-3"
+          className={cn(
+            // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves editing and scrolling to the card.
+            "nodrag nopan nowheel space-y-3 overflow-auto p-3",
+            hasHeight ? "min-h-0 flex-1" : "max-h-96",
+          )}
         >
           {card.zettelSummary && (
             <div className="text-sm">

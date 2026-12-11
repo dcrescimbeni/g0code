@@ -9,7 +9,7 @@ import type {
   ProjectId,
 } from "@t3tools/contracts";
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
-import type { Edge, Node } from "@xyflow/react";
+import type { Edge, Node, ResizeParams } from "@xyflow/react";
 import { useGT } from "gt-react";
 import { createContext, use } from "react";
 
@@ -20,6 +20,8 @@ import type { CanvasSlice } from "./canvasGraph";
 
 export type FlowCanvasNode = Node<{ card: CanvasNode }, CanvasNode["kind"]>;
 export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
+
+export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 
 export const CanvasContext = createContext<{
   environmentId: EnvironmentId;
@@ -62,6 +64,14 @@ export const CanvasContext = createContext<{
     selection: ModelSelection,
   ) => Promise<string | null>;
   pinTrace: (nodeId: CanvasNodeId, title: string, markdown: string) => Promise<boolean>;
+  onNodeResizeStart: (nodeId: CanvasNodeId) => void;
+  onNodeResize: (nodeId: CanvasNodeId) => void;
+  onNodeResizeEnd: (
+    nodeId: CanvasNodeId,
+    direction: CanvasResizeDirection,
+    params: ResizeParams,
+  ) => void;
+  resetNodeHeight: (nodeId: CanvasNodeId) => Promise<boolean>;
 } | null>(null);
 
 export function useCanvas() {

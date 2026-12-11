@@ -331,7 +331,7 @@ describe("CanvasOrchestrationService", () => {
       const sql = yield* SqlClient.SqlClient;
       const created = yield* service.create({ projectId, title: " Ideas " });
       const canvasId = created.board.id;
-      const first = card(canvasId, "first", "Start here");
+      const first = { ...card(canvasId, "first", "Start here"), width: 520, height: 340 };
       const second = card(canvasId, "second", "Follow up", 420);
       const wired = pull(canvasId, first.id, second.id);
       const graph = yield* service.saveGraph({
@@ -341,6 +341,7 @@ describe("CanvasOrchestrationService", () => {
         upsertEdges: [wired],
       });
       expect(graph.revision).toBe(created.revision + 1);
+      expect(graph.nodes[0]).toMatchObject({ width: 520, height: 340 });
       expect(yield* repository.get(canvasId)).toEqual(graph);
       expect(yield* service.rename({ canvasId, title: "Revised ideas" })).toMatchObject({
         title: "Revised ideas",

@@ -8,6 +8,7 @@ import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
+import { cn } from "~/lib/utils";
 import { useEnvironmentThread } from "~/state/threads";
 
 import { useCanvas, useCanvasSelectorLabel, type FlowCanvasNode } from "../canvasContext";
@@ -17,6 +18,7 @@ import { CanvasCard } from "./CanvasCard";
 export const PromptNode = memo(function PromptNode({
   data: { card },
   selected,
+  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
@@ -27,6 +29,7 @@ export const PromptNode = memo(function PromptNode({
   const [error, setError] = useState<string | null>(null);
   const prompt = draft ?? card.promptText ?? "";
   const selection = model ?? card.modelSelection ?? canvas.defaultModelSelection;
+  const hasHeight = height !== undefined;
   const incoming = canvas.incomingById.get(card.id) ?? [];
   const source = hotResumeSource(incoming, canvas.nodesById);
   const backing = useEnvironmentThread(canvas.environmentId, source?.backingThreadId ?? null);
@@ -73,16 +76,21 @@ export const PromptNode = memo(function PromptNode({
         </Badge>
       }
       nodeId={card.id}
+      kind="prompt"
       selected={selected}
+      explicitHeight={hasHeight}
       input
       changesOutput
     >
       <div
-        // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow uses these classes to keep editing gestures inside the card.
-        className="nodrag nopan space-y-3 p-3"
+        className={cn(
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow uses these classes to keep editing gestures inside the card.
+          "nodrag nopan space-y-3 p-3",
+          hasHeight && "flex min-h-0 flex-1 flex-col",
+        )}
       >
         {incoming.length > 0 && (
-          <ul className="flex flex-wrap gap-1">
+          <ul className="flex shrink-0 flex-wrap gap-1">
             {incoming.map((edge) => (
               <li
                 key={edge.id}
@@ -107,7 +115,7 @@ export const PromptNode = memo(function PromptNode({
         )}
         <div
           // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow keeps wheel events in the prompt editor.
-          className="nowheel"
+          className={cn("nowheel", hasHeight && "min-h-0 flex-1 overflow-auto")}
         >
           <Textarea
             size="sm"
@@ -135,7 +143,7 @@ export const PromptNode = memo(function PromptNode({
             }}
           />
         </div>
-        <footer className="flex items-center justify-between gap-2">
+        <footer className="flex shrink-0 items-center justify-between gap-2">
           {selection ? (
             <ProviderModelPicker
               environmentId={canvas.environmentId}
@@ -175,7 +183,7 @@ export const PromptNode = memo(function PromptNode({
           </div>
         </footer>
         {error || card.runError ? (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="shrink-0 text-xs text-destructive">
             {error ?? card.runError}
           </p>
         ) : null}
