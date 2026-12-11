@@ -1,3 +1,4 @@
+import * as CanvasOrchestrationService from "./canvas/CanvasOrchestrationService.ts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -2114,6 +2115,7 @@ export const layerWsRpc = (
       const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
       const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
       const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+      const canvas = yield* CanvasOrchestrationService.CanvasOrchestrationService;
       const nativeChildWork = yield* NativeChildWorkQuery.NativeChildWorkQuery;
       const keybindings = yield* Keybindings.Keybindings;
       const featureFlags = yield* FeatureFlags.FeatureFlags;
@@ -2677,6 +2679,17 @@ export const layerWsRpc = (
       );
 
       const handlers = ServerWsRpcGroup.of({
+        [WS_METHODS.canvasList]: canvas.list,
+        [WS_METHODS.canvasGet]: canvas.get,
+        [WS_METHODS.canvasSubscribe]: canvas.subscribe,
+        [WS_METHODS.canvasCreate]: canvas.create,
+        [WS_METHODS.canvasRename]: canvas.rename,
+        [WS_METHODS.canvasDelete]: canvas.remove,
+        [WS_METHODS.canvasSaveGraph]: canvas.saveGraph,
+        [WS_METHODS.canvasRunPrompt]: canvas.runPrompt,
+        [WS_METHODS.canvasRollbackDiff]: canvas.rollbackDiff,
+        [WS_METHODS.canvasCollapseToZettel]: canvas.collapseToZettel,
+        [WS_METHODS.canvasExpandZettel]: canvas.expandZettel,
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
         [WS_METHODS.issuesComments]: (input) => issues.comments(input),

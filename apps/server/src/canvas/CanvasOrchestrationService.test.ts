@@ -1,0 +1,668 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  CanvasEdgeId,
+  ChatAttachmentId,
+  CanvasNodeId,
+  type CanvasEdge,
+  type CanvasId,
+  type CanvasNode,
+  type CanvasRunPromptResult,
+  CheckpointId,
+  CheckpointRef,
+  CheckpointScopeId,
+  EventId,
+  MessageId,
+  NodeId,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
+  type OrchestrationV2StoredEvent,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import { createPendingAttachmentId } from "../attachmentStore.ts";
+import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
+import * as ServerConfig from "../config.ts";
+import { emptyProjection } from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as CanvasRepository from "../persistence/CanvasRepository.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
+import * as Canvas from "./CanvasOrchestrationService.ts";
+
+const projectId = ProjectId.make("canvas-project");
+const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "test-model" };
+const time = DateTime.makeUnsafe("2026-12-11T00:00:00Z");
+const timestamp = DateTime.formatIso(time);
+const fence = "\x60\x60\x60";
+
+function projection(threadId: ThreadId) {
+  return emptyProjection({
+    id: EventId.make(threadId + ":created"),
+    threadId,
+    occurredAt: time,
+    type: "thread.created",
+    payload: {
+      id: threadId,
+      projectId,
+      title: "Canvas turn",
+      providerInstanceId: modelSelection.instanceId,
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+      forkedFrom: null,
+      createdBy: "user",
+      creationSource: "web",
+      createdAt: time,
+      updatedAt: time,
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      deletedAt: null,
+    },
+  });
+}
+
+function makeFixture() {
+  const replies: Array<{ markdown: string; file?: string; read?: string }> = [];
+  const launches: ThreadLaunch.ThreadLaunchInput[] = [];
+  const sends: ThreadManagement.ThreadManagementSendInput[] = [];
+  const rollbacks: Array<{ threadId: ThreadId; checkpointId: CheckpointId }> = [];
+  const runs = new Map<ThreadId, ReadonlyArray<OrchestrationV2Run>>();
+  const stored: OrchestrationV2StoredEvent[] = [];
+
+  const start = (threadId: ThreadId, messageId: MessageId): OrchestrationV2Run => {
+    const previous = runs.get(threadId) ?? [];
+    const ordinal = previous.length + 1;
+    const id = RunId.make(threadId + ":run:" + ordinal);
+    const nodeId = NodeId.make(id + ":node");
+    const run: OrchestrationV2Run = {
+      id,
+      threadId,
+      ordinal,
+      providerInstanceId: modelSelection.instanceId,
+      modelSelection,
+      providerThreadId: null,
+      userMessageId: messageId,
+      rootNodeId: nodeId,
+      activeAttemptId: null,
+      status: "completed",
+      requestedAt: time,
+      startedAt: time,
+      completedAt: time,
+      checkpointId: null,
+      contextHandoffId: null,
+    };
+    runs.set(threadId, [...previous, run]);
+    const reply = replies.shift() ?? { markdown: "Done." };
+    const base = { threadId, runId: id, nodeId, occurredAt: time };
+    const events: OrchestrationV2DomainEvent[] = [
+      {
+        ...base,
+        id: EventId.make(id + ":message"),
+        type: "message.updated",
+        payload: {
+          id: MessageId.make(id + ":answer"),
+          threadId,
+          runId: id,
+          nodeId,
+          role: "assistant",
+          createdBy: "agent",
+          creationSource: "provider",
+          text: reply.markdown,
+          attachments: [],
+          streaming: false,
+          createdAt: time,
+          updatedAt: time,
+        },
+      },
+      ...(reply.read
+        ? [
+            {
+              ...base,
+              id: EventId.make(id + ":search"),
+              type: "turn-item.updated" as const,
+              payload: {
+                id: TurnItemId.make(id + ":search"),
+                type: "file_search" as const,
+                threadId,
+                nodeId,
+                runId: id,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 1,
+                status: "completed" as const,
+                title: null,
+                startedAt: time,
+                completedAt: time,
+                updatedAt: time,
+                results: [{ fileName: reply.read }],
+              },
+            },
+          ]
+        : []),
+      { ...base, id: EventId.make(id + ":completed"), type: "run.updated", payload: run },
+      {
+        ...base,
+        id: EventId.make(id + ":checkpoint"),
+        type: "checkpoint.captured",
+        payload: {
+          id: CheckpointId.make(id + ":checkpoint"),
+          threadId,
+          scopeId: CheckpointScopeId.make(threadId + ":scope"),
+          nodeId,
+          runId: id,
+          parentCheckpointId: null,
+          ordinalWithinScope: ordinal,
+          appRunOrdinal: ordinal,
+          ref: CheckpointRef.make("refs/checkpoints/" + id),
+          status: "ready",
+          files: reply.file
+            ? [{ path: reply.file, kind: "modified", additions: ordinal, deletions: 0 }]
+            : [],
+          capturedAt: time,
+        },
+      },
+    ];
+    for (const event of events)
+      stored.push({ sequence: stored.length + 1, commandId: null, event });
+    return run;
+  };
+
+  const layer = Canvas.layer.pipe(
+    Layer.provideMerge(CanvasRepository.layer),
+    Layer.provideMerge(Sqlite.layerMemory),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.mock(ThreadLaunch.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.sync(() => {
+              launches.push(input);
+              const threadId = input.threadId ?? ThreadId.make("thread:" + launches.length);
+              const run = start(
+                threadId,
+                input.initialMessage?.messageId ?? MessageId.make("initial"),
+              );
+              return {
+                threadId,
+                projection: { ...projection(threadId), runs: [run] },
+                resumed: false,
+              };
+            }),
+        }),
+        Layer.mock(ThreadManagement.ThreadManagementService)({
+          getThreadRecords: (threadId) =>
+            Effect.sync(() => ({
+              ...projection(threadId),
+              runs: runs.get(threadId) ?? [],
+            })),
+          getThreadEventSequence: () => Effect.sync(() => stored.length),
+          sendToThread: (input) =>
+            Effect.sync(() => {
+              sends.push(input);
+              const run = start(input.threadId, input.messageId);
+              return {
+                dispatch: { sequence: stored.length, storedEvents: [] },
+                message: {
+                  id: input.messageId,
+                  threadId: input.threadId,
+                  runId: run.id,
+                  nodeId: null,
+                  role: "user",
+                  createdBy: "user",
+                  creationSource: "web",
+                  text: input.text,
+                  attachments: input.attachments,
+                  streaming: false,
+                  createdAt: time,
+                  updatedAt: time,
+                },
+                run,
+                turnItem: null,
+                delivery: "started",
+              } as const;
+            }),
+          streamStoredEventsFrom: (inlet) =>
+            Stream.suspend(() =>
+              Stream.fromIterable(
+                stored.filter(
+                  ({ sequence, event }) =>
+                    sequence > (inlet?.afterSequence ?? 0) &&
+                    (inlet?.threadId === undefined || event.threadId === inlet.threadId),
+                ),
+              ),
+            ),
+          dispatch: (command) =>
+            Effect.sync(() => {
+              if (command.type === "checkpoint.rollback") rollbacks.push(command);
+              return { sequence: stored.length, storedEvents: [] };
+            }),
+        }),
+        Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({
+          getFullThreadDiff: ({ threadId, toTurnCount }) =>
+            Effect.succeed({
+              threadId,
+              fromTurnCount: 0,
+              toTurnCount,
+              diff: "diff --git a/src/main.ts b/src/main.ts\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n",
+            }),
+        }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-canvas-test-" }),
+      ),
+    ),
+    Layer.provideMerge(NodeServices.layer),
+  );
+  return { layer, replies, launches, sends, rollbacks };
+}
+
+function card(canvasId: CanvasId, id: string, promptText: string, x = 0): CanvasNode {
+  return {
+    id: CanvasNodeId.make(id),
+    canvasId,
+    kind: "prompt",
+    promptText,
+    position: { x, y: 0 },
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+function pull(
+  canvasId: CanvasId,
+  sourceNodeId: CanvasNodeId,
+  targetNodeId: CanvasNodeId,
+  selector?: CanvasEdge["selector"],
+): CanvasEdge {
+  return {
+    id: CanvasEdgeId.make(sourceNodeId + ">" + targetNodeId),
+    canvasId,
+    sourceNodeId,
+    targetNodeId,
+    edgeKind: "context",
+    ...(selector === undefined ? {} : { selector }),
+  };
+}
+
+const settle = Effect.fn("test.settleCanvasTurn")(function* (
+  service: Canvas.CanvasOrchestrationService["Service"],
+  started: CanvasRunPromptResult,
+) {
+  const canvasId = started.snapshot.board.id;
+  return yield* service.subscribe({ canvasId }).pipe(
+    Stream.filter((event) => event.type === "snapshot"),
+    Stream.map((event) => event.snapshot),
+    Stream.filter((snapshot) =>
+      snapshot.edges.some(
+        (edge) => edge.id === started.edgeId && edge.toolSummary?.status !== "running",
+      ),
+    ),
+    Stream.runHead,
+    Effect.map((result) => {
+      if (result._tag !== "Some") throw new Error("Canvas turn did not settle");
+      return result.value;
+    }),
+  );
+});
+
+describe("CanvasOrchestrationService", () => {
+  it.effect("persists graph state, revisions, rename, and cascading deletion", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const repository = yield* CanvasRepository.CanvasRepository;
+      const sql = yield* SqlClient.SqlClient;
+      const created = yield* service.create({ projectId, title: " Ideas " });
+      const canvasId = created.board.id;
+      const first = card(canvasId, "first", "Start here");
+      const second = card(canvasId, "second", "Follow up", 420);
+      const wired = pull(canvasId, first.id, second.id);
+      const graph = yield* service.saveGraph({
+        canvasId,
+        viewport: { x: -32, y: 90, zoom: 0.75 },
+        upsertNodes: [first, second],
+        upsertEdges: [wired],
+      });
+      expect(graph.revision).toBe(created.revision + 1);
+      expect(yield* repository.get(canvasId)).toEqual(graph);
+      expect(yield* service.rename({ canvasId, title: "Revised ideas" })).toMatchObject({
+        title: "Revised ideas",
+        nodeCount: 2,
+        viewport: { x: -32, y: 90, zoom: 0.75 },
+      });
+      expect((yield* service.list({ projectId })).boards.map(({ id }) => id)).toEqual([canvasId]);
+      expect(yield* service.saveGraph({ canvasId, deleteNodeIds: [first.id] })).toMatchObject({
+        nodes: [second],
+        edges: [],
+      });
+      expect(yield* service.remove({ canvasId })).toEqual({ deleted: true });
+      expect(yield* sql`SELECT id FROM canvas_nodes WHERE canvas_id = ${canvasId}`).toEqual([]);
+      expect(yield* Effect.flip(service.get({ canvasId }))).toMatchObject({
+        _tag: "CanvasNotFoundError",
+      });
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
+  it.effect("resumes one whole response once and scopes sibling branches and fan-in", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const root = card(canvasId, "root", "Fix the stream");
+      yield* service.saveGraph({ canvasId, upsertNodes: [root] });
+      fixture.replies.push({
+        markdown: "## Stream\n\nPicked paragraph.\n\nUnpulled paragraph.",
+        read: "src/worker.ts",
+      });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+      expect(run.dispatchMode).toBe("FRESH_SCOPED_SESSION");
+      expect(run.snapshot.nodes.find(({ id }) => id === run.targetNodeId)?.runStatus).toBe(
+        "running",
+      );
+      const final = yield* settle(service, run);
+      expect(final.edges.find(({ id }) => id === run.edgeId)?.toolSummary).toMatchObject({
+        status: "completed",
+        totalCalls: 1,
+        filesRead: ["src/worker.ts"],
+      });
+
+      const linear = card(canvasId, "linear", "Continue");
+      const branch = card(canvasId, "branch", "Alternate");
+      const sliced = card(canvasId, "sliced", "Explore only this");
+      const fanin = card(canvasId, "fanin", "Combine");
+      yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [linear, branch, sliced, fanin],
+        upsertEdges: [
+          pull(canvasId, run.targetNodeId, linear.id, { kind: "whole_card" }),
+          pull(canvasId, run.targetNodeId, branch.id, { kind: "whole_card" }),
+          pull(canvasId, run.targetNodeId, sliced.id, {
+            kind: "markdown_blocks",
+            blockIds: ["p-1"],
+          }),
+          pull(canvasId, run.targetNodeId, fanin.id),
+          pull(canvasId, root.id, fanin.id),
+        ],
+      });
+      const resumed = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: linear.id,
+        modelSelection,
+      });
+      expect(resumed).toMatchObject({ dispatchMode: "RESUME_HOT_SESSION", threadId: run.threadId });
+      expect(
+        resumed.snapshot.nodes.find(({ id }) => id === run.targetNodeId)?.nativeRefConsumed,
+      ).toBe(true);
+      yield* settle(service, resumed);
+      for (const prompt of [branch, sliced, fanin]) {
+        const result = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
+        expect(result.dispatchMode).toBe("FRESH_SCOPED_SESSION");
+        yield* settle(service, result);
+      }
+      expect(fixture.sends.map(({ text }) => text)).toEqual(["Continue"]);
+      const scoped = fixture.launches[2]?.initialMessage?.text;
+      expect(scoped).toContain('Root Prompt: "Fix the stream" &gt; Stream');
+      expect(scoped).toContain("Picked paragraph.");
+      expect(scoped).toContain(
+        "Upstream turn inspected: src/worker.ts (read directly if relevant).",
+      );
+      expect(scoped).not.toContain("Unpulled paragraph.");
+      expect(fixture.launches[3]?.initialMessage?.text).toContain('index="2"');
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
+  it.effect(
+    "updates a targeted standalone code block and rolls back without altering adjacent blocks",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const { board } = yield* service.create({ projectId });
+        const canvasId = board.id;
+        const root = card(canvasId, "root", "Show an example");
+        const edit = card(canvasId, "edit", "Make it return 2");
+        yield* service.saveGraph({ canvasId, upsertNodes: [root, edit] });
+        const v1 = fence + "ts\nreturn 1;\n" + fence;
+        const v2 = fence + "ts\nreturn 2;\n" + fence;
+        fixture.replies.push({ markdown: "Intro.\n\n" + v1 + "\n\nAfter." }, { markdown: v2 });
+        const original = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: root.id,
+          modelSelection,
+        });
+        yield* settle(service, original);
+        yield* service.saveGraph({
+          canvasId,
+          upsertEdges: [
+            pull(canvasId, original.targetNodeId, edit.id, {
+              kind: "markdown_blocks",
+              blockIds: ["code-1"],
+            }),
+          ],
+        });
+        const changed = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: edit.id,
+          modelSelection,
+        });
+        const updated = yield* settle(service, changed);
+        expect(updated.nodes.some(({ id }) => id === changed.targetNodeId)).toBe(false);
+        expect(updated.edges.find(({ id }) => id === changed.edgeId)).toMatchObject({
+          targetNodeId: original.targetNodeId,
+          edgeKind: "changes",
+          producedCodeBlockId: "code-1",
+          producedCodeVersion: 2,
+        });
+        expect(updated.nodes.find(({ id }) => id === original.targetNodeId)).toMatchObject({
+          markdown: "Intro.\n\n" + v2 + "\n\nAfter.",
+        });
+        const restored = yield* service.rollbackDiff({
+          canvasId,
+          nodeId: original.targetNodeId,
+          codeBlockId: "code-1",
+          version: 1,
+        });
+        const response = restored.nodes.find(({ id }) => id === original.targetNodeId);
+        expect(response?.markdown).toBe("Intro.\n\n" + v1 + "\n\nAfter.");
+        expect(response?.parsedBlocks?.[1]).toMatchObject({
+          activeCodeVersion: 1,
+          codeVersions: [
+            { version: 1, markdown: v1 },
+            { version: 2, markdown: v2 },
+          ],
+        });
+        expect(fixture.rollbacks).toEqual([]);
+      }).pipe(Effect.provide(fixture.layer));
+    },
+  );
+
+  it.effect(
+    "materializes the first disk edit, appends the next checkpoint to the diff card, and dispatches rollback",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const { board } = yield* service.create({ projectId });
+        const canvasId = board.id;
+        const root = card(canvasId, "root", "Change the file");
+        const refine = card(canvasId, "refine", "Refine the change");
+        yield* service.saveGraph({ canvasId, upsertNodes: [root, refine] });
+        fixture.replies.push(
+          { markdown: "First change.", file: "src/main.ts" },
+          { markdown: "Second change.", file: "src/main.ts" },
+        );
+        const first = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+        const v1 = yield* settle(service, first);
+        expect(v1.nodes.find(({ id }) => id === first.targetNodeId)).toMatchObject({
+          kind: "diff",
+          activeDiffVersion: 1,
+          diffVersions: [{ version: 1, summaryMarkdown: "First change." }],
+        });
+        yield* service.saveGraph({
+          canvasId,
+          upsertEdges: [
+            pull(canvasId, first.targetNodeId, refine.id, {
+              kind: "diff_lines",
+              filePath: "src/main.ts",
+              startLine: 4,
+              endLine: 6,
+              patchExcerpt: "+ changed",
+            }),
+          ],
+        });
+        const second = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: refine.id,
+          modelSelection,
+        });
+        expect(second.dispatchMode).toBe("RESUME_HOT_SESSION");
+        expect(fixture.sends[0]?.text).toBe(
+          "Focus on src/main.ts:4-6:\n+ changed\n\nRefine the change",
+        );
+        const v2 = yield* settle(service, second);
+        expect(v2.edges.find(({ id }) => id === second.edgeId)).toMatchObject({
+          targetNodeId: first.targetNodeId,
+          edgeKind: "changes",
+          producedDiffVersion: 2,
+        });
+        expect(v2.nodes.find(({ id }) => id === first.targetNodeId)).toMatchObject({
+          activeDiffVersion: 2,
+          diffVersions: [{ version: 1 }, { version: 2 }],
+        });
+        const rolledBack = yield* service.rollbackDiff({
+          canvasId,
+          nodeId: first.targetNodeId,
+          version: 1,
+        });
+        expect(
+          rolledBack.nodes.find(({ id }) => id === first.targetNodeId)?.activeDiffVersion,
+        ).toBe(1);
+        expect(fixture.rollbacks[0]).toMatchObject({
+          type: "checkpoint.rollback",
+          threadId: first.threadId,
+          restoreFiles: true,
+          checkpointId: first.runId + ":checkpoint",
+        });
+      }).pipe(Effect.provide(fixture.layer));
+    },
+  );
+
+  it.effect("collapses and expands a Zettel while preserving the original graph", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const root = card(canvasId, "root", "Investigate rendering", 0);
+      const output = {
+        ...card(canvasId, "output", "", 420),
+        kind: "response",
+        markdown: "## Streaming\n\n[Renderer](./src/render.ts:10)",
+      } satisfies CanvasNode;
+      const next = card(canvasId, "next", "Build on this", 840);
+      const original = pull(canvasId, output.id, next.id, { kind: "whole_card" });
+      yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [root, output, next],
+        upsertEdges: [original],
+      });
+      const collapsed = yield* service.collapseToZettel({
+        canvasId,
+        nodeIds: [root.id, output.id],
+      });
+      const zettel = collapsed.nodes.find(({ kind }) => kind === "zettel");
+      expect(zettel).toMatchObject({
+        position: { x: 210, y: 0 },
+        zettelChildNodeIds: [root.id, output.id],
+        zettelReferencedFiles: ["./src/render.ts"],
+      });
+      if (!zettel) throw new Error("Expected a Zettel");
+      expect(collapsed.nodes.find(({ id }) => id === output.id)).toMatchObject({
+        collapsed: true,
+        tuckedIntoNodeId: zettel.id,
+      });
+      expect(collapsed.edges).toContainEqual(
+        expect.objectContaining({ sourceNodeId: zettel.id, targetNodeId: next.id }),
+      );
+      const expanded = yield* service.expandZettel({ canvasId, zettelNodeId: zettel.id });
+      expect(expanded.nodes.find(({ id }) => id === output.id)).toMatchObject({
+        collapsed: false,
+        position: output.position,
+      });
+      expect(expanded.nodes.some(({ id }) => id === zettel.id)).toBe(false);
+      expect(expanded.edges).toEqual([original]);
+    }).pipe(Effect.provide(fixture.layer));
+  });
+  it.effect("preserves uploaded cards and sends a separate image attachment on each turn", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+      const uploadedId = ChatAttachmentId.make(createPendingAttachmentId());
+      const uploadedPath = path.join(attachmentsDir, uploadedId + ".png");
+      yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+      yield* fs.writeFile(uploadedPath, Uint8Array.of(1, 2, 3));
+
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const image = {
+        ...card(canvasId, "image", ""),
+        kind: "image",
+        imageAttachmentId: uploadedId,
+        imageName: "mockup.png",
+      } satisfies CanvasNode;
+      const first = card(canvasId, "first", "Compare the mockup", 420);
+      const second = card(canvasId, "second", "Describe the mockup", 420);
+      const saved = yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [image, first, second],
+        upsertEdges: [pull(canvasId, image.id, first.id), pull(canvasId, image.id, second.id)],
+      });
+      const savedImageId = saved.nodes.find(({ id }) => id === image.id)?.imageAttachmentId;
+      expect(savedImageId).toBeDefined();
+      expect(savedImageId).not.toBe(uploadedId);
+      yield* fs.remove(uploadedPath);
+      for (const prompt of [first, second]) {
+        const run = yield* service.runPrompt({ canvasId, promptNodeId: prompt.id, modelSelection });
+        expect(run.dispatchMode).toBe("FRESH_SCOPED_SESSION");
+        yield* settle(service, run);
+      }
+      const attachments = fixture.launches.map(
+        ({ initialMessage }) => initialMessage?.attachments[0],
+      );
+      expect(attachments).toMatchObject([
+        { type: "image", name: "mockup.png", mimeType: "image/png", sizeBytes: 3 },
+        { type: "image", name: "mockup.png", mimeType: "image/png", sizeBytes: 3 },
+      ]);
+      expect(attachments[0]?.id).not.toBe(attachments[1]?.id);
+      expect(attachments[0]?.id).not.toBe(savedImageId);
+      expect(fixture.launches[0]?.initialMessage?.text).toContain(
+        "<caption_or_filename>mockup.png</caption_or_filename>",
+      );
+    }).pipe(Effect.provide(fixture.layer));
+  });
+});

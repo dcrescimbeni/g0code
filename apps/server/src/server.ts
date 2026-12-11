@@ -1,3 +1,5 @@
+import * as CanvasOrchestrationService from "./canvas/CanvasOrchestrationService.ts";
+import * as CanvasRepository from "./persistence/CanvasRepository.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -767,6 +769,7 @@ const layerServerRestart = Layer.effect(
 );
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
+  CanvasOrchestrationService.layer.pipe(Layer.provide(CanvasRepository.layer)),
   AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
