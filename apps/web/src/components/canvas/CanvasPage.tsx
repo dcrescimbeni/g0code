@@ -1,0 +1,1058 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import {
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  ThreadId,
+  type CanvasEdge,
+  type CanvasId,
+  type CanvasNode,
+  type CanvasNodeId,
+  type CanvasRollbackDiffInput,
+  type CanvasSaveGraphInput,
+  type CanvasSnapshot,
+  type EnvironmentId,
+  type ModelSelection,
+  type UploadChatAttachment,
+} from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  Background,
+  Controls,
+  MarkerType,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type EdgeTypes,
+  type NodeTypes,
+  type OnNodesChange,
+  type ReactFlowProps,
+} from "@xyflow/react";
+import { AsyncResult } from "effect/reactivity";
+import { T, useGT } from "gt-react";
+import {
+  ArrowRightToLineIcon,
+  LayersIcon,
+  ImagePlusIcon,
+  MaximizeIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+
+import {
+  classifyComposerAttachmentFile,
+  normalizeComposerImageFileMimeType,
+} from "~/components/chat/composerAttachmentFiles";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { SidebarInset, SidebarTrigger, useSidebar } from "~/components/ui/sidebar";
+import { toastManager } from "~/components/ui/toast";
+import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { isElectron } from "~/env";
+import { useEnvironmentSettings } from "~/hooks/useSettings";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { prepareImageForAttachment, readFileAsDataUrl } from "~/lib/imageCompression";
+import { newMessageId } from "~/lib/utils";
+import { getAppModelOptionsForInstance } from "~/modelSelection";
+import { providerInstanceEntriesFor } from "~/providerInstances";
+import { canvasEnvironment, persistCanvasAttachments } from "~/state/canvas";
+import { environmentProjects } from "~/state/projects";
+import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
+import { useAtomCommand } from "~/state/use-atom-command";
+
+import {
+  CanvasContext,
+  canvasSliceKey,
+  type FlowCanvasEdge,
+  type FlowCanvasNode,
+} from "./canvasContext";
+import {
+  bundleCanvasSlices,
+  CANVAS_SLICE_DRAG_TYPE,
+  CARD_WIDTH,
+  makeCanvasNode,
+  makeContextEdge,
+  placeCanvasCard,
+  wholeCard,
+  type CanvasSlice,
+} from "./canvasGraph";
+import { CanvasArrowEdge } from "./edges/CanvasArrowEdge";
+import { DiffNode } from "./nodes/DiffNode";
+import { ImageNode } from "./nodes/ImageNode";
+import { PromptNode } from "./nodes/PromptNode";
+import { ResponseNode } from "./nodes/ResponseNode";
+import { ZettelNode } from "./nodes/ZettelNode";
+import { useCanvasBoardActions } from "./useCanvasBoardActions";
+import "./canvas.css";
+
+const NODE_TYPES = {
+  prompt: PromptNode,
+  image: ImageNode,
+  response: ResponseNode,
+  diff: DiffNode,
+  zettel: ZettelNode,
+} satisfies NodeTypes;
+const EDGE_TYPES = { canvasArrow: CanvasArrowEdge } satisfies EdgeTypes;
+const DELETE_KEYS = ["Backspace", "Delete"];
+const ARROW_MARKER = { type: MarkerType.ArrowClosed, width: 16, height: 16 };
+const HIDDEN_ATTRIBUTION = { hideAttribution: true };
+const POSITION_SAVE_DELAY = 160;
+
+type Position = CanvasNode["position"];
+type NodeView = Pick<FlowCanvasNode, "selected" | "measured" | "dragging"> & {
+  position?: Position;
+};
+type CanvasFlowProps = ReactFlowProps<FlowCanvasNode, FlowCanvasEdge>;
+
+function isImage(file: File) {
+  return classifyComposerAttachmentFile(file) === "image";
+}
+
+async function prepareImage(file: File): Promise<UploadChatAttachment | null> {
+  const prepared = await prepareImageForAttachment(
+    normalizeComposerImageFileMimeType(file),
+    PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  );
+  if (!prepared.ok) return null;
+  const image = prepared.file;
+  const dataUrl = await readFileAsDataUrl(image).catch(() => null);
+  return dataUrl
+    ? {
+        type: "image",
+        name: image.name,
+        mimeType: image.type,
+        sizeBytes: image.size,
+        dataUrl,
+      }
+    : null;
+}
+
+export function CanvasPage({
+  environmentId,
+  canvasId,
+}: {
+  environmentId: EnvironmentId;
+  canvasId: CanvasId;
+}) {
+  const board = useAtomValue(canvasEnvironment.board({ environmentId, input: { canvasId } }));
+  const event = AsyncResult.getOrElse(board, () => null);
+  return (
+    <SidebarInset className="h-dvh min-w-0 overflow-hidden">
+      {event?.type === "snapshot" ? (
+        <ReactFlowProvider>
+          <CanvasSurface environmentId={environmentId} streamed={event.snapshot} />
+        </ReactFlowProvider>
+      ) : (
+        <>
+          <WorkspacePageHeader electron={isElectron}>
+            <SidebarTrigger />
+            <T>Canvas</T>
+          </WorkspacePageHeader>
+          <div className="m-auto px-4 text-sm text-muted-foreground" role="status">
+            {event?.type === "deleted" ? (
+              <T>This canvas was deleted</T>
+            ) : AsyncResult.isFailure(board) ? (
+              <T>Could not open canvas</T>
+            ) : (
+              <T>Loading canvas…</T>
+            )}
+          </div>
+        </>
+      )}
+    </SidebarInset>
+  );
+}
+
+function CanvasSurface({
+  environmentId,
+  streamed,
+}: {
+  environmentId: EnvironmentId;
+  streamed: CanvasSnapshot;
+}) {
+  const gt = useGT();
+  const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
+  const navigate = useNavigate();
+  const sidebar = useSidebar();
+  const surface = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const queuedPositions = useRef(new Map<CanvasNodeId, Position>());
+  const positionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
+  const [committed, setCommitted] = useState<CanvasSnapshot>();
+  const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
+  const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
+  const [slices, setSlices] = useState<readonly CanvasSlice[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [title, setTitle] = useState<string>();
+  const [collapsing, setCollapsing] = useState(false);
+  const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
+  const { board } = snapshot;
+  const project = useAtomValue(
+    environmentProjects.projectAtom(scopeProjectRef(environmentId, board.projectId)),
+  );
+  const settings = useEnvironmentSettings(environmentId);
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
+  const projectSettings = resolveProjectSettings(settings, board.projectId, project).settings;
+  const instanceEntries = providerInstanceEntriesFor(providers, settings, board.projectId);
+  const modelOptionsByInstance = new Map(
+    instanceEntries.map((entry) => [
+      entry.instanceId,
+      getAppModelOptionsForInstance(settings, entry, null),
+    ]),
+  );
+  const configured = projectSettings.defaultModelSelection;
+  const fallbackEntry =
+    instanceEntries.find(
+      (entry) =>
+        (entry.driverKind === "replay" || entry.instanceId === "devReplay") &&
+        entry.enabled &&
+        entry.isAvailable &&
+        modelOptionsByInstance.get(entry.instanceId)?.length,
+    ) ??
+    instanceEntries.find(
+      (entry) =>
+        entry.enabled && entry.isAvailable && modelOptionsByInstance.get(entry.instanceId)?.length,
+    );
+  const fallbackModel = fallbackEntry
+    ? modelOptionsByInstance.get(fallbackEntry.instanceId)?.[0]
+    : undefined;
+  const defaultModelSelection =
+    configured &&
+    instanceEntries.some(
+      (entry) => entry.instanceId === configured.instanceId && entry.enabled && entry.isAvailable,
+    )
+      ? configured
+      : fallbackEntry && fallbackModel
+        ? { instanceId: fallbackEntry.instanceId, model: fallbackModel.slug }
+        : null;
+  const canEdit = useAtomValue(canvasEnvironment.saveGraph.permissionAtom(environmentId));
+  const canRun = useAtomValue(canvasEnvironment.runPrompt.permissionAtom(environmentId));
+  const canUpload = useAtomValue(persistCanvasAttachments.permissionAtom(environmentId));
+  const canRollback = useAtomValue(canvasEnvironment.rollbackDiff.permissionAtom(environmentId));
+  const canCollapse = useAtomValue(
+    canvasEnvironment.collapseToZettel.permissionAtom(environmentId),
+  );
+  const canExpandZettel = useAtomValue(
+    canvasEnvironment.expandZettel.permissionAtom(environmentId),
+  );
+  const rollbackDiffCommand = useAtomCommand(canvasEnvironment.rollbackDiff);
+  const collapseZettelCommand = useAtomCommand(canvasEnvironment.collapseToZettel);
+  const expandZettelCommand = useAtomCommand(canvasEnvironment.expandZettel);
+  const saveGraph = useAtomCommand(canvasEnvironment.saveGraph);
+  const dispatch = useAtomCommand(canvasEnvironment.runPrompt);
+  const persistAttachments = useAtomCommand(persistCanvasAttachments);
+  const actions = useCanvasBoardActions(environmentId, board);
+
+  const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
+  const visibleCards = snapshot.nodes.filter((node) => !node.collapsed && !node.tuckedIntoNodeId);
+  const visibleIds = new Set(visibleCards.map(({ id }) => id));
+  const incomingById = new Map<CanvasNodeId, CanvasEdge[]>();
+  const outgoingContextById = new Map<CanvasNodeId, CanvasEdge[]>();
+  const artifactEdgesById = new Map<CanvasNodeId, CanvasEdge[]>();
+  const changesBySource = new Map<CanvasNodeId, CanvasEdge[]>();
+  const tuckedPromptsById = new Map<CanvasNodeId, CanvasNode[]>();
+  for (const node of snapshot.nodes) {
+    if (node.kind !== "prompt" || !node.tuckedIntoNodeId) continue;
+    const prompts = tuckedPromptsById.get(node.tuckedIntoNodeId) ?? [];
+    prompts.push(node);
+    tuckedPromptsById.set(node.tuckedIntoNodeId, prompts);
+  }
+  const addEdge = (index: Map<CanvasNodeId, CanvasEdge[]>, id: CanvasNodeId, edge: CanvasEdge) => {
+    const entries = index.get(id);
+    if (entries) entries.push(edge);
+    else index.set(id, [edge]);
+  };
+  const runningNodes = new Set<CanvasNodeId>();
+  for (const edge of snapshot.edges) {
+    if (edge.toolSummary?.status === "running") {
+      runningNodes.add(edge.sourceNodeId);
+      runningNodes.add(edge.targetNodeId);
+    }
+    if (edge.edgeKind === "context") {
+      if (visibleIds.has(edge.sourceNodeId)) addEdge(incomingById, edge.targetNodeId, edge);
+      addEdge(outgoingContextById, edge.sourceNodeId, edge);
+    } else {
+      addEdge(artifactEdgesById, edge.targetNodeId, edge);
+      if (edge.edgeKind === "changes") addEdge(changesBySource, edge.sourceNodeId, edge);
+    }
+  }
+  const selectedSlices = slices.filter(({ nodeId }) => visibleIds.has(nodeId));
+  const selectedCards = visibleCards.filter(
+    ({ id, kind }) => kind !== "zettel" && nodeViews.get(id)?.selected,
+  );
+  const selectedNodeIds = selectedCards.map(({ id }) => id);
+  const showCollapse = canEdit && canCollapse && selectedNodeIds.length >= 2;
+  const canCollapseSelection = selectedCards.every(
+    ({ id, runStatus }) => runStatus !== "running" && !runningNodes.has(id),
+  );
+
+  const nodes: FlowCanvasNode[] = visibleCards.map((card) => ({
+    id: card.id,
+    type: card.kind,
+    data: { card },
+    position: card.position,
+    width: card.width ?? CARD_WIDTH,
+    dragHandle: "[data-canvas-card-header]",
+    draggable: canEdit && !runningNodes.has(card.id),
+    ...nodeViews.get(card.id),
+  }));
+  const edges: FlowCanvasEdge[] = snapshot.edges
+    .filter(
+      ({ sourceNodeId, targetNodeId }) =>
+        visibleIds.has(sourceNodeId) && visibleIds.has(targetNodeId),
+    )
+    .map((edge) => ({
+      id: edge.id,
+      type: "canvasArrow",
+      source: edge.sourceNodeId,
+      target: edge.targetNodeId,
+      sourceHandle: edge.edgeKind === "changes" ? "changes-out" : (edge.sourceHandle ?? null),
+      targetHandle: edge.edgeKind === "changes" ? "changes-in" : (edge.targetHandle ?? null),
+      markerEnd: ARROW_MARKER,
+      data: { edge },
+      selected: selectedEdges.has(edge.id),
+    }));
+
+  const acceptSnapshot = (next: CanvasSnapshot) =>
+    setCommitted((current) => (current && current.revision > next.revision ? current : next));
+  const save = async (input: Omit<CanvasSaveGraphInput, "canvasId">) => {
+    if (!canEdit) return false;
+    const result = await saveGraph({ environmentId, input: { canvasId: board.id, ...input } });
+    if (result._tag === "Success") {
+      acceptSnapshot(result.value);
+      return true;
+    }
+    toastManager.add({ type: "error", title: gt`Could not save canvas changes` });
+    return false;
+  };
+
+  const acceptCanvasUpdate = (result: AtomCommandResult<CanvasSnapshot, unknown>) => {
+    if (result._tag === "Success") {
+      acceptSnapshot(result.value);
+      return true;
+    }
+    const error = squashAtomCommandFailure(result);
+    toastManager.add({
+      type: "error",
+      title: gt`Could not update canvas`,
+      ...(error instanceof Error && error.message ? { description: error.message } : {}),
+    });
+    return false;
+  };
+
+  const flushPositions = useStableCallback(async () => {
+    clearTimeout(positionTimer.current);
+    const pending = [...queuedPositions.current];
+    queuedPositions.current.clear();
+    if (pending.length === 0) return;
+    const upsertNodes = pending.flatMap(([id, position]) => {
+      const node = nodesById.get(id);
+      return node && !runningNodes.has(id)
+        ? [{ ...node, position, updatedAt: new Date().toISOString() }]
+        : [];
+    });
+    if (upsertNodes.length > 0) await save({ upsertNodes });
+    setNodeViews((current) => {
+      const next = new Map(current);
+      for (const [id, position] of pending) {
+        const view = next.get(id);
+        if (view?.position !== position) continue;
+        const { position: _position, ...rest } = view;
+        next.set(id, rest);
+      }
+      return next;
+    });
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes the final drag position if the user leaves before its save timer fires
+  useEffect(
+    () => () => {
+      void flushPositions();
+    },
+    [flushPositions],
+  );
+
+  const rollbackDiff = useStableCallback(
+    async (input: Omit<CanvasRollbackDiffInput, "canvasId">) => {
+      if (!canRollback || runningNodes.has(input.nodeId)) return false;
+      await flushPositions();
+      const result = await rollbackDiffCommand({
+        environmentId,
+        input: { canvasId: board.id, ...input },
+      });
+      if (!acceptCanvasUpdate(result)) return false;
+      setSlices((current) => current.filter(({ nodeId }) => nodeId !== input.nodeId));
+      return true;
+    },
+  );
+
+  const collapseSelection = useStableCallback(async () => {
+    if (!showCollapse || !canCollapseSelection || collapsing) return;
+    setCollapsing(true);
+    await flushPositions();
+    const result = await collapseZettelCommand({
+      environmentId,
+      input: { canvasId: board.id, nodeIds: selectedNodeIds },
+    });
+    setCollapsing(false);
+    if (!acceptCanvasUpdate(result)) return;
+    const ids = new Set(selectedNodeIds);
+    setNodeViews((current) => new Map([...current].filter(([id]) => !ids.has(id as CanvasNodeId))));
+    setSlices((current) => current.filter(({ nodeId }) => !ids.has(nodeId)));
+  });
+
+  const expandZettel = useStableCallback(async (zettelNodeId: CanvasNodeId) => {
+    if (!canExpandZettel) return false;
+    await flushPositions();
+    const result = await expandZettelCommand({
+      environmentId,
+      input: { canvasId: board.id, zettelNodeId },
+    });
+    return acceptCanvasUpdate(result);
+  });
+
+  const renameZettel = useStableCallback((id: CanvasNodeId, title: string) => {
+    const node = nodesById.get(id);
+    if (node?.kind !== "zettel" || !title.trim()) return Promise.resolve(false);
+    return save({
+      upsertNodes: [{ ...node, title: title.trim(), updatedAt: new Date().toISOString() }],
+    });
+  });
+
+  const tuckPrompt = useStableCallback(async (edge: CanvasEdge) => {
+    const prompt = nodesById.get(edge.sourceNodeId);
+    const target = nodesById.get(edge.targetNodeId);
+    if (
+      !canEdit ||
+      prompt?.kind !== "prompt" ||
+      prompt.tuckedIntoNodeId ||
+      runningNodes.has(prompt.id) ||
+      edge.edgeKind !== "changes" ||
+      edge.toolSummary?.status !== "completed" ||
+      (target?.kind !== "diff" && target?.kind !== "response") ||
+      !visibleIds.has(target.id)
+    )
+      return false;
+    await promptSaves.current.get(prompt.id);
+    await flushPositions();
+    const newest = flow.getNode(prompt.id)?.data.card ?? prompt;
+    return save({
+      upsertNodes: [
+        {
+          ...newest,
+          position: flow.getNode(prompt.id)?.position ?? newest.position,
+          tuckedIntoNodeId: target.id,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+  });
+
+  const untuckPrompt = useStableCallback((id: CanvasNodeId) => {
+    const node = nodesById.get(id);
+    if (node?.kind !== "prompt" || !node.tuckedIntoNodeId) return Promise.resolve(false);
+    const { tuckedIntoNodeId: _tuckedIntoNodeId, ...prompt } = node;
+    return save({ upsertNodes: [{ ...prompt, updatedAt: new Date().toISOString() }] });
+  });
+
+  const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
+    (changes) => {
+      const batch = [...changes].filter(
+        (change) =>
+          change.type === "select" || change.type === "dimensions" || change.type === "position",
+      );
+      if (batch.length === 0) return;
+      setNodeViews((current) => {
+        const next = new Map(current);
+        for (const change of batch) {
+          const view = next.get(change.id) ?? {};
+          switch (change.type) {
+            case "select":
+              next.set(change.id, { ...view, selected: change.selected });
+              break;
+            case "dimensions":
+              if (change.dimensions) next.set(change.id, { ...view, measured: change.dimensions });
+              break;
+            case "position":
+              if (change.position) {
+                next.set(change.id, {
+                  ...view,
+                  position: change.position,
+                  dragging: change.dragging === true,
+                });
+              }
+              break;
+          }
+        }
+        return next;
+      });
+      for (const change of batch) {
+        if (change.type !== "position" || !change.position || !canEdit) continue;
+        const card = nodesById.get(change.id as CanvasNodeId);
+        if (!card || runningNodes.has(card.id)) continue;
+        if (change.dragging) {
+          queuedPositions.current.delete(card.id);
+        } else {
+          queuedPositions.current.set(card.id, change.position);
+          clearTimeout(positionTimer.current);
+          positionTimer.current = setTimeout(() => {
+            void flushPositions();
+          }, POSITION_SAVE_DELAY);
+        }
+      }
+    },
+  );
+
+  const occupied = () =>
+    flow.getNodes().map(({ id, position, measured, width }) => ({
+      ...position,
+      width: measured?.width ?? width ?? CARD_WIDTH,
+      height: measured?.height ?? flow.getInternalNode(id)?.measured.height ?? 360,
+    }));
+
+  const viewportCenter = useStableCallback(() => {
+    const bounds = surface.current?.getBoundingClientRect();
+    return bounds
+      ? flow.screenToFlowPosition({
+          x: bounds.left + bounds.width / 2,
+          y: bounds.top + bounds.height / 2,
+        })
+      : { x: 120, y: 180 };
+  });
+
+  const addPrompt = useStableCallback(
+    async (position: Position, context: readonly CanvasSlice[] = []) => {
+      const prompt = makeCanvasNode(board.id, "prompt", position);
+      return save({ upsertNodes: [prompt], upsertEdges: bundleCanvasSlices(prompt, context) });
+    },
+  );
+
+  const pullSlices = useStableCallback(async (context: readonly CanvasSlice[]) => {
+    const sources = context.flatMap(({ nodeId }) => {
+      const node = flow.getNode(nodeId);
+      return node ? [node] : [];
+    });
+    if (sources.length === 0) return false;
+    const position = placeCanvasCard(
+      {
+        x:
+          Math.max(
+            ...sources.map(
+              (node) => node.position.x + (node.measured?.width ?? node.width ?? CARD_WIDTH),
+            ),
+          ) + 176,
+        y: Math.min(...sources.map((node) => node.position.y)),
+      },
+      occupied(),
+    );
+    const saved = await addPrompt(position, context);
+    if (saved)
+      setSlices((current) =>
+        current.filter(
+          (entry) => !context.some((pulled) => canvasSliceKey(entry) === canvasSliceKey(pulled)),
+        ),
+      );
+    return saved;
+  });
+
+  const selectSlice = useStableCallback((slice: CanvasSlice, toggle: boolean) => {
+    setSlices((current) => {
+      if (!toggle) return [slice];
+      const key = canvasSliceKey(slice);
+      return current.some((entry) => canvasSliceKey(entry) === key)
+        ? current.filter((entry) => canvasSliceKey(entry) !== key)
+        : [...current, slice];
+    });
+  });
+
+  const canDeleteNode = (id: CanvasNodeId) => {
+    const node = nodesById.get(id);
+    return (
+      node &&
+      !runningNodes.has(id) &&
+      !node.zettelChildNodeIds?.length &&
+      !tuckedPromptsById.has(id)
+    );
+  };
+
+  const deleteNode = useStableCallback((id: CanvasNodeId) => {
+    if (canDeleteNode(id)) void save({ deleteNodeIds: [id] });
+  });
+
+  const deleteEdge = useStableCallback((edge: CanvasEdge) => {
+    void save({ deleteEdgeIds: [edge.id] });
+  });
+
+  const savePrompt = useStableCallback(
+    (id: CanvasNodeId, changes: Pick<CanvasNode, "promptText" | "modelSelection">) => {
+      const node = nodesById.get(id);
+      if (!node || runningNodes.has(id) || !canEdit) return;
+      const write = async () => {
+        const newest = flow.getNode(id)?.data.card ?? node;
+        if (runningNodes.has(id)) return false;
+        return save({
+          upsertNodes: [
+            {
+              ...newest,
+              ...(changes.promptText === undefined ? {} : { promptText: changes.promptText }),
+              ...(changes.modelSelection === undefined
+                ? {}
+                : { modelSelection: changes.modelSelection }),
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        });
+      };
+      const pending = promptSaves.current.get(id);
+      const next = pending ? pending.then(write) : write();
+      promptSaves.current.set(id, next);
+      void next.then(() => {
+        if (promptSaves.current.get(id) === next) promptSaves.current.delete(id);
+      });
+    },
+  );
+
+  const runPrompt = useStableCallback(
+    async (promptNodeId: CanvasNodeId, promptText: string, modelSelection: ModelSelection) => {
+      await promptSaves.current.get(promptNodeId);
+      await flushPositions();
+      const result = await dispatch({
+        environmentId,
+        input: {
+          canvasId: board.id,
+          promptNodeId,
+          promptText,
+          modelSelection,
+          ...(projectSettings.defaultRuntimeMode
+            ? { runtimeMode: projectSettings.defaultRuntimeMode }
+            : {}),
+        },
+      });
+      if (result._tag === "Failure") {
+        const error = squashAtomCommandFailure(result);
+        return error instanceof Error && error.message ? error.message : gt`Could not run prompt`;
+      }
+      acceptSnapshot(result.value.snapshot);
+      return null;
+    },
+  );
+
+  const pinTrace = useStableCallback(
+    (targetNodeId: CanvasNodeId, name: string, markdown: string) => {
+      const target = flow.getNode(targetNodeId);
+      const position = target
+        ? placeCanvasCard(
+            { x: target.position.x + (target.width ?? CARD_WIDTH) + 176, y: target.position.y },
+            occupied(),
+          )
+        : viewportCenter();
+      return save({
+        upsertNodes: [{ ...makeCanvasNode(board.id, "response", position), title: name, markdown }],
+      });
+    },
+  );
+
+  const uploadImages = useStableCallback(async (files: readonly File[], position: Position) => {
+    if (!canEdit || !canUpload || uploading) return;
+    const images = files.filter(isImage);
+    if (files.length > 0 && images.length === 0) {
+      toastManager.add({ type: "error", title: gt`Choose a supported image file` });
+      return;
+    }
+    if (images.length === 0) return;
+    setUploading(true);
+    const attachments = (
+      await Promise.all(images.map((image) => prepareImage(image).catch(() => null)))
+    ).filter((image) => image !== null);
+    if (attachments.length !== files.length) {
+      toastManager.add({ type: "error", title: gt`Some images could not be prepared` });
+    }
+    if (attachments.length > 0) {
+      const result = await persistAttachments({
+        environmentId,
+        input: { threadId: ThreadId.make(board.id), messageId: newMessageId(), attachments },
+      });
+      if (result._tag === "Failure") {
+        toastManager.add({ type: "error", title: gt`Could not upload images` });
+      } else {
+        const boxes = [...occupied()];
+        const imageNodes: CanvasNode[] = [];
+        for (const attachment of result.value.attachments) {
+          if (attachment.type !== "image") continue;
+          const placed = placeCanvasCard(position, boxes);
+          boxes.push({ ...placed, width: CARD_WIDTH, height: 320 });
+          imageNodes.push({
+            ...makeCanvasNode(board.id, "image", placed),
+            imageAttachmentId: attachment.id,
+            imageName: attachment.name,
+            imageMimeType: attachment.mimeType,
+          });
+        }
+        await save({ upsertNodes: imageNodes });
+      }
+    }
+    setUploading(false);
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receives image paste events anywhere in the active canvas window unless an editor owns the paste
+  useEffect(() => {
+    const owner = surface.current?.ownerDocument;
+    if (!owner) return;
+    const paste = (event: ClipboardEvent) => {
+      if (!canEdit || !canUpload || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest("textarea, input, [contenteditable=true], [role=dialog]")
+      )
+        return;
+      const files = [...(event.clipboardData?.files ?? [])].filter(isImage);
+      if (files.length === 0) return;
+      event.preventDefault();
+      void uploadImages(files, viewportCenter());
+    };
+    owner.addEventListener("paste", paste);
+    return () => owner.removeEventListener("paste", paste);
+  }, [canEdit, canUpload, uploadImages, viewportCenter]);
+
+  const onDrop = useStableCallback((event: DragEvent) => {
+    if (!canEdit) return;
+    const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    if (event.dataTransfer.types.includes(CANVAS_SLICE_DRAG_TYPE)) {
+      event.preventDefault();
+      if (
+        !selectedSlices.some(
+          (slice) => canvasSliceKey(slice) === event.dataTransfer.getData(CANVAS_SLICE_DRAG_TYPE),
+        )
+      )
+        return;
+      void addPrompt(placeCanvasCard(position, occupied()), selectedSlices).then((saved) => {
+        if (saved) setSlices([]);
+      });
+      return;
+    }
+    const files = [...event.dataTransfer.files];
+    if (files.length === 0) return;
+    event.preventDefault();
+    void uploadImages(files, position);
+  });
+
+  const isValidConnection: NonNullable<CanvasFlowProps["isValidConnection"]> = (connection) => {
+    const source = nodesById.get(connection.source as CanvasNodeId);
+    return (
+      canEdit &&
+      source !== undefined &&
+      source.kind !== "prompt" &&
+      nodesById.get(connection.target as CanvasNodeId)?.kind === "prompt" &&
+      !incomingById
+        .get(connection.target as CanvasNodeId)
+        ?.some(
+          (edge) =>
+            edge.sourceNodeId === source.id &&
+            (edge.selector?.kind ?? "whole_card") === "whole_card",
+        )
+    );
+  };
+
+  const collapseButton = showCollapse && (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={!canCollapseSelection || collapsing}
+      onClick={() => void collapseSelection()}
+    >
+      <LayersIcon />
+      <T>Collapse to Zettel</T>
+    </Button>
+  );
+
+  return (
+    <CanvasContext
+      value={{
+        environmentId,
+        projectId: board.projectId,
+        cwd: project?.workspaceRoot,
+        defaultModelSelection,
+        instanceEntries,
+        modelOptionsByInstance,
+        canEdit,
+        canRun,
+        nodesById,
+        incomingById,
+        outgoingContextById,
+        artifactEdgesById,
+        changesBySource,
+        tuckedPromptsById,
+        canRollback,
+        canExpandZettel,
+        rollbackDiff,
+        expandZettel,
+        renameZettel,
+        tuckPrompt,
+        untuckPrompt,
+        runningNodes,
+        selectedSlices,
+        selectSlice,
+        pullSlices,
+        deleteNode,
+        deleteEdge,
+        savePrompt,
+        runPrompt,
+        pinTrace,
+      }}
+    >
+      <WorkspacePageHeader electron={isElectron} className="border-b">
+        {sidebar.isMobile && <SidebarTrigger />}
+        <div className="min-w-0 max-w-72 flex-1">
+          <Input
+            size="compact"
+            aria-label={gt`Canvas title`}
+            readOnly={!actions.canRename}
+            value={title ?? board.title}
+            onChange={(event) => setTitle(event.currentTarget.value)}
+            onBlur={() => {
+              if (title === undefined) return;
+              if (!title.trim()) return setTitle(undefined);
+              void actions.rename(title).then((saved) => {
+                if (saved) setTitle((current) => (current === title ? undefined : current));
+              });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") setTitle(undefined);
+            }}
+          />
+        </div>
+        {project && <Badge variant="secondary">{project.title}</Badge>}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {collapseButton}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canEdit}
+            onClick={() => void addPrompt(placeCanvasCard(viewportCenter(), occupied()))}
+          >
+            <PlusIcon />
+            <T>Prompt</T>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canEdit || !canUpload || uploading}
+            onClick={() => fileInput.current?.click()}
+          >
+            <ImagePlusIcon />
+            {uploading ? <T>Uploading…</T> : <T>Image</T>}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*,.heic,.heif"
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = [...(event.currentTarget.files ?? [])];
+              event.currentTarget.value = "";
+              void uploadImages(files, viewportCenter());
+            }}
+          />
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            onClick={async () => {
+              if (await flow.fitView({ maxZoom: 1 })) void save({ viewport: flow.getViewport() });
+            }}
+          >
+            <MaximizeIcon />
+            <T>Fit view</T>
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            aria-label={gt`Delete canvas`}
+            disabled={!actions.canRemove}
+            onClick={async () => {
+              if (await actions.remove()) await navigate({ to: "/", replace: true });
+            }}
+          >
+            <Trash2Icon />
+          </Button>
+        </div>
+      </WorkspacePageHeader>
+      <div ref={surface} data-canvas-surface className="relative min-h-0 flex-1">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onEdgesChange={useStableCallback(
+            (changes: Parameters<NonNullable<CanvasFlowProps["onEdgesChange"]>>[0]) => {
+              const selection = [...changes].filter((change) => change.type === "select");
+              if (selection.length === 0) return;
+              setSelectedEdges((current) => {
+                const next = new Set(current);
+                for (const { id, selected } of selection) {
+                  if (selected) next.add(id);
+                  else next.delete(id);
+                }
+                return next;
+              });
+            },
+          )}
+          onBeforeDelete={useStableCallback<
+            Parameters<NonNullable<CanvasFlowProps["onBeforeDelete"]>>,
+            Promise<boolean>
+          >(async (selection) => {
+            if (canEdit) {
+              const deleteNodeIds = selection.nodes
+                .filter(({ data }) => canDeleteNode(data.card.id))
+                .map(({ data }) => data.card.id);
+              const protectedIds = new Set(
+                selection.nodes
+                  .filter(({ data }) => !canDeleteNode(data.card.id))
+                  .map(({ id }) => id),
+              );
+              const deleteEdgeIds = selection.edges.flatMap(({ data, source, target }) =>
+                data &&
+                !protectedIds.has(source) &&
+                !protectedIds.has(target) &&
+                data.edge.toolSummary?.status !== "running"
+                  ? [data.edge.id]
+                  : [],
+              );
+              if (deleteNodeIds.length || deleteEdgeIds.length)
+                await save({ deleteNodeIds, deleteEdgeIds });
+            }
+            return false;
+          })}
+          onPaneClick={useStableCallback(
+            (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
+              if (canEdit && event.detail === 2) {
+                void addPrompt(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+              }
+            },
+          )}
+          onMoveEnd={useStableCallback<Parameters<NonNullable<CanvasFlowProps["onMoveEnd"]>>, void>(
+            (event, viewport) => {
+              if (event && canEdit) void save({ viewport });
+            },
+          )}
+          isValidConnection={useStableCallback(isValidConnection)}
+          onConnect={useStableCallback<Parameters<NonNullable<CanvasFlowProps["onConnect"]>>, void>(
+            (connection) => {
+              const target = nodesById.get(connection.target as CanvasNodeId);
+              const source = nodesById.get(connection.source as CanvasNodeId);
+              if (target && source && isValidConnection(connection)) {
+                void save({ upsertEdges: [makeContextEdge(target, source.id, wholeCard)] });
+              }
+            },
+          )}
+          onConnectEnd={useStableCallback<
+            Parameters<NonNullable<CanvasFlowProps["onConnectEnd"]>>,
+            void
+          >((event, state) => {
+            if (state.isValid || state.fromHandle?.type !== "source") return;
+            const target = event.target;
+            if (!(target instanceof Element) || !target.classList.contains("react-flow__pane"))
+              return;
+            const source = nodesById.get(state.fromNode?.id as CanvasNodeId);
+            const point = "changedTouches" in event ? event.changedTouches[0] : event;
+            if (!source || source.kind === "prompt" || !point) return;
+            const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+            void addPrompt(placeCanvasCard(position, occupied()), [
+              {
+                nodeId: source.id,
+                selector: wholeCard,
+                label: source.title ?? gt`Whole card`,
+              },
+            ]);
+          })}
+          onDragOver={(event) => {
+            if (
+              !canEdit ||
+              !event.dataTransfer.types.some(
+                (type) => type === CANVAS_SLICE_DRAG_TYPE || (canUpload && type === "Files"),
+              )
+            )
+              return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }}
+          onDrop={onDrop}
+          defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
+          deleteKeyCode={canEdit ? DELETE_KEYS : null}
+          nodesConnectable={canEdit}
+          selectionKeyCode="Shift"
+          multiSelectionKeyCode="Shift"
+          zoomOnDoubleClick={false}
+          minZoom={0.2}
+          maxZoom={2}
+          proOptions={HIDDEN_ATTRIBUTION}
+          ariaLabelConfig={{
+            "node.a11yDescription.default": gt`Press Enter or Space to select a card. Press Delete to remove it or Escape to cancel.`,
+            "node.a11yDescription.keyboardDisabled": gt`Select a card with Enter or Space, move it with the arrow keys, or remove it with Delete.`,
+            "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }) =>
+              gt`Moved card ${{ direction }} to ${{ x }}, ${{ y }}.`,
+            "edge.a11yDescription.default": gt`Press Enter or Space to select a wire. Press Delete to remove it or Escape to cancel.`,
+            "controls.ariaLabel": gt`Canvas controls`,
+            "controls.zoomIn.ariaLabel": gt`Zoom in`,
+            "controls.zoomOut.ariaLabel": gt`Zoom out`,
+            "minimap.ariaLabel": gt`Canvas minimap`,
+            "handle.ariaLabel": gt`Wire handle`,
+          }}
+        >
+          <Background />
+          <Controls showInteractive={false} showFitView={false} />
+          <MiniMap pannable zoomable />
+        </ReactFlow>
+        {(selectedSlices.length > 0 || showCollapse) && (
+          <div
+            role="region"
+            aria-label={gt`Canvas selection`}
+            className="absolute inset-x-0 bottom-5 z-10 mx-auto flex w-fit max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
+          >
+            {collapseButton}
+            {selectedSlices.length > 0 && (
+              <>
+                <ul className="flex max-w-80 flex-wrap gap-1">
+                  {selectedSlices.map((slice) => (
+                    <li
+                      key={canvasSliceKey(slice)}
+                      className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
+                    >
+                      {slice.label}
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  size="sm"
+                  disabled={!canEdit}
+                  onClick={() => void pullSlices(selectedSlices)}
+                >
+                  <ArrowRightToLineIcon />
+                  {selectedSlices.length === 1
+                    ? gt`Pull 1 slice into Prompt`
+                    : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
+                  <span aria-hidden>]→</span>
+                </Button>
+                <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
+                  <T>Clear</T>
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </CanvasContext>
+  );
+}
