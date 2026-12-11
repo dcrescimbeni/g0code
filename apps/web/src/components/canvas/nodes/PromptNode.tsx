@@ -1,20 +1,44 @@
-import type { ModelSelection } from "@t3tools/contracts";
+import {
+  resolveProviderSkillsForCwd,
+  resolveProviderSlashCommandsForCwd,
+} from "@t3tools/client-runtime/providerSkills";
+import type {
+  ModelSelection,
+  ServerProviderSkill,
+  ServerProviderSlashCommand,
+} from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import type { NodeProps } from "@xyflow/react";
-import { T, useGT } from "gt-react";
-import { PlayIcon, XIcon } from "lucide-react";
+import { T, useGT, useMessages } from "gt-react";
+import { ArrowUpIcon, PencilIcon, XIcon } from "lucide-react";
 import { memo, useState } from "react";
 
+import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "~/components/composerContextPresentation";
+import { CollapsedComposerPromptPreview } from "~/components/chat/CollapsedComposerPromptPreview";
+import {
+  ComposerEffortColumn,
+  ComposerTraitsFooter,
+  describeComposerEffort,
+} from "~/components/chat/ComposerModelEffort";
+import { resolveModelPickerSelectedModel } from "~/components/chat/ModelPickerContent";
+import { ProviderInstanceIcon } from "~/components/chat/ProviderInstanceIcon";
 import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
+import { getTriggerDisplayModelName } from "~/components/chat/providerIconUtils";
+import type { TraitsSelectionInput } from "~/components/chat/TraitsPicker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Textarea } from "~/components/ui/textarea";
+import { Spinner } from "~/components/ui/spinner";
+import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
 import { useEnvironmentThread } from "~/state/threads";
 
 import { useCanvas, useCanvasSelectorLabel, type FlowCanvasNode } from "../canvasContext";
 import { canResumeCanvasThread, hotResumeSource } from "../canvasGraph";
 import { CanvasCard } from "./CanvasCard";
+import { CanvasPromptComposer } from "./CanvasPromptComposer";
+
+const EMPTY_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
+const EMPTY_SLASH_COMMANDS: ReadonlyArray<ServerProviderSlashCommand> = [];
 
 export const PromptNode = memo(function PromptNode({
   data: { card },
@@ -22,14 +46,27 @@ export const PromptNode = memo(function PromptNode({
   height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
+  const messages = useMessages();
+  const { resolvedTheme } = useTheme();
   const canvas = useCanvas();
   const selectorLabel = useCanvasSelectorLabel();
   const [draft, setDraft] = useState<string>();
   const [model, setModel] = useState<ModelSelection>();
+  const [editing, setEditing] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const prompt = draft ?? card.promptText ?? "";
   const selection = model ?? card.modelSelection ?? canvas.defaultModelSelection;
+  const activeEntry = selection
+    ? (canvas.instanceEntries.find((entry) => entry.instanceId === selection.instanceId) ?? null)
+    : null;
+  const skills = activeEntry?.snapshot
+    ? resolveProviderSkillsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
+    : EMPTY_SKILLS;
+  const slashCommands = activeEntry?.snapshot
+    ? resolveProviderSlashCommandsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
+    : EMPTY_SLASH_COMMANDS;
   const hasHeight = height !== undefined;
   const incoming = canvas.incomingById.get(card.id) ?? [];
   const source = hotResumeSource(incoming, canvas.nodesById);
@@ -40,6 +77,10 @@ export const PromptNode = memo(function PromptNode({
     canvas.projectId,
   );
   const running = dispatching || canvas.runningNodes.has(card.id);
+  const outputs = canvas.outputsBySource.get(card.id) ?? [];
+  const lastOutputFailed = outputs.at(-1)?.toolSummary?.status === "failed";
+  const isSent = outputs.length > 0 && !card.runError && !error && !lastOutputFailed;
+  const showEditor = !isSent || editing;
   const change = canvas.changesBySource
     .get(card.id)
     ?.findLast(
@@ -56,12 +97,50 @@ export const PromptNode = memo(function PromptNode({
     });
   };
 
+  const traitsInput: TraitsSelectionInput | null =
+    selection && activeEntry
+      ? {
+          provider: activeEntry.driverKind,
+          instanceId: selection.instanceId,
+          models: activeEntry.models,
+          model: selection.model,
+          modelOptions: selection.options ?? [],
+          allowPromptInjectedEffort: false,
+          onModelOptionsChange: (options) => {
+            if (running || !canvas.canEdit) return;
+            commitModel(createModelSelection(selection.instanceId, selection.model, options));
+          },
+        }
+      : null;
+  const effort = describeComposerEffort(traitsInput, canvas.effortDisplay, "sm", messages);
+  const resolvedModelOption =
+    selection && activeEntry
+      ? resolveModelPickerSelectedModel({
+          driverKind: activeEntry.driverKind,
+          model: selection.model,
+          options: canvas.modelOptionsByInstance.get(selection.instanceId) ?? [],
+        })
+      : undefined;
+  const modelLabel = resolvedModelOption
+    ? getTriggerDisplayModelName(resolvedModelOption, activeEntry?.driverKind)
+    : selection?.model;
+
   const run = async () => {
     if (!ready || !selection) return;
     setDispatching(true);
     setError(null);
-    setError(await canvas.runPrompt(card.id, prompt, selection));
+    const runError = await canvas.runPrompt(card.id, prompt, selection);
+    setError(runError);
     setDispatching(false);
+    if (runError === null) {
+      setDraft(undefined);
+      setEditing(false);
+    }
+  };
+
+  const cancelEdit = () => {
+    setDraft(undefined);
+    setEditing(false);
   };
 
   return (
@@ -121,66 +200,105 @@ export const PromptNode = memo(function PromptNode({
             ))}
           </ul>
         )}
-        <div
-          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow keeps wheel events in the prompt editor.
-          className={cn("nowheel", hasHeight && "min-h-0 flex-1 overflow-auto")}
-        >
-          <Textarea
-            size="sm"
-            rows={2}
-            aria-label={gt`Prompt text`}
-            placeholder={gt`What should the agent do?`}
+        {showEditor ? (
+          <CanvasPromptComposer
+            nodeId={card.id}
+            environmentId={canvas.environmentId}
+            cwd={canvas.cwd}
+            provider={activeEntry?.driverKind ?? null}
+            skills={skills}
+            slashCommands={slashCommands}
             value={prompt}
-            readOnly={!canvas.canEdit}
             disabled={running}
-            onChange={(event) => setDraft(event.currentTarget.value)}
-            onBlur={() => {
-              if (!running && draft !== undefined && draft !== (card.promptText ?? "")) {
-                canvas.savePrompt(card.id, { promptText: draft });
+            readOnly={!canvas.canEdit}
+            explicitHeight={hasHeight}
+            autoFocus={editing}
+            sendShortcut={canvas.sendShortcut}
+            richTextEnabled={canvas.richTextEnabled}
+            showSkillsInSlashMenu={canvas.showSkillsInSlashMenu}
+            resolvedTheme={resolvedTheme}
+            onChange={(nextValue) => setDraft(nextValue)}
+            onBlurSave={(currentValue) => {
+              if (!running && currentValue !== (card.promptText ?? "")) {
+                void canvas.savePrompt(card.id, { promptText: currentValue });
               }
             }}
-            onKeyDown={(event) => {
-              if (
-                event.key !== "Enter" ||
-                !(event.metaKey || event.ctrlKey) ||
-                event.nativeEvent.isComposing
-              )
-                return;
-              event.preventDefault();
-              void run();
-            }}
+            onSubmit={() => void run()}
+            {...(isSent ? { onCancel: cancelEdit } : {})}
+            onOpenModelPicker={() => setModelPickerOpen(true)}
           />
-        </div>
-        <footer className="flex shrink-0 items-center justify-between gap-2">
-          {selection ? (
-            <ProviderModelPicker
-              environmentId={canvas.environmentId}
-              workspaceCwd={canvas.cwd ?? null}
-              activeInstanceId={selection.instanceId}
-              model={selection.model}
-              lockedProvider={null}
-              instanceEntries={canvas.instanceEntries}
-              modelOptionsByInstance={canvas.modelOptionsByInstance}
-              disabled={running || !canvas.canEdit}
-              compact
-              onInstanceModelChange={(instanceId, selectedModel) => {
-                const next =
-                  selection.instanceId === instanceId && selection.model === selectedModel
-                    ? selection
-                    : createModelSelection(
-                        instanceId,
-                        selectedModel,
-                        canvas.getRememberedModelOptions(instanceId, selectedModel),
-                      );
-                commitModel(next);
-              }}
+        ) : (
+          <div
+            className={cn(
+              // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection and wheel scrolling to the card.
+              "nowheel select-text overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground",
+              hasHeight ? "min-h-0 flex-1" : "max-h-64",
+            )}
+          >
+            <CollapsedComposerPromptPreview
+              prompt={prompt}
+              skills={skills}
+              contextRecords={EMPTY_COMPOSER_CONTEXT_RECORDS}
+              theme={resolvedTheme}
             />
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              <T>No model available</T>
-            </span>
-          )}
-          <div className="flex items-center gap-1">
+          </div>
+        )}
+        <footer className="flex shrink-0 items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {showEditor ? (
+              selection ? (
+                <ProviderModelPicker
+                  environmentId={canvas.environmentId}
+                  workspaceCwd={canvas.cwd ?? null}
+                  activeInstanceId={selection.instanceId}
+                  model={selection.model}
+                  lockedProvider={null}
+                  instanceEntries={canvas.instanceEntries}
+                  modelOptionsByInstance={canvas.modelOptionsByInstance}
+                  disabled={running || !canvas.canEdit}
+                  open={modelPickerOpen}
+                  onOpenChange={setModelPickerOpen}
+                  triggerClassName="group/model-trigger max-w-full"
+                  triggerSuffix={effort.suffix}
+                  triggerDetail={effort.detail}
+                  effortColumn={<ComposerEffortColumn traits={traitsInput} />}
+                  footer={<ComposerTraitsFooter traits={traitsInput} />}
+                  onInstanceModelChange={(instanceId, selectedModel) => {
+                    const next =
+                      selection.instanceId === instanceId && selection.model === selectedModel
+                        ? selection
+                        : createModelSelection(
+                            instanceId,
+                            selectedModel,
+                            canvas.getRememberedModelOptions(instanceId, selectedModel),
+                          );
+                    commitModel(next);
+                  }}
+                />
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  <T>No model available</T>
+                </span>
+              )
+            ) : (
+              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {activeEntry && (
+                  <ProviderInstanceIcon
+                    driverKind={activeEntry.driverKind}
+                    displayName={activeEntry.displayName}
+                    accentColor={activeEntry.accentColor}
+                    acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+                    acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+                    className="size-3.5 shrink-0"
+                    iconClassName="size-3.5"
+                  />
+                )}
+                <span className="min-w-0 truncate">{modelLabel ?? gt`No model available`}</span>
+                {effort.suffix}
+              </div>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
             {canvas.canEdit && !running && change && (
               <Button
                 size="xs"
@@ -190,10 +308,40 @@ export const PromptNode = memo(function PromptNode({
                 <T>Tuck</T>
               </Button>
             )}
-            <Button size="sm" disabled={!ready} onClick={() => void run()}>
-              <PlayIcon />
-              {running ? gt`Running…` : gt`Run`}
-            </Button>
+            {showEditor ? (
+              <>
+                {isSent && (
+                  <Button size="xs" variant="ghost-muted" disabled={running} onClick={cancelEdit}>
+                    <T>Cancel</T>
+                  </Button>
+                )}
+                <Button
+                  size="icon-sm-pill"
+                  disabled={!ready}
+                  aria-label={running ? gt`Running…` : gt`Send prompt`}
+                  onClick={() => void run()}
+                >
+                  {running ? <Spinner size="xs" /> : <ArrowUpIcon />}
+                </Button>
+              </>
+            ) : (
+              <>
+                {running && <Spinner size="xs" aria-label={gt`Running…`} />}
+                {canvas.canEdit && !running && (
+                  <Button
+                    size="xs"
+                    variant="ghost-muted"
+                    onClick={() => {
+                      setDraft(card.promptText ?? "");
+                      setEditing(true);
+                    }}
+                  >
+                    <PencilIcon />
+                    <T>Edit</T>
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         </footer>
         {error || card.runError ? (

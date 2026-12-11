@@ -23419,8 +23419,6 @@
   "fc3b7d0c33293d22": "Nouvelle session avec contexte sélectionné",
   "2d608564fb2efbcb": "Supprimer la connexion de contexte",
   "6b8bc10ac365490e": "Texte de l’instruction",
-  "8b5a0fe49cc5b60c": "Que doit faire l’agent ?",
-  "79b0864aa8274031": "Exécuter",
   "7481bab825c1bee5": "Aucun modèle disponible",
   "14d56cb883ea4b2e": "Réponse en cours de réception",
   "bcde099240a0e47a": "En attente d’une réponse…",
@@ -23460,5 +23458,9 @@
     }
   },
   "9d09a11ff4697af5": "Développer",
-  "087b8d57eb6dceb0": "Impossible de mettre à jour le canevas"
+  "087b8d57eb6dceb0": "Impossible de mettre à jour le canevas",
+  "9202658afc17a39b": "Aucune skill trouvée.",
+  "96ae6672e460e753": "Aucun modèle disponible",
+  "ceec0db26516f748": "Changer le modèle de réponse pour cette carte",
+  "dc5b2039be0e8439": "Envoyer le prompt"
 }

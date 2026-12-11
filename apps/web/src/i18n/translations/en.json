@@ -23000,8 +23000,6 @@
   "fc3b7d0c33293d22": "Fresh Scoped",
   "2d608564fb2efbcb": "Remove context wire",
   "6b8bc10ac365490e": "Prompt text",
-  "8b5a0fe49cc5b60c": "What should the agent do?",
-  "79b0864aa8274031": "Run",
   "7481bab825c1bee5": "No model available",
   "14d56cb883ea4b2e": "Streaming response",
   "bcde099240a0e47a": "Waiting for response…",
@@ -23041,5 +23039,9 @@
     }
   },
   "9d09a11ff4697af5": "Expand",
-  "087b8d57eb6dceb0": "Could not update canvas"
+  "087b8d57eb6dceb0": "Could not update canvas",
+  "9202658afc17a39b": "No skills found.",
+  "96ae6672e460e753": "No model available",
+  "ceec0db26516f748": "Switch response model for this card",
+  "dc5b2039be0e8439": "Send prompt"
 }

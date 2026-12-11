@@ -10,6 +10,7 @@ import type {
   ProviderInstanceId,
   ProviderOptionSelections,
 } from "@t3tools/contracts";
+import type { EffortDisplay, UnifiedSettings } from "@t3tools/contracts/settings";
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 import type { Edge, Node, ResizeParams } from "@xyflow/react";
 import { useGT } from "gt-react";
@@ -30,6 +31,10 @@ export const CanvasContext = createContext<{
   projectId: ProjectId;
   cwd: string | undefined;
   defaultModelSelection: ModelSelection | null;
+  effortDisplay: EffortDisplay;
+  sendShortcut: UnifiedSettings["sendShortcut"];
+  richTextEnabled: boolean;
+  showSkillsInSlashMenu: boolean;
   getRememberedModelOptions: (
     instanceId: ProviderInstanceId,
     model: string,
@@ -46,6 +51,7 @@ export const CanvasContext = createContext<{
   incomingById: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>;
   outgoingContextById: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>;
   artifactEdgesById: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>;
+  outputsBySource: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>;
   changesBySource: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>;
   tuckedPromptsById: ReadonlyMap<CanvasNodeId, readonly CanvasNode[]>;
   canRollback: boolean;

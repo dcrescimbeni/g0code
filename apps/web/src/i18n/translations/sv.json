@@ -23149,8 +23149,6 @@
   "fc3b7d0c33293d22": "Ny session med vald kontext",
   "2d608564fb2efbcb": "Ta bort kontextkopplingen",
   "6b8bc10ac365490e": "Prompttext",
-  "8b5a0fe49cc5b60c": "Vad ska agenten göra?",
-  "79b0864aa8274031": "Kör",
   "7481bab825c1bee5": "Ingen modell är tillgänglig",
   "14d56cb883ea4b2e": "Tar emot svar",
   "bcde099240a0e47a": "Väntar på svar…",
@@ -23190,5 +23188,9 @@
     }
   },
   "9d09a11ff4697af5": "Fäll ut",
-  "087b8d57eb6dceb0": "Det gick inte att uppdatera arbetsytan"
+  "087b8d57eb6dceb0": "Det gick inte att uppdatera arbetsytan",
+  "9202658afc17a39b": "Inga skills hittades.",
+  "96ae6672e460e753": "Ingen modell är tillgänglig",
+  "ceec0db26516f748": "Byt svarsmodell för det här kortet",
+  "dc5b2039be0e8439": "Skicka prompt"
 }

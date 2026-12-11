@@ -23300,8 +23300,6 @@
   "fc3b7d0c33293d22": "Nueva sesión con contexto seleccionado",
   "2d608564fb2efbcb": "Quitar conexión de contexto",
   "6b8bc10ac365490e": "Texto de la instrucción",
-  "8b5a0fe49cc5b60c": "¿Qué debería hacer el agente?",
-  "79b0864aa8274031": "Ejecutar",
   "7481bab825c1bee5": "No hay modelos disponibles",
   "14d56cb883ea4b2e": "Recibiendo respuesta",
   "bcde099240a0e47a": "Esperando respuesta…",
@@ -23341,5 +23339,9 @@
     }
   },
   "9d09a11ff4697af5": "Expandir",
-  "087b8d57eb6dceb0": "No se pudo actualizar el lienzo"
+  "087b8d57eb6dceb0": "No se pudo actualizar el lienzo",
+  "9202658afc17a39b": "No se encontraron skills.",
+  "96ae6672e460e753": "No hay modelos disponibles",
+  "ceec0db26516f748": "Cambiar el modelo de respuesta para esta tarjeta",
+  "dc5b2039be0e8439": "Enviar prompt"
 }

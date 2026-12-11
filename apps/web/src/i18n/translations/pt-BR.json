@@ -23316,8 +23316,6 @@
   "fc3b7d0c33293d22": "Nova sessão com contexto selecionado",
   "2d608564fb2efbcb": "Remover conexão de contexto",
   "6b8bc10ac365490e": "Texto do prompt",
-  "8b5a0fe49cc5b60c": "O que o agente deve fazer?",
-  "79b0864aa8274031": "Executar",
   "7481bab825c1bee5": "Nenhum modelo disponível",
   "14d56cb883ea4b2e": "Recebendo resposta",
   "bcde099240a0e47a": "Aguardando resposta…",
@@ -23357,5 +23355,9 @@
     }
   },
   "9d09a11ff4697af5": "Expandir",
-  "087b8d57eb6dceb0": "Não foi possível atualizar a tela"
+  "087b8d57eb6dceb0": "Não foi possível atualizar a tela",
+  "9202658afc17a39b": "Nenhuma skill encontrada.",
+  "96ae6672e460e753": "Nenhum modelo disponível",
+  "ceec0db26516f748": "Trocar o modelo de resposta deste cartão",
+  "dc5b2039be0e8439": "Enviar prompt"
 }

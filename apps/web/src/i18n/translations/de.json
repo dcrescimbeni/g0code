@@ -23379,8 +23379,6 @@
   "fc3b7d0c33293d22": "Neue Sitzung mit gewähltem Kontext",
   "2d608564fb2efbcb": "Kontextverbindung entfernen",
   "6b8bc10ac365490e": "Prompttext",
-  "8b5a0fe49cc5b60c": "Was soll der Agent tun?",
-  "79b0864aa8274031": "Ausführen",
   "7481bab825c1bee5": "Kein Modell verfügbar",
   "14d56cb883ea4b2e": "Antwort wird übertragen",
   "bcde099240a0e47a": "Warte auf Antwort…",
@@ -23420,5 +23418,9 @@
     }
   },
   "9d09a11ff4697af5": "Ausklappen",
-  "087b8d57eb6dceb0": "Leinwand konnte nicht aktualisiert werden"
+  "087b8d57eb6dceb0": "Leinwand konnte nicht aktualisiert werden",
+  "9202658afc17a39b": "Keine Skills gefunden.",
+  "96ae6672e460e753": "Kein Modell verfügbar",
+  "ceec0db26516f748": "Antwortmodell für diese Karte wechseln",
+  "dc5b2039be0e8439": "Prompt senden"
 }

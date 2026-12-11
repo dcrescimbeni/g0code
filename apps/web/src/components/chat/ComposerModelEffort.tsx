@@ -752,6 +752,25 @@ function PermissionsMenu(props: {
   );
 }
 
+/** Speed and Ultracode controls for a docked model picker without a permissions menu. */
+export function ComposerTraitsFooter(props: { traits: TraitsSelectionInput | null }) {
+  const resolve = useMessages();
+  if (!props.traits) return null;
+  const visibility = getTraitsSectionVisibility({ ...props.traits, resolve });
+  if (visibility.modelIsUnavailable) return null;
+  const { speedSelect, fastToggle, ultracodeToggle } = splitSpeed(
+    visibility.selectDescriptors,
+    visibility.booleanDescriptors,
+  );
+  if (!speedSelect && !fastToggle && !ultracodeToggle) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
+      <SpeedControl traits={props.traits} />
+      <UltracodeControl traits={props.traits} />
+    </div>
+  );
+}
+
 /** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;

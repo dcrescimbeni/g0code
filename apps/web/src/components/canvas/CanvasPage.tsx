@@ -304,6 +304,7 @@ function CanvasSurface({
   const incomingById = new Map<CanvasNodeId, CanvasEdge[]>();
   const outgoingContextById = new Map<CanvasNodeId, CanvasEdge[]>();
   const artifactEdgesById = new Map<CanvasNodeId, CanvasEdge[]>();
+  const outputsBySource = new Map<CanvasNodeId, CanvasEdge[]>();
   const changesBySource = new Map<CanvasNodeId, CanvasEdge[]>();
   const tuckedPromptsById = new Map<CanvasNodeId, CanvasNode[]>();
   for (const node of snapshot.nodes) {
@@ -328,6 +329,7 @@ function CanvasSurface({
       addEdge(outgoingContextById, edge.sourceNodeId, edge);
     } else {
       addEdge(artifactEdgesById, edge.targetNodeId, edge);
+      addEdge(outputsBySource, edge.sourceNodeId, edge);
       if (edge.edgeKind === "changes") addEdge(changesBySource, edge.sourceNodeId, edge);
     }
   }
@@ -984,6 +986,10 @@ function CanvasSurface({
         projectId: board.projectId,
         cwd: project?.workspaceRoot,
         defaultModelSelection,
+        effortDisplay: settings.effortDisplay,
+        sendShortcut: settings.sendShortcut,
+        richTextEnabled: settings.composerRichTextEnabled,
+        showSkillsInSlashMenu: settings.showSkillsInSlashMenu,
         getRememberedModelOptions,
         instanceEntries,
         modelOptionsByInstance,
@@ -993,6 +999,7 @@ function CanvasSurface({
         incomingById,
         outgoingContextById,
         artifactEdgesById,
+        outputsBySource,
         changesBySource,
         tuckedPromptsById,
         canRollback,

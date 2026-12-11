@@ -24947,8 +24947,6 @@
   "fc3b7d0c33293d22": "Nowa sesja z wybranym kontekstem",
   "2d608564fb2efbcb": "Usuń połączenie kontekstu",
   "6b8bc10ac365490e": "Treść polecenia",
-  "8b5a0fe49cc5b60c": "Co ma zrobić agent?",
-  "79b0864aa8274031": "Uruchom",
   "7481bab825c1bee5": "Brak dostępnego modelu",
   "14d56cb883ea4b2e": "Odbieranie odpowiedzi",
   "bcde099240a0e47a": "Oczekiwanie na odpowiedź…",
@@ -24989,5 +24987,9 @@
     }
   },
   "9d09a11ff4697af5": "Rozwiń",
-  "087b8d57eb6dceb0": "Nie udało się zaktualizować tablicy"
+  "087b8d57eb6dceb0": "Nie udało się zaktualizować tablicy",
+  "9202658afc17a39b": "Nie znaleziono skilli.",
+  "96ae6672e460e753": "Brak dostępnego modelu",
+  "ceec0db26516f748": "Zmień model odpowiedzi dla tej karty",
+  "dc5b2039be0e8439": "Wyślij prompt"
 }
