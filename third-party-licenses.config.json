@@ -810,6 +810,15 @@
       "name": "iobuffer",
       "license": "MIT",
       "sourceUrl": "https://github.com/image-js/iobuffer"
+    },
+    {
+      "license": "MIT",
+      "name": "react-compiler-runtime",
+      "sourceUrl": "https://github.com/facebook/react/tree/main/compiler/packages/react-compiler-runtime",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) Meta Platforms, Inc. and affiliates."]
+      }
     }
   ]
 }
