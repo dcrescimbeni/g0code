@@ -3,6 +3,7 @@ import {
   CanvasEdge,
   CanvasNode,
   CanvasViewport,
+  ModelSelection,
   type CanvasId,
   type CanvasSaveGraphInput,
   type CanvasSnapshot,
@@ -24,17 +25,20 @@ import {
 type RepositoryError = PersistenceSqlError | PersistenceDecodeError;
 
 const viewportJson = Schema.fromJsonString(CanvasViewport);
+const defaultModelSelectionJson = Schema.fromJsonString(ModelSelection);
 const nodeJson = Schema.fromJsonString(CanvasNode);
 const edgeJson = Schema.fromJsonString(CanvasEdge);
 const BoardRow = Schema.Struct({
   ...CanvasBoard.fields,
   viewport: Schema.NullOr(viewportJson),
+  defaultModelSelection: Schema.NullOr(defaultModelSelectionJson),
   revision: Schema.Int,
 });
 const decodeBoards = Schema.decodeUnknownEffect(Schema.Array(BoardRow));
 const decodeNodes = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ payload: nodeJson })));
 const decodeEdges = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ payload: edgeJson })));
 const encodeViewport = Schema.encodeEffect(viewportJson);
+const encodeDefaultModelSelection = Schema.encodeEffect(defaultModelSelectionJson);
 const encodeNode = Schema.encodeEffect(nodeJson);
 const encodeEdge = Schema.encodeEffect(edgeJson);
 
@@ -61,16 +65,22 @@ export class CanvasRepository extends Context.Service<
 
 function boardFromRow({
   viewport,
+  defaultModelSelection,
   revision: _revision,
   ...board
 }: typeof BoardRow.Type): CanvasBoard {
-  return { ...board, ...(viewport === null ? {} : { viewport }) };
+  return {
+    ...board,
+    ...(viewport === null ? {} : { viewport }),
+    ...(defaultModelSelection === null ? {} : { defaultModelSelection }),
+  };
 }
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const boardRows = sql`
     SELECT b.id, b.project_id AS "projectId", b.title, b.viewport_json AS "viewport",
+      b.default_model_selection_json AS "defaultModelSelection",
       b.revision, b.created_at AS "createdAt", b.updated_at AS "updatedAt",
       (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id) AS "nodeCount"
     FROM canvas_boards b
@@ -193,8 +203,15 @@ const make = Effect.gen(function* () {
                 : yield* encodeViewport(input.viewport).pipe(
                     Effect.mapError(toPersistenceDecodeError("canvas viewport")),
                   );
+            const defaultModelSelection =
+              input.defaultModelSelection === undefined
+                ? null
+                : yield* encodeDefaultModelSelection(input.defaultModelSelection).pipe(
+                    Effect.mapError(toPersistenceDecodeError("canvas default model selection")),
+                  );
             yield* sql`
           UPDATE canvas_boards SET viewport_json = COALESCE(${viewport}, viewport_json),
+            default_model_selection_json = COALESCE(${defaultModelSelection}, default_model_selection_json),
             revision = revision + 1, updated_at = ${updatedAt}
           WHERE id = ${canvasId}
         `;

@@ -334,19 +334,26 @@ describe("CanvasOrchestrationService", () => {
       const first = { ...card(canvasId, "first", "Start here"), width: 520, height: 340 };
       const second = card(canvasId, "second", "Follow up", 420);
       const wired = pull(canvasId, first.id, second.id);
+      const preferredModel = {
+        ...modelSelection,
+        options: [{ id: "effort", value: "high" }],
+      };
       const graph = yield* service.saveGraph({
         canvasId,
         viewport: { x: -32, y: 90, zoom: 0.75 },
+        defaultModelSelection: preferredModel,
         upsertNodes: [first, second],
         upsertEdges: [wired],
       });
       expect(graph.revision).toBe(created.revision + 1);
+      expect(graph.board.defaultModelSelection).toEqual(preferredModel);
       expect(graph.nodes[0]).toMatchObject({ width: 520, height: 340 });
       expect(yield* repository.get(canvasId)).toEqual(graph);
       expect(yield* service.rename({ canvasId, title: "Revised ideas" })).toMatchObject({
         title: "Revised ideas",
         nodeCount: 2,
         viewport: { x: -32, y: 90, zoom: 0.75 },
+        defaultModelSelection: preferredModel,
       });
       expect((yield* service.list({ projectId })).boards.map(({ id }) => id)).toEqual([canvasId]);
       expect(yield* service.saveGraph({ canvasId, deleteNodeIds: [first.id] })).toMatchObject({

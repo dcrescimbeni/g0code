@@ -16,6 +16,8 @@ import {
   type CanvasSnapshot,
   type EnvironmentId,
   type ModelSelection,
+  type ProviderInstanceId,
+  type ProviderOptionSelections,
   type UploadChatAttachment,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -56,6 +58,7 @@ import { Input } from "~/components/ui/input";
 import { SidebarInset, SidebarTrigger, useSidebar } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -119,6 +122,10 @@ type NodeView = Pick<FlowCanvasNode, "selected" | "measured" | "dragging" | "res
   height?: number;
 };
 type CanvasFlowProps = ReactFlowProps<FlowCanvasNode, FlowCanvasEdge>;
+
+function modelOptionMemoryKey(instanceId: ProviderInstanceId, model: string) {
+  return `${instanceId}\0${model}`;
+}
 
 function mergeNodeLayout(node: CanvasNode, patch: LayoutPatch, updatedAt: string): CanvasNode {
   const { height: previousHeight, ...withoutHeight } = node;
@@ -207,7 +214,12 @@ function CanvasSurface({
   const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
   const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const resizingNodes = useRef(new Map<CanvasNodeId, boolean>());
+  const rememberedModelOptions = useRef(new Map<string, ProviderOptionSelections>());
   const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
+  const stickyActiveProvider = useComposerDraftStore((store) => store.stickyActiveProvider);
+  const stickyModelSelectionByProvider = useComposerDraftStore(
+    (store) => store.stickyModelSelectionByProvider,
+  );
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
@@ -232,6 +244,18 @@ function CanvasSurface({
     ]),
   );
   const configured = projectSettings.defaultModelSelection;
+  const stickySelection = stickyActiveProvider
+    ? stickyModelSelectionByProvider[stickyActiveProvider]
+    : undefined;
+  const isAvailableSelection = (
+    candidate: ModelSelection | null | undefined,
+  ): candidate is ModelSelection =>
+    Boolean(
+      candidate &&
+      instanceEntries.some(
+        (entry) => entry.instanceId === candidate.instanceId && entry.enabled && entry.isAvailable,
+      ),
+    );
   const fallbackEntry =
     instanceEntries.find(
       (entry) =>
@@ -247,15 +271,15 @@ function CanvasSurface({
   const fallbackModel = fallbackEntry
     ? modelOptionsByInstance.get(fallbackEntry.instanceId)?.[0]
     : undefined;
-  const defaultModelSelection =
-    configured &&
-    instanceEntries.some(
-      (entry) => entry.instanceId === configured.instanceId && entry.enabled && entry.isAvailable,
-    )
+  const defaultModelSelection = isAvailableSelection(board.defaultModelSelection)
+    ? board.defaultModelSelection
+    : isAvailableSelection(configured)
       ? configured
-      : fallbackEntry && fallbackModel
-        ? { instanceId: fallbackEntry.instanceId, model: fallbackModel.slug }
-        : null;
+      : isAvailableSelection(stickySelection)
+        ? stickySelection
+        : fallbackEntry && fallbackModel
+          ? { instanceId: fallbackEntry.instanceId, model: fallbackModel.slug }
+          : null;
   const canEdit = useAtomValue(canvasEnvironment.saveGraph.permissionAtom(environmentId));
   const canRun = useAtomValue(canvasEnvironment.runPrompt.permissionAtom(environmentId));
   const canUpload = useAtomValue(persistCanvasAttachments.permissionAtom(environmentId));
@@ -665,7 +689,10 @@ function CanvasSurface({
 
   const addPrompt = useStableCallback(
     async (position: Position, context: readonly CanvasSlice[] = []) => {
-      const prompt = makeCanvasNode(board.id, "prompt", position);
+      const base = makeCanvasNode(board.id, "prompt", position);
+      const prompt = defaultModelSelection
+        ? { ...base, modelSelection: defaultModelSelection }
+        : base;
       return save({ upsertNodes: [prompt], upsertEdges: bundleCanvasSlices(prompt, context) });
     },
   );
@@ -726,10 +753,46 @@ function CanvasSurface({
     void save({ deleteEdgeIds: [edge.id] });
   });
 
+  const getRememberedModelOptions = useStableCallback(
+    (instanceId: ProviderInstanceId, model: string): ProviderOptionSelections | undefined => {
+      const local = rememberedModelOptions.current.get(modelOptionMemoryKey(instanceId, model));
+      if (local !== undefined) return local;
+      if (
+        board.defaultModelSelection?.instanceId === instanceId &&
+        board.defaultModelSelection.model === model &&
+        board.defaultModelSelection.options?.length
+      ) {
+        return board.defaultModelSelection.options;
+      }
+      const latestPromptOptions = snapshot.nodes
+        .filter(
+          (node) =>
+            node.kind === "prompt" &&
+            node.modelSelection?.instanceId === instanceId &&
+            node.modelSelection.model === model &&
+            (node.modelSelection.options?.length ?? 0) > 0,
+        )
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection?.options;
+      if (latestPromptOptions?.length) return latestPromptOptions;
+      return useComposerDraftStore.getState().stickyOptionsByModelByProvider[instanceId]?.[model];
+    },
+  );
+
   const savePrompt = useStableCallback(
     (id: CanvasNodeId, changes: Pick<CanvasNode, "promptText" | "modelSelection">) => {
       const node = nodesById.get(id);
-      if (!node || runningNodes.has(id) || !canEdit) return;
+      if (!node || runningNodes.has(id) || !canEdit) return Promise.resolve(false);
+      if (changes.modelSelection) {
+        const key = modelOptionMemoryKey(
+          changes.modelSelection.instanceId,
+          changes.modelSelection.model,
+        );
+        if (changes.modelSelection.options?.length) {
+          rememberedModelOptions.current.set(key, changes.modelSelection.options);
+        } else {
+          rememberedModelOptions.current.delete(key);
+        }
+      }
       const write = async () => {
         const newest = flow.getNode(id)?.data.card ?? node;
         if (runningNodes.has(id)) return false;
@@ -737,6 +800,7 @@ function CanvasSurface({
         const updatedAt = new Date().toISOString();
         const base = pendingLayout ? mergeNodeLayout(newest, pendingLayout, updatedAt) : newest;
         return save({
+          ...(changes.modelSelection ? { defaultModelSelection: changes.modelSelection } : {}),
           upsertNodes: [
             {
               ...base,
@@ -755,6 +819,7 @@ function CanvasSurface({
       void next.then(() => {
         if (promptSaves.current.get(id) === next) promptSaves.current.delete(id);
       });
+      return next;
     },
   );
 
@@ -919,6 +984,7 @@ function CanvasSurface({
         projectId: board.projectId,
         cwd: project?.workspaceRoot,
         defaultModelSelection,
+        getRememberedModelOptions,
         instanceEntries,
         modelOptionsByInstance,
         canEdit,

@@ -180,6 +180,7 @@ export const CanvasBoard = Schema.Struct({
   projectId: ProjectId,
   title: Schema.String,
   viewport: Schema.optionalKey(CanvasViewport),
+  defaultModelSelection: Schema.optionalKey(ModelSelection),
   nodeCount: Schema.Int,
   createdAt: Schema.String,
   updatedAt: Schema.String,
@@ -320,6 +321,7 @@ export type CanvasDeleteInput = typeof CanvasDeleteInput.Type;
 export const CanvasSaveGraphInput = Schema.Struct({
   canvasId: CanvasId,
   viewport: Schema.optionalKey(CanvasViewport),
+  defaultModelSelection: Schema.optionalKey(ModelSelection),
   upsertNodes: Schema.optionalKey(Schema.Array(CanvasNode)),
   deleteNodeIds: Schema.optionalKey(Schema.Array(CanvasNodeId)),
   upsertEdges: Schema.optionalKey(Schema.Array(CanvasEdge)),

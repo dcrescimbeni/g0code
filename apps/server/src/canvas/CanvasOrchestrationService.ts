@@ -841,6 +841,7 @@ const make = Effect.gen(function* () {
         } satisfies CanvasEdge;
         const started = yield* save({
           canvasId,
+          defaultModelSelection: input.modelSelection,
           upsertNodes: [
             { ...promptNode, promptText, modelSelection: input.modelSelection, updatedAt },
             response,

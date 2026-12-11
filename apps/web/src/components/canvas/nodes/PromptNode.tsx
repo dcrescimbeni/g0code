@@ -1,4 +1,5 @@
 import type { ModelSelection } from "@t3tools/contracts";
+import { createModelSelection } from "@t3tools/shared/model";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
 import { PlayIcon, XIcon } from "lucide-react";
@@ -47,6 +48,13 @@ export const PromptNode = memo(function PromptNode({
         !canvas.nodesById.get(edge.targetNodeId)?.collapsed,
     );
   const ready = !running && canvas.canRun && !!selection && !!prompt.trim();
+
+  const commitModel = (next: ModelSelection) => {
+    setModel(next);
+    void canvas.savePrompt(card.id, { modelSelection: next, promptText: prompt }).then((saved) => {
+      if (saved) setModel((current) => (current === next ? undefined : current));
+    });
+  };
 
   const run = async () => {
     if (!ready || !selection) return;
@@ -156,9 +164,15 @@ export const PromptNode = memo(function PromptNode({
               disabled={running || !canvas.canEdit}
               compact
               onInstanceModelChange={(instanceId, selectedModel) => {
-                const next = { instanceId, model: selectedModel };
-                setModel(next);
-                canvas.savePrompt(card.id, { modelSelection: next, promptText: prompt });
+                const next =
+                  selection.instanceId === instanceId && selection.model === selectedModel
+                    ? selection
+                    : createModelSelection(
+                        instanceId,
+                        selectedModel,
+                        canvas.getRememberedModelOptions(instanceId, selectedModel),
+                      );
+                commitModel(next);
               }}
             />
           ) : (

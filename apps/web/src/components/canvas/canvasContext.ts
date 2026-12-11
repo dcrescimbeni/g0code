@@ -7,6 +7,8 @@ import type {
   EnvironmentId,
   ModelSelection,
   ProjectId,
+  ProviderInstanceId,
+  ProviderOptionSelections,
 } from "@t3tools/contracts";
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 import type { Edge, Node, ResizeParams } from "@xyflow/react";
@@ -28,6 +30,10 @@ export const CanvasContext = createContext<{
   projectId: ProjectId;
   cwd: string | undefined;
   defaultModelSelection: ModelSelection | null;
+  getRememberedModelOptions: (
+    instanceId: ProviderInstanceId,
+    model: string,
+  ) => ProviderOptionSelections | undefined;
   instanceEntries: ReturnType<typeof providerInstanceEntriesFor>;
   modelOptionsByInstance: ReadonlyMap<
     ModelSelection["instanceId"],
@@ -57,7 +63,7 @@ export const CanvasContext = createContext<{
   savePrompt: (
     nodeId: CanvasNodeId,
     changes: Pick<CanvasNode, "promptText" | "modelSelection">,
-  ) => void;
+  ) => Promise<boolean>;
   runPrompt: (
     nodeId: CanvasNodeId,
     promptText: string,
