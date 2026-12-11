@@ -1,3 +1,6 @@
+import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
+import { useCreateCanvas } from "./canvas/useCreateCanvas";
+import { canvasEnvironment } from "../state/canvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -77,6 +80,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  LayoutGridIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -564,6 +568,8 @@ function OpenCommandPaletteDialog(props: {
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
+  const activeCanvasProject = useActiveCanvasProject();
+  const { createCanvas, creating: creatingCanvas } = useCreateCanvas();
   const projects = useProjects();
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -727,12 +733,14 @@ function OpenCommandPaletteDialog(props: {
   const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
   const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
   const projectGroups = useSortedProjectGroups(environmentLabelById);
-  const contextualProjectRef = resolveThreadActionProjectRef({
-    activeDraftThread,
-    activeThread: activeThread ?? undefined,
-    defaultProjectRef,
-    handleNewThread,
-  });
+  const contextualProjectRef =
+    activeCanvasProject ??
+    resolveThreadActionProjectRef({
+      activeDraftThread,
+      activeThread: activeThread ?? undefined,
+      defaultProjectRef,
+      handleNewThread,
+    });
   const projectPickerEntries = buildSidebarProjectPickerEntries({
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
@@ -1532,6 +1540,28 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+
+  const canvasTarget = projectPickerEntries.find(({ targetProject }) =>
+    environments.some(
+      ({ environmentId, connection }) =>
+        environmentId === targetProject.environmentId && connection.phase === "connected",
+    ),
+  )?.targetProject;
+  const canCreateCanvas = useAtomValue(
+    canvasEnvironment.create.permissionAtom(canvasTarget?.environmentId ?? null),
+  );
+
+  if (canvasTarget && canCreateCanvas && !creatingCanvas) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-canvas",
+      searchTerms: ["canvas", "board", "create"],
+      title: gt`New canvas`,
+      description: canvasTarget.title,
+      icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
+      run: () => createCanvas(scopeProjectRef(canvasTarget.environmentId, canvasTarget.id)),
+    });
+  }
 
   if (projects.length > 0) {
     const activeProjectTitle =

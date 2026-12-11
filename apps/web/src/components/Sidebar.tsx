@@ -1,3 +1,7 @@
+import { SidebarCanvasRow } from "./canvas/SidebarCanvasRow";
+import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
+import { useCreateCanvas } from "./canvas/useCreateCanvas";
+import { canvasBoardsByEnvironment, canvasEnvironment } from "../state/canvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -1091,6 +1095,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
   const [scrollActiveSearchResult, setScrollActiveSearchResult] = useState(true);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
+  const canvasBoards = useAtomValue(
+    canvasBoardsByEnvironment(JSON.stringify(connectedEnvironmentIds)),
+  );
+  const activeCanvasProject = useActiveCanvasProject();
+  const { createCanvas, creating: creatingCanvas } = useCreateCanvas();
+  const closeCanvasSidebar = useStableCallback(() => {
+    if (isMobile) setOpenMobile(false);
+  });
   const queuePendingFileDrop = useSidebarPendingFileDropStore((s) => s.queuePendingFileDrop);
   const clearPendingFileDrop = useSidebarPendingFileDropStore((s) => s.clearPendingFileDrop);
   const [renamingThreadRef, setRenamingThreadRef] = useState<ScopedThreadRef | null>(null);
@@ -1287,6 +1299,55 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
   const { canPinProjectGroup: canPinProject, setProjectGroupPinned } = useProjectPin();
+  const activeProjectForCanvas =
+    activeCanvasProject ??
+    resolveThreadActionProjectRef({
+      ...newThreadContext,
+      activeThread: newThreadContext.activeThread ?? undefined,
+    });
+  const canvasProjectGroups = scopedProjectGroups.length > 0 ? scopedProjectGroups : scopeGroups;
+  const defaultCanvasEntry = buildSidebarProjectPickerEntries({
+    groups: canvasProjectGroups,
+    preferredProjectRef: activeProjectForCanvas,
+  }).find(({ targetProject }) => connectedEnvironmentIds.includes(targetProject.environmentId));
+  const defaultCanvasProject = defaultCanvasEntry
+    ? scopeProjectRef(
+        defaultCanvasEntry.targetProject.environmentId,
+        defaultCanvasEntry.targetProject.id,
+      )
+    : null;
+  const canCreateCanvas = useAtomValue(
+    canvasEnvironment.create.permissionAtom(defaultCanvasProject?.environmentId ?? null),
+  );
+  const defaultCanvasBoards = canvasBoards.filter(({ environmentId, board }) =>
+    canvasProjectGroups.some(({ memberProjectRefs }) =>
+      memberProjectRefs.some(
+        (ref) => ref.environmentId === environmentId && ref.projectId === board.projectId,
+      ),
+    ),
+  );
+  const boardsInFolder = (group: SidebarProjectSnapshot) =>
+    canvasBoards.filter(({ environmentId, board }) =>
+      group.memberProjectRefs.some(
+        (ref) => ref.environmentId === environmentId && ref.projectId === board.projectId,
+      ),
+    );
+  const runNewCanvas = useStableCallback((project: ScopedProjectRef) => {
+    closeCanvasSidebar();
+    void createCanvas(project);
+  });
+  const canvasProjectInFolder = (group: SidebarProjectSnapshot) => {
+    const [entry] = buildSidebarProjectPickerEntries({
+      groups: [group],
+      preferredProjectRef: activeProjectForCanvas,
+    });
+    const target = entry?.targetProject;
+    return target &&
+      connectedEnvironmentIds.includes(target.environmentId) &&
+      readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope)
+      ? scopeProjectRef(target.environmentId, target.id)
+      : null;
+  };
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
     if (isMobile) setOpenMobile(false);
     const [entry] = buildSidebarProjectPickerEntries({
@@ -1307,11 +1368,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ) => {
       const api = readLocalApi();
       if (!api) return;
+      const canvasProject = canvasProjectInFolder(group);
       void (async () => {
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
               { id: "new-thread", label: gt`New thread` },
+              ...(canvasProject ? [{ id: "new-canvas", label: gt`New canvas` }] : []),
               { id: "copy-path", label: gt`Copy path` },
               ...(canPinProject(group)
                 ? [
@@ -1330,6 +1393,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         switch (clicked.value) {
           case "new-thread":
             startThreadInProjectFolder(group);
+            return;
+          case "new-canvas":
+            if (canvasProject) runNewCanvas(canvasProject);
             return;
           case "copy-path":
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
@@ -1398,7 +1464,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : scopedProjectGroups
       : null,
     keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+      scopedProjectGroups.length > 0 ||
+      (group.pinned && !group.archived) ||
+      boardsInFolder(group).length > 0,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -2186,6 +2254,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const canShowEmptyState =
     !isSearchingThreads &&
     !hasProjectFolders &&
+    defaultCanvasBoards.length === 0 &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
     (settledCount === 0 || scopedProjectGroups.length > 0);
@@ -3513,6 +3582,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 />
               }
               onNewThread={handleNewThreadClick}
+              onNewCanvas={
+                defaultCanvasProject && canCreateCanvas && !creatingCanvas
+                  ? () => runNewCanvas(defaultCanvasProject)
+                  : undefined
+              }
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
@@ -3624,6 +3698,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </p>
             )
           ) : null}
+          {!boringSidebarEnabled && !isSearchingThreads && defaultCanvasBoards.length > 0 && (
+            <ul className="mb-2 flex flex-col gap-px" aria-label={gt`Canvases`}>
+              {defaultCanvasBoards.map(({ environmentId, board }) => (
+                <SidebarCanvasRow
+                  key={`${environmentId}:${board.id}`}
+                  environmentId={environmentId}
+                  board={board}
+                  onOpen={closeCanvasSidebar}
+                />
+              ))}
+            </ul>
+          )}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
           {showEmptyState ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
@@ -3949,6 +4035,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (projectFolders !== null && item.marker === "active-placeholder") {
                         for (const folder of projectFolders) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
+                          const canvasProject = canvasProjectInFolder(folder.group);
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
                           items.push(
                             <SidebarProjectFolderHeader
@@ -3958,9 +4045,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               hiddenThreads={folder.hiddenThreads}
                               onToggle={toggleProjectFolder}
                               onNewThread={startThreadInProjectFolder}
+                              onNewCanvas={
+                                canvasProject && !creatingCanvas
+                                  ? () => runNewCanvas(canvasProject)
+                                  : undefined
+                              }
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
                           );
+                          if (!folder.collapsed) {
+                            for (const { environmentId, board } of boardsInFolder(folder.group)) {
+                              items.push(
+                                <SidebarCanvasRow
+                                  key={`canvas:${environmentId}:${board.id}`}
+                                  environmentId={environmentId}
+                                  board={board}
+                                  nested
+                                  onOpen={closeCanvasSidebar}
+                                />,
+                              );
+                            }
+                          }
                           for (const thread of folder.threads) {
                             items.push(renderThreadRow(thread, "active", folderRow));
                           }
