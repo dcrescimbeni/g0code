@@ -402,6 +402,7 @@ describe("CanvasOrchestrationService", () => {
           pull(canvasId, root.id, fanin.id),
         ],
       });
+      fixture.replies.push({ markdown: "## Followup\n\nDeep detail.\n\nIgnored detail." });
       const resumed = yield* service.runPrompt({
         canvasId,
         promptNodeId: linear.id,
@@ -412,7 +413,18 @@ describe("CanvasOrchestrationService", () => {
         resumed.snapshot.nodes.find(({ id }) => id === run.targetNodeId)?.nativeRefConsumed,
       ).toBe(true);
       yield* settle(service, resumed);
-      for (const prompt of [branch, sliced, fanin]) {
+      const deep = card(canvasId, "deep", "Zoom in further");
+      yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [deep],
+        upsertEdges: [
+          pull(canvasId, resumed.targetNodeId, deep.id, {
+            kind: "markdown_blocks",
+            blockIds: ["p-1"],
+          }),
+        ],
+      });
+      for (const prompt of [branch, sliced, fanin, deep]) {
         const result = yield* service.runPrompt({
           canvasId,
           promptNodeId: prompt.id,
@@ -430,6 +442,12 @@ describe("CanvasOrchestrationService", () => {
       );
       expect(scoped).not.toContain("Unpulled paragraph.");
       expect(fixture.launches[3]?.initialMessage?.text).toContain('index="2"');
+      const deepScoped = fixture.launches[4]?.initialMessage?.text;
+      expect(deepScoped).toContain(
+        'Root Prompt: "Fix the stream" &gt; Prompt 2: "Continue" &gt; Followup',
+      );
+      expect(deepScoped).toContain("Deep detail.");
+      expect(deepScoped).not.toContain("Ignored detail.");
     }).pipe(Effect.provide(fixture.layer));
   });
 

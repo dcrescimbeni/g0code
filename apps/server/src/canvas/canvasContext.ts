@@ -51,24 +51,54 @@ function producer(snapshot: CanvasSnapshot, source: CanvasNode) {
   );
 }
 
-function rootBreadcrumb(snapshot: CanvasSnapshot, source: CanvasNode): string {
-  const visited = new Set([source.id]);
-  let node = source;
-  let text = node.promptText;
-  while (true) {
-    const previousId =
-      node.kind === "prompt"
-        ? incomingContext(snapshot, node).find(({ source: upstream }) => upstream.kind !== "image")
-            ?.source.id
-        : producer(snapshot, node)?.sourceNodeId;
-    if (previousId === undefined || visited.has(previousId)) break;
-    const previous = snapshot.nodes.find(({ id }) => id === previousId);
-    if (!previous) break;
-    visited.add(previousId);
-    node = previous;
-    text = node.promptText ?? text;
-  }
-  return text ? 'Root Prompt: "' + text.replace(/\s+/g, " ").slice(0, 240) + '"' : "";
+function promptBreadcrumbTrail(
+  snapshot: CanvasSnapshot,
+  source: CanvasNode,
+): ReadonlyArray<string> {
+  const nodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
+  const visited = new Set<string>();
+  const prompts: CanvasNode[] = [];
+
+  const visit = (node: CanvasNode) => {
+    if (visited.has(node.id)) return;
+    visited.add(node.id);
+
+    if (node.kind === "prompt") {
+      for (const { source: upstream } of incomingContext(snapshot, node)) {
+        if (upstream.kind !== "image") visit(upstream);
+      }
+      if (node.promptText?.trim()) prompts.push(node);
+      return;
+    }
+
+    if (node.kind === "zettel") {
+      for (const childId of node.zettelChildNodeIds ?? []) {
+        const child = nodes.get(childId);
+        if (child) visit(child);
+      }
+      return;
+    }
+
+    if (node.kind === "diff" && node.diffVersions?.length) {
+      const sorted = node.diffVersions.toSorted((a, b) => a.version - b.version);
+      for (const version of sorted) {
+        const trigger = nodes.get(version.triggerPromptNodeId);
+        if (trigger) visit(trigger);
+      }
+    }
+
+    const edge = producer(snapshot, node);
+    const previous = edge ? nodes.get(edge.sourceNodeId) : undefined;
+    if (previous) visit(previous);
+  };
+
+  visit(source);
+
+  return prompts.map((prompt, index) => {
+    const label = index === 0 ? "Root Prompt" : `Prompt ${index + 1}`;
+    const normalized = (prompt.promptText ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+    return `${label}: "${normalized}"`;
+  });
 }
 
 export function focusedDiff(
@@ -101,7 +131,7 @@ export function contextSlices(
   patch?: string,
 ) {
   const selector = edge.selector ?? { kind: "whole_card" };
-  const root = rootBreadcrumb(snapshot, source);
+  const prompts = promptBreadcrumbTrail(snapshot, source);
   const activeVersion = source.diffVersions?.find(
     ({ version }) => version === source.activeDiffVersion,
   );
@@ -121,7 +151,7 @@ export function contextSlices(
   const slice = (scope: string, content: string, trail: ReadonlyArray<string> = []) => ({
     sourceCardId: source.id,
     scope,
-    breadcrumb: [root, ...trail].filter(Boolean).join(" > "),
+    breadcrumb: [...prompts, ...trail].filter(Boolean).join(" > "),
     content,
     fallbackFiles,
   });

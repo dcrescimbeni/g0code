@@ -167,6 +167,7 @@ export function buildScopedContextPacket(input: {
   }>;
   userPrompt: string;
 }): string {
+  if (input.slices.length === 0) return input.userPrompt;
   const slices = input.slices.map((slice, index) => {
     const lines = [
       '  <slice index="' +

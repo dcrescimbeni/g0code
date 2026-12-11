@@ -171,8 +171,6 @@ describe("buildScopedContextPacket", () => {
         "User Prompt: What now?",
       ].join("\n"),
     );
-    expect(buildScopedContextPacket({ slices: [], userPrompt: "Root" })).toBe(
-      "<canvas_context>\n</canvas_context>\n\nUser Prompt: Root",
-    );
+    expect(buildScopedContextPacket({ slices: [], userPrompt: "Root" })).toBe("Root");
   });
 });
