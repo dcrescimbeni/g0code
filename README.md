@@ -103,6 +103,7 @@ We have limited review capacity. Small, focused fixes are the most likely to be 
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
 - Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
 - Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
+- Developing T3 Code from inside T3 Code? Run `vp run dev:desktop:stable` (or `vp run dev:stable` for web) to build once and launch an isolated no-watch instance (`~/.t3/stable`, port `4773`; pass `--no-build` to relaunch immediately) that runs concurrently alongside both the installed Desktop app and hot-reloaded `vp run dev:desktop` / `vp run dev`.
 - Get help in [Discord](https://discord.gg/jn4EGJjrvv).
 
 ## License

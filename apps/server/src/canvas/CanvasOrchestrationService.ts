@@ -120,6 +120,7 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
     case "image":
       return 320;
     case "zettel":
+    case "note":
       return 220;
     case "prompt":
       return 240;
@@ -559,7 +560,8 @@ const make = Effect.gen(function* () {
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
       const snapshot = yield* get({ canvasId });
-      const nodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
+      const previousNodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
+      const nodes = new Map(previousNodes);
       for (const id of input.deleteNodeIds ?? []) nodes.delete(id);
       for (const node of input.upsertNodes ?? []) nodes.set(node.id, node);
       if (
@@ -573,8 +575,23 @@ const make = Effect.gen(function* () {
       ) {
         return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
       }
+      const changedNotes = new Set<CanvasNodeId>();
       const upsertNodes = yield* Effect.forEach(input.upsertNodes ?? [], (node) =>
         Effect.gen(function* () {
+          if (node.kind === "note") {
+            const previous = previousNodes.get(node.id);
+            if (previous?.kind === "note" && previous.markdown !== node.markdown)
+              changedNotes.add(node.id);
+            return {
+              ...node,
+              parsedBlocks:
+                previous?.kind === "note" &&
+                previous.markdown === node.markdown &&
+                previous.parsedBlocks
+                  ? previous.parsedBlocks
+                  : parsePerforatedMarkdown(node.markdown ?? ""),
+            };
+          }
           if (node.kind === "response" && node.markdown !== undefined) {
             return {
               ...node,
@@ -597,7 +614,25 @@ const make = Effect.gen(function* () {
           };
         }),
       );
-      return yield* save({ ...input, upsertNodes });
+      // Block IDs are positional. Editing a note can make a slice point at different text.
+      const obsoleteSlices = snapshot.edges.filter(
+        ({ edgeKind, sourceNodeId, selector }) =>
+          edgeKind === "context" &&
+          changedNotes.has(sourceNodeId) &&
+          (selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span"),
+      );
+      return yield* save({
+        ...input,
+        upsertNodes,
+        ...(obsoleteSlices.length > 0
+          ? {
+              deleteEdgeIds: [
+                ...(input.deleteEdgeIds ?? []),
+                ...obsoleteSlices.map(({ id }) => id),
+              ],
+            }
+          : {}),
+      });
     }, locked),
     runPrompt: Effect.fn("CanvasOrchestrationService.runPrompt")(
       function* (input) {

@@ -131,7 +131,10 @@ export function contextSlices(
   patch?: string,
 ) {
   const selector = edge.selector ?? { kind: "whole_card" };
-  const prompts = promptBreadcrumbTrail(snapshot, source);
+  const prompts =
+    source.kind === "note"
+      ? [source.title, source.sourceUrl]
+      : promptBreadcrumbTrail(snapshot, source);
   const activeVersion = source.diffVersions?.find(
     ({ version }) => version === source.activeDiffVersion,
   );
@@ -174,6 +177,7 @@ export function contextSlices(
       case "image":
         return [slice("image", source.imageName ?? "Image")];
       case "response":
+      case "note":
         return [slice("whole_card", source.markdown ?? "")];
       case "diff":
         return [
@@ -187,7 +191,7 @@ export function contextSlices(
         return [slice("zettel", source.zettelSummary ?? "", [source.title ?? "Zettel"])];
     }
   }
-  if (source.kind !== "response") return [];
+  if (source.kind !== "response" && source.kind !== "note") return [];
   const blocks = source.parsedBlocks ?? parsePerforatedMarkdown(source.markdown ?? "");
   if (selector.kind === "markdown_span") {
     const block = blocks.find(({ blockId }) => blockId === selector.blockId);

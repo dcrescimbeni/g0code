@@ -29,7 +29,14 @@ const CanvasChangedFiles = Schema.Array(
   Schema.Struct({ path: Schema.String, additions: Schema.Int, deletions: Schema.Int }),
 );
 
-export const CanvasNodeKind = Schema.Literals(["prompt", "image", "response", "diff", "zettel"]);
+export const CanvasNodeKind = Schema.Literals([
+  "prompt",
+  "note",
+  "image",
+  "response",
+  "diff",
+  "zettel",
+]);
 export type CanvasNodeKind = typeof CanvasNodeKind.Type;
 
 export const CanvasEdgeKind = Schema.Literals(["context", "spawn", "changes"]);
@@ -126,6 +133,7 @@ export const CanvasNode = Schema.Struct({
   collapsed: Schema.optionalKey(Schema.Boolean),
   tuckedIntoNodeId: Schema.optionalKey(CanvasNodeId),
   title: Schema.optionalKey(Schema.String),
+  sourceUrl: Schema.optionalKey(Schema.String),
   backingThreadId: Schema.optionalKey(ThreadId),
   latestRunId: Schema.optionalKey(RunId),
   latestNativeThreadRef: Schema.optionalKey(Schema.String),
