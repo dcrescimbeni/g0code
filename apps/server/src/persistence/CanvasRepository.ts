@@ -5,6 +5,8 @@ import {
   CanvasViewport,
   ModelSelection,
   type CanvasId,
+  type CanvasNodeId,
+  type CanvasEdgeId,
   type CanvasSaveGraphInput,
   type CanvasSnapshot,
   type ProjectId,
@@ -21,6 +23,8 @@ import {
   toPersistenceSqlError,
   type PersistenceDecodeError,
 } from "./Errors.ts";
+
+export type CanvasSelection = { nodeIds: readonly CanvasNodeId[]; edgeId?: CanvasEdgeId };
 
 export type CanvasGraphChanges = Omit<CanvasSaveGraphInput, "createNodes" | "layout" | "edit"> & {
   readonly upsertNodes?: readonly CanvasNode[];
@@ -52,7 +56,10 @@ export class CanvasRepository extends Context.Service<
     readonly list: (
       projectId?: ProjectId,
     ) => Effect.Effect<ReadonlyArray<CanvasBoard>, RepositoryError>;
-    readonly get: (id: CanvasId) => Effect.Effect<CanvasSnapshot | undefined, RepositoryError>;
+    readonly get: (
+      id: CanvasId,
+      only?: CanvasSelection,
+    ) => Effect.Effect<CanvasSnapshot | undefined, RepositoryError>;
     readonly create: (board: CanvasBoard) => Effect.Effect<void, RepositoryError>;
     readonly rename: (
       id: CanvasId,
@@ -63,7 +70,7 @@ export class CanvasRepository extends Context.Service<
     readonly saveGraph: (
       input: CanvasGraphChanges,
       updatedAt: string,
-    ) => Effect.Effect<void, RepositoryError>;
+    ) => Effect.Effect<Pick<CanvasSnapshot, "board" | "revision"> | undefined, RepositoryError>;
   }
 >()("t3/persistence/CanvasRepository") {}
 
@@ -90,6 +97,14 @@ const make = Effect.gen(function* () {
     FROM canvas_boards b
   `;
 
+  const getBoard = Effect.fn("CanvasRepository.getBoard")(function* (id: CanvasId) {
+    const rows = yield* sql`${boardRows} WHERE b.id = ${id}`;
+    const [row] = yield* decodeBoards(rows).pipe(
+      Effect.mapError(toPersistenceDecodeError("canvas board")),
+    );
+    return row ? { board: boardFromRow(row), revision: row.revision } : undefined;
+  });
+
   return CanvasRepository.of({
     list: Effect.fn("CanvasRepository.list")(function* (projectId) {
       const filter = projectId === undefined ? sql`` : sql`WHERE b.project_id = ${projectId}`;
@@ -101,22 +116,18 @@ const make = Effect.gen(function* () {
       );
       return decoded.map(boardFromRow);
     }),
-    get: Effect.fn("CanvasRepository.get")(function* (id) {
+    get: Effect.fn("CanvasRepository.get")(function* (id, only) {
       return yield* sql
         .withTransaction(
           Effect.gen(function* () {
-            const rows = yield* sql`${boardRows} WHERE b.id = ${id}`;
-            const [row] = yield* decodeBoards(rows).pipe(
-              Effect.mapError(toPersistenceDecodeError("canvas board")),
-            );
-            if (!row) return undefined;
+            const head = yield* getBoard(id);
+            if (!head) return undefined;
             const nodes =
-              yield* sql`SELECT payload_json AS payload FROM canvas_nodes WHERE canvas_id = ${id} ORDER BY created_at, id`;
+              yield* sql`SELECT payload_json AS payload FROM canvas_nodes WHERE canvas_id = ${id} ${only ? sql`AND id IN ${sql.in(only.nodeIds)}` : sql``} ORDER BY created_at, id`;
             const edges =
-              yield* sql`SELECT payload_json AS payload FROM canvas_edges WHERE canvas_id = ${id} ORDER BY id`;
+              yield* sql`SELECT payload_json AS payload FROM canvas_edges WHERE canvas_id = ${id} ${only ? (only.edgeId ? sql`AND id=${only.edgeId}` : sql`AND 0`) : sql``} ORDER BY id`;
             return {
-              board: boardFromRow(row),
-              revision: row.revision,
+              ...head,
               nodes: (yield* decodeNodes(nodes).pipe(
                 Effect.mapError(toPersistenceDecodeError("canvas nodes")),
               )).map(({ payload }) => payload),
@@ -152,7 +163,7 @@ const make = Effect.gen(function* () {
     }),
     saveGraph: Effect.fn("CanvasRepository.saveGraph")(function* (input, updatedAt) {
       const { canvasId } = input;
-      yield* sql
+      return yield* sql
         .withTransaction(
           Effect.gen(function* () {
             for (const edgeId of input.deleteEdgeIds ?? []) {
@@ -219,6 +230,7 @@ const make = Effect.gen(function* () {
             revision = revision + 1, updated_at = ${updatedAt}
           WHERE id = ${canvasId}
         `;
+            return yield* getBoard(canvasId);
           }),
         )
         .pipe(

@@ -14,6 +14,7 @@ import {
   CanvasRunPromptInput,
   CanvasRunPromptResult,
   CanvasSaveGraphInput,
+  CanvasDelta,
   CanvasSnapshot,
   CanvasStreamEvent,
   CanvasSubscribeInput,
@@ -703,15 +704,15 @@ export const WS_METHODS = {
 
   canvasList: "canvas.list",
   canvasGet: "canvas.get",
-  canvasSubscribe: "canvas.subscribe",
+  canvasSubscribe: "canvas.v2.subscribe",
   canvasCreate: "canvas.create",
   canvasRename: "canvas.rename",
   canvasDelete: "canvas.delete",
-  canvasSaveGraph: "canvas.editGraph",
-  canvasRunPrompt: "canvas.runPrompt",
-  canvasRollbackDiff: "canvas.rollbackDiff",
-  canvasCollapseToZettel: "canvas.collapseToZettel",
-  canvasExpandZettel: "canvas.expandZettel",
+  canvasSaveGraph: "canvas.v2.editGraph",
+  canvasRunPrompt: "canvas.v2.runPrompt",
+  canvasRollbackDiff: "canvas.v2.rollbackDiff",
+  canvasCollapseToZettel: "canvas.v2.collapseToZettel",
+  canvasExpandZettel: "canvas.v2.expandZettel",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2765,7 +2766,7 @@ const WsCanvasDeleteRpc = Rpc.make(WS_METHODS.canvasDelete, {
 
 const WsCanvasSaveGraphRpc = Rpc.make(WS_METHODS.canvasSaveGraph, {
   payload: CanvasSaveGraphInput,
-  success: CanvasSnapshot,
+  success: CanvasDelta,
   error: CanvasRpcError,
 });
 
@@ -2777,19 +2778,19 @@ const WsCanvasRunPromptRpc = Rpc.make(WS_METHODS.canvasRunPrompt, {
 
 const WsCanvasRollbackDiffRpc = Rpc.make(WS_METHODS.canvasRollbackDiff, {
   payload: CanvasRollbackDiffInput,
-  success: CanvasSnapshot,
+  success: CanvasDelta,
   error: CanvasRpcError,
 });
 
 const WsCanvasCollapseToZettelRpc = Rpc.make(WS_METHODS.canvasCollapseToZettel, {
   payload: CanvasCollapseToZettelInput,
-  success: CanvasSnapshot,
+  success: CanvasDelta,
   error: CanvasRpcError,
 });
 
 const WsCanvasExpandZettelRpc = Rpc.make(WS_METHODS.canvasExpandZettel, {
   payload: CanvasExpandZettelInput,
-  success: CanvasSnapshot,
+  success: CanvasDelta,
   error: CanvasRpcError,
 });
 

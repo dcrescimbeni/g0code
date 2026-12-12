@@ -380,20 +380,21 @@ const settle = Effect.fn("test.settleCanvasTurn")(function* (
   service: Canvas.CanvasOrchestrationService["Service"],
   started: CanvasRunPromptResult,
 ) {
-  const canvasId = started.snapshot.board.id;
+  const canvasId = started.delta.board.id;
   return yield* service.subscribe({ canvasId }).pipe(
-    Stream.filter((event) => event.type === "snapshot"),
-    Stream.map((event) => event.snapshot),
-    Stream.filter((snapshot) =>
-      snapshot.edges.some(
+    Stream.filter((event) => {
+      if (event.type === "deleted") return false;
+      const edges = event.type === "snapshot" ? event.snapshot.edges : event.delta.upsertEdges;
+      return edges.some(
         (edge) => edge.id === started.edgeId && edge.toolSummary?.status !== "running",
-      ),
-    ),
+      );
+    }),
     Stream.runHead,
     Effect.map((result) => {
       if (result._tag !== "Some") throw new Error("Canvas turn did not settle");
       return result.value;
     }),
+    Effect.andThen(service.get({ canvasId })),
   );
 });
 
@@ -422,8 +423,13 @@ describe("CanvasOrchestrationService", () => {
       });
       expect(graph.revision).toBe(created.revision + 1);
       expect(graph.board.defaultModelSelection).toEqual(preferredModel);
-      expect(graph.nodes[0]).toMatchObject({ width: 520, height: 340 });
-      expect(yield* repository.get(canvasId)).toEqual(graph);
+      expect(graph.upsertNodes[0]).toMatchObject({ width: 520, height: 340 });
+      expect(yield* repository.get(canvasId)).toEqual({
+        board: graph.board,
+        revision: graph.revision,
+        nodes: graph.upsertNodes,
+        edges: graph.upsertEdges,
+      });
       expect(yield* service.rename({ canvasId, title: "Revised ideas" })).toMatchObject({
         title: "Revised ideas",
         nodeCount: 2,
@@ -431,7 +437,8 @@ describe("CanvasOrchestrationService", () => {
         defaultModelSelection: preferredModel,
       });
       expect((yield* service.list({ projectId })).boards.map(({ id }) => id)).toEqual([canvasId]);
-      expect(yield* service.saveGraph({ canvasId, deleteNodeIds: [first.id] })).toMatchObject({
+      yield* service.saveGraph({ canvasId, deleteNodeIds: [first.id] });
+      expect(yield* service.get({ canvasId })).toMatchObject({
         nodes: [second],
         edges: [],
       });
@@ -457,7 +464,7 @@ describe("CanvasOrchestrationService", () => {
       });
       const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
       expect(run.dispatchMode).toBe("FRESH_SCOPED_SESSION");
-      expect(run.snapshot.nodes.find(({ id }) => id === run.targetNodeId)?.runStatus).toBe(
+      expect(run.delta.upsertNodes.find(({ id }) => id === run.targetNodeId)?.runStatus).toBe(
         "running",
       );
       const final = yield* settle(service, run);
@@ -493,7 +500,7 @@ describe("CanvasOrchestrationService", () => {
       });
       expect(resumed).toMatchObject({ dispatchMode: "RESUME_HOT_SESSION", threadId: run.threadId });
       expect(
-        resumed.snapshot.nodes.find(({ id }) => id === run.targetNodeId)?.nativeRefConsumed,
+        resumed.delta.upsertNodes.find(({ id }) => id === run.targetNodeId)?.nativeRefConsumed,
       ).toBe(true);
       yield* settle(service, resumed);
       const deep = card(canvasId, "deep", "Zoom in further");
@@ -585,7 +592,7 @@ describe("CanvasOrchestrationService", () => {
           codeBlockId: "code-1",
           version: 1,
         });
-        const response = restored.nodes.find(({ id }) => id === original.targetNodeId);
+        const response = restored.upsertNodes.find(({ id }) => id === original.targetNodeId);
         expect(response?.markdown).toBe("Intro.\n\n" + v1 + "\n\nAfter.");
         expect(response?.parsedBlocks?.[1]).toMatchObject({
           activeCodeVersion: 1,
@@ -645,6 +652,7 @@ describe("CanvasOrchestrationService", () => {
           "Focus on src/main.ts:4-6:\n+ changed\n\nRefine the change",
         );
         const v2 = yield* settle(service, second);
+        expect(v2.edges.some((edge) => edge.selector?.kind === "diff_lines")).toBe(false);
         expect(v2.edges.find(({ id }) => id === second.edgeId)).toMatchObject({
           targetNodeId: first.targetNodeId,
           edgeKind: "changes",
@@ -689,7 +697,7 @@ describe("CanvasOrchestrationService", () => {
           version: 1,
         });
         expect(
-          rolledBack.nodes.find(({ id }) => id === first.targetNodeId)?.activeDiffVersion,
+          rolledBack.upsertNodes.find(({ id }) => id === first.targetNodeId)?.activeDiffVersion,
         ).toBe(1);
         expect(fixture.rollbacks[0]).toMatchObject({
           type: "checkpoint.rollback",
@@ -771,22 +779,22 @@ describe("CanvasOrchestrationService", () => {
         canvasId,
         nodeIds: [root.id, output.id],
       });
-      const zettel = collapsed.nodes.find(({ kind }) => kind === "zettel");
+      const zettel = collapsed.upsertNodes.find(({ kind }) => kind === "zettel");
       expect(zettel).toMatchObject({
         position: { x: 210, y: 0 },
         zettelChildNodeIds: [root.id, output.id],
         zettelReferencedFiles: ["./src/render.ts"],
       });
       if (!zettel) throw new Error("Expected a Zettel");
-      expect(collapsed.nodes.find(({ id }) => id === output.id)).toMatchObject({
+      expect(collapsed.upsertNodes.find(({ id }) => id === output.id)).toMatchObject({
         collapsed: true,
         tuckedIntoNodeId: zettel.id,
       });
-      expect(collapsed.edges).toContainEqual(
+      expect(collapsed.upsertEdges).toContainEqual(
         expect.objectContaining({ sourceNodeId: zettel.id, targetNodeId: next.id }),
       );
       const other = CanvasNodeId.make("other");
-      const proxies = collapsed.edges.filter(
+      const proxies = collapsed.upsertEdges.filter(
         (edge) => edge.sourceNodeId === zettel.id && edge.targetNodeId === other,
       );
       expect(proxies).toHaveLength(1);
@@ -798,7 +806,8 @@ describe("CanvasOrchestrationService", () => {
         yield* service.runPrompt({ canvasId, promptNodeId: other, modelSelection }),
       );
       expect(fixture.launches[0]?.initialMessage?.text).not.toContain("Streaming");
-      const expanded = yield* service.expandZettel({ canvasId, zettelNodeId: zettel.id });
+      yield* service.expandZettel({ canvasId, zettelNodeId: zettel.id });
+      const expanded = yield* service.get({ canvasId });
       expect(expanded.nodes.find(({ id }) => id === output.id)).toMatchObject({
         collapsed: false,
         position: output.position,
@@ -866,8 +875,12 @@ describe("CanvasOrchestrationService", () => {
         },
         upsertEdges: [section],
       });
-      expect(edited.edges.filter(({ sourceNodeId }) => sourceNodeId === note.id)).toEqual([full]);
-      expect(edited.nodes.find(({ id }) => id === note.id)?.parsedBlocks?.[0]?.markdown).toBe(
+      expect(
+        (yield* service.get({ canvasId })).edges.filter(
+          ({ sourceNodeId }) => sourceNodeId === note.id,
+        ),
+      ).toEqual([full]);
+      expect(edited.upsertNodes.find(({ id }) => id === note.id)?.parsedBlocks?.[0]?.markdown).toBe(
         "New opening.",
       );
       yield* service.saveGraph({ canvasId, edit: { type: "note", id: note.id, title: "Renamed" } });
@@ -875,7 +888,11 @@ describe("CanvasOrchestrationService", () => {
         canvasId,
         layout: [{ id: note.id, position: { x: 500, y: 0 }, height: null }],
       });
-      const movedNote = moved.nodes.find((node) => node.id === note.id);
+      expect(moved.upsertNodes).toHaveLength(0);
+      expect(moved.layout).toMatchObject([{ id: note.id, position: { x: 500, y: 0 } }]);
+      const movedNote = (yield* service.get({ canvasId })).nodes.find(
+        (node) => node.id === note.id,
+      );
       expect(movedNote).toMatchObject({
         markdown: "New opening.\n\n" + note.markdown,
         width: 432,
@@ -1036,7 +1053,7 @@ describe("CanvasOrchestrationService", () => {
           pull(canvasId, note.id, first.id),
         ],
       });
-      const savedImageId = saved.nodes.find(({ id }) => id === image.id)?.imageAttachmentId;
+      const savedImageId = saved.upsertNodes.find(({ id }) => id === image.id)?.imageAttachmentId;
       expect(savedImageId).toBeDefined();
       expect(savedImageId).not.toBe(uploadedId);
       yield* fs.remove(uploadedPath);

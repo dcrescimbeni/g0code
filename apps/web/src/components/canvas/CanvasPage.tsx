@@ -1,3 +1,4 @@
+import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import { isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -17,6 +18,7 @@ import {
   type CanvasNodeEdit,
   type CanvasLayoutPatch,
   type CanvasSnapshot,
+  type CanvasDelta,
   type EnvironmentId,
   type ModelSelection,
   type ProviderInstanceId,
@@ -170,7 +172,7 @@ export function CanvasPage({
   return (
     <SidebarInset className="h-dvh min-w-0 overflow-hidden">
       {event?.type === "snapshot" ? (
-        <ReactFlowProvider>
+        <ReactFlowProvider key={JSON.stringify([environmentId, canvasId])}>
           <CanvasSurface environmentId={environmentId} streamed={event.snapshot} />
         </ReactFlowProvider>
       ) : (
@@ -218,7 +220,9 @@ function CanvasSurface({
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
-  const [slices, setSlices] = useState<readonly (CanvasSlice & { noteBody?: string })[]>([]);
+  const [slices, setSlices] = useState<
+    readonly (CanvasSlice & { noteBody?: string; diffVersion?: number })[]
+  >([]);
   const [newEditorId, setNewEditorId] = useState<CanvasNodeId>();
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState<string>();
@@ -333,9 +337,10 @@ function CanvasSurface({
     }
   }
   const selectedSlices = slices.filter(
-    ({ nodeId, noteBody }) =>
+    ({ nodeId, noteBody, diffVersion }) =>
       visibleIds.has(nodeId) &&
-      (noteBody === undefined || noteBody === nodesById.get(nodeId)?.markdown),
+      (noteBody === undefined || noteBody === nodesById.get(nodeId)?.markdown) &&
+      (diffVersion === undefined || diffVersion === nodesById.get(nodeId)?.activeDiffVersion),
   );
   const selectedCards = visibleCards.filter(
     ({ id, kind }) => kind !== "zettel" && nodeViews.get(id)?.selected,
@@ -375,22 +380,25 @@ function CanvasSurface({
       selected: selectedEdges.has(edge.id),
     }));
 
-  const acceptSnapshot = (next: CanvasSnapshot) =>
-    setCommitted((current) => (current && current.revision > next.revision ? current : next));
+  const acceptDelta = (delta: CanvasDelta) =>
+    setCommitted((current) => {
+      const base = current && current.revision > streamed.revision ? current : streamed;
+      return applyCanvasDelta(base, delta) ?? current;
+    });
   const save = async (input: Omit<CanvasSaveGraphInput, "canvasId">) => {
     if (!canEdit) return false;
     const result = await saveGraph({ environmentId, input: { canvasId: board.id, ...input } });
     if (result._tag === "Success") {
-      acceptSnapshot(result.value);
+      acceptDelta(result.value);
       return true;
     }
     toastManager.add({ type: "error", title: gt`Could not save canvas changes` });
     return false;
   };
 
-  const acceptCanvasUpdate = (result: AtomCommandResult<CanvasSnapshot, unknown>) => {
+  const acceptCanvasUpdate = (result: AtomCommandResult<CanvasDelta, unknown>) => {
     if (result._tag === "Success") {
-      acceptSnapshot(result.value);
+      acceptDelta(result.value);
       return true;
     }
     const error = squashAtomCommandFailure(result);
@@ -798,7 +806,11 @@ function CanvasSurface({
     const entry =
       node?.kind === "note" && slice.selector.kind !== "whole_card"
         ? { ...slice, noteBody: node.markdown ?? "" }
-        : slice;
+        : node?.kind === "diff" &&
+            node.activeDiffVersion !== undefined &&
+            slice.selector.kind !== "whole_card"
+          ? { ...slice, diffVersion: node.activeDiffVersion }
+          : slice;
     const key = canvasSliceKey(slice);
     setSlices(
       !toggle
@@ -914,7 +926,7 @@ function CanvasSurface({
         const error = squashAtomCommandFailure(result);
         return error instanceof Error && error.message ? error.message : gt`Could not run prompt`;
       }
-      acceptSnapshot(result.value.snapshot);
+      acceptDelta(result.value.delta);
       return null;
     },
   );

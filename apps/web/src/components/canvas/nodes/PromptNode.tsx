@@ -159,7 +159,7 @@ export const PromptNode = memo(function PromptNode({
 
   const commitModel = (next: ModelSelection) => {
     setModel(next);
-    void canvas.savePrompt(card.id, { modelSelection: next, promptText: prompt }).then((saved) => {
+    void canvas.savePrompt(card.id, { modelSelection: next }).then((saved) => {
       if (saved) setModel((current) => (current === next ? undefined : current));
     });
   };
@@ -219,8 +219,7 @@ export const PromptNode = memo(function PromptNode({
             value={card.imageAspectRatio}
             disabled={!canvas.canEdit || !showEditor || running}
             onValueChange={(value) => {
-              if (value)
-                void canvas.savePrompt(card.id, { imageAspectRatio: value, promptText: prompt });
+              if (value) void canvas.savePrompt(card.id, { imageAspectRatio: value });
             }}
           >
             <SelectTrigger size="compact" variant="ghost" aria-label={gt`Aspect ratio`}>
@@ -317,9 +316,14 @@ export const PromptNode = memo(function PromptNode({
             resolvedTheme={resolvedTheme}
             onChange={(nextValue) => setDraft(nextValue)}
             onBlurSave={(currentValue) => {
-              if (!running && currentValue !== (card.promptText ?? "")) {
-                void canvas.savePrompt(card.id, { promptText: currentValue });
+              if (running || draft === undefined) return;
+              if (currentValue === (card.promptText ?? "")) {
+                setDraft(undefined);
+                return;
               }
+              void canvas.savePrompt(card.id, { promptText: currentValue }).then((saved) => {
+                if (saved) setDraft((current) => (current === currentValue ? undefined : current));
+              });
             }}
             onSubmit={() => void run()}
             {...(isSent ? { onCancel: cancelEdit } : {})}
@@ -457,7 +461,6 @@ export const PromptNode = memo(function PromptNode({
                     size="xs"
                     variant="ghost-muted"
                     onClick={() => {
-                      setDraft(card.promptText ?? "");
                       setEditing(true);
                     }}
                   >

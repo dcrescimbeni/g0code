@@ -21,6 +21,7 @@ import {
   ThreadId,
   type CanvasArrowToolSummary,
   type CanvasBoard,
+  type CanvasDelta,
   type CanvasCollapseToZettelInput,
   type CanvasCreateInput,
   type CanvasDeleteInput,
@@ -59,6 +60,7 @@ import * as Mime from "effect/http/Mime";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
+import * as RcMap from "effect/RcMap";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -77,7 +79,7 @@ import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
-import { isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
+import { diffSelectionEdges, isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
 import { contextSlices, focusedDiff, incomingContext } from "./canvasContext.ts";
 import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 
@@ -96,21 +98,19 @@ export class CanvasOrchestrationService extends Context.Service<
     readonly remove: (
       input: CanvasDeleteInput,
     ) => Effect.Effect<{ readonly deleted: boolean }, CanvasRpcError>;
-    readonly saveGraph: (
-      input: CanvasSaveGraphInput,
-    ) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
+    readonly saveGraph: (input: CanvasSaveGraphInput) => Effect.Effect<CanvasDelta, CanvasRpcError>;
     readonly runPrompt: (
       input: CanvasRunPromptInput,
     ) => Effect.Effect<CanvasRunPromptResult, CanvasRpcError>;
     readonly rollbackDiff: (
       input: CanvasRollbackDiffInput,
-    ) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
     readonly collapseToZettel: (
       input: CanvasCollapseToZettelInput,
-    ) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
     readonly expandZettel: (
       input: CanvasExpandZettelInput,
-    ) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
   }
 >()("t3/canvas/CanvasOrchestrationService") {}
 
@@ -208,13 +208,20 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const scope = yield* Scope.Scope;
   const events = yield* PubSub.unbounded<CanvasStreamEvent>();
-  const writes = yield* Semaphore.make(1);
-  const locked = writes.withPermits(1);
+  const writes = yield* RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
+  const locked = <A, E, R>(effect: Effect.Effect<A, E, R>, { canvasId }: CanvasGetInput) =>
+    RcMap.get(writes, canvasId).pipe(
+      Effect.flatMap((lock) => lock.withPermits(1)(effect)),
+      Effect.scoped,
+    );
   const activeArtifacts = new Set<CanvasNodeId>();
 
-  const load = Effect.fn("CanvasOrchestrationService.load")(function* (canvasId: CanvasId) {
+  const load = Effect.fn("CanvasOrchestrationService.load")(function* (
+    canvasId: CanvasId,
+    only?: CanvasRepository.CanvasSelection,
+  ) {
     return yield* repo
-      .get(canvasId)
+      .get(canvasId, only)
       .pipe(Effect.mapError((cause) => new CanvasError({ operation: "get", canvasId, cause })));
   });
 
@@ -233,16 +240,35 @@ const make = Effect.gen(function* () {
 
   const save = Effect.fn("CanvasOrchestrationService.persist")(function* (
     input: CanvasRepository.CanvasGraphChanges,
+    layoutOnly = false,
   ) {
     const updatedAt = yield* nowIso;
-    yield* repo
+    const head = yield* repo
       .saveGraph(input, updatedAt)
       .pipe(
         Effect.mapError(
           (cause) => new CanvasError({ operation: "saveGraph", canvasId: input.canvasId, cause }),
         ),
       );
-    return yield* publish(input.canvasId);
+    if (!head) return yield* new CanvasNotFoundError({ canvasId: input.canvasId });
+    const delta: CanvasDelta = {
+      ...head,
+      upsertNodes: layoutOnly ? [] : (input.upsertNodes ?? []),
+      ...(layoutOnly && {
+        layout: (input.upsertNodes ?? []).map(({ id, position, width, height, updatedAt }) => ({
+          id,
+          position,
+          ...(width !== undefined && { width }),
+          ...(height !== undefined && { height }),
+          updatedAt,
+        })),
+      }),
+      upsertEdges: input.upsertEdges ?? [],
+      deleteEdgeIds: input.deleteEdgeIds ?? [],
+      deleteNodeIds: input.deleteNodeIds ?? [],
+    };
+    yield* PubSub.publish(events, { type: "delta", delta });
+    return delta;
   });
 
   const copyImage = Effect.fn("CanvasOrchestrationService.copyImage")(function* (
@@ -327,7 +353,7 @@ const make = Effect.gen(function* () {
 
     const saveProgress = Effect.fn("CanvasOrchestrationService.saveProgress")(function* () {
       const markdown = turn.markdown();
-      const toolSummary = { ...turn.summary(edge.toolSummary), status: "running" as const };
+      const toolSummary = { ...turn.summary(edge.toolSummary), runId, status: "running" as const };
       if (
         markdown === previousMarkdown &&
         previousSummary &&
@@ -342,7 +368,7 @@ const make = Effect.gen(function* () {
       previousSummary = toolSummary;
       return yield* locked(
         Effect.gen(function* () {
-          const snapshot = yield* load(canvasId);
+          const snapshot = yield* load(canvasId, { nodeIds: [node.id], edgeId: edge.id });
           const live = snapshot?.nodes.find(({ id }) => id === node.id);
           const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
           if (!live || !liveEdge) return false;
@@ -351,6 +377,7 @@ const make = Effect.gen(function* () {
             upsertNodes: [
               {
                 ...live,
+                latestRunId: runId,
                 markdown,
                 parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
                 updatedAt: yield* nowIso,
@@ -360,6 +387,7 @@ const make = Effect.gen(function* () {
           });
           return true;
         }),
+        { canvasId },
       );
     });
 
@@ -433,7 +461,7 @@ const make = Effect.gen(function* () {
           !snapshot ||
           !live ||
           !liveEdge ||
-          live.latestRunId !== input.runId ||
+          (live.latestRunId !== input.runId && live.latestRunId !== runId) ||
           live.runStatus !== "running"
         )
           return;
@@ -573,7 +601,12 @@ const make = Effect.gen(function* () {
                 producedDiffVersion: version,
               },
             ],
-            ...(existing ? { deleteNodeIds: [live.id], deleteEdgeIds: [edge.id] } : {}),
+            ...(existing
+              ? {
+                  deleteNodeIds: [live.id],
+                  deleteEdgeIds: [edge.id, ...diffSelectionEdges(snapshot, existing.id)],
+                }
+              : {}),
           });
           return;
         }
@@ -648,6 +681,7 @@ const make = Effect.gen(function* () {
           upsertEdges: [finishedEdge, ...imageEdges],
         });
       }),
+      { canvasId },
     );
     if (watched._tag === "Failure") {
       return yield* new CanvasError({ operation: "observe", canvasId, cause: watched.failure });
@@ -710,14 +744,13 @@ const make = Effect.gen(function* () {
       Stream.unwrap(
         Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(events);
-          const snapshot = yield* locked(get({ canvasId }));
+          const snapshot = yield* locked(get({ canvasId }), { canvasId });
           const updates = Stream.fromSubscription(subscription).pipe(
-            Stream.filter((event) =>
-              event.type === "deleted"
-                ? event.canvasId === canvasId
-                : event.snapshot.board.id === canvasId &&
-                  event.snapshot.revision > snapshot.revision,
-            ),
+            Stream.filter((event) => {
+              if (event.type === "deleted") return event.canvasId === canvasId;
+              const change = event.type === "delta" ? event.delta : event.snapshot;
+              return change.board.id === canvasId && change.revision > snapshot.revision;
+            }),
             Stream.takeUntil((event) => event.type === "deleted"),
           );
           return Stream.concat(
@@ -743,8 +776,8 @@ const make = Effect.gen(function* () {
         .pipe(
           Effect.mapError((cause) => new CanvasError({ operation: "create", canvasId, cause })),
         );
-      return yield* publish(canvasId);
-    }, locked),
+      return yield* read({ canvasId });
+    }),
     rename: Effect.fn("CanvasOrchestrationService.rename")(function* ({ canvasId, title }) {
       yield* get({ canvasId });
       const name = title.trim();
@@ -767,6 +800,21 @@ const make = Effect.gen(function* () {
     }, locked),
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
+      if (
+        !input.createNodes?.length &&
+        !input.edit &&
+        !input.deleteNodeIds?.length &&
+        !input.upsertEdges?.length &&
+        !input.deleteEdgeIds?.length
+      ) {
+        if (!input.layout?.length) return yield* save(input);
+        const partial = yield* load(canvasId, { nodeIds: input.layout.map((patch) => patch.id) });
+        if (!partial) return yield* new CanvasNotFoundError({ canvasId });
+        const changes = resolveCanvasChanges(partial, input, yield* nowIso);
+        if (!changes)
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+        return yield* save(changes, true);
+      }
       const snapshot = yield* get({ canvasId });
       if (
         input.deleteNodeIds?.some((id) => activeArtifacts.has(id)) ||
@@ -1050,7 +1098,7 @@ const make = Effect.gen(function* () {
         });
         yield* watch({ canvasId, node: response, edge, threadId, runId, afterSequence });
         return {
-          snapshot: started,
+          delta: started,
           dispatchMode,
           threadId,
           runId,
@@ -1058,7 +1106,7 @@ const make = Effect.gen(function* () {
           edgeId: edge.id,
         };
       },
-      (effect) => locked(Effect.uninterruptible(effect)),
+      (effect, input) => locked(Effect.uninterruptible(effect), input),
     ),
     rollbackDiff: Effect.fn("CanvasOrchestrationService.rollbackDiff")(function* (input) {
       const { canvasId, nodeId, version, codeBlockId } = input;
@@ -1142,6 +1190,7 @@ const make = Effect.gen(function* () {
           }
           return yield* save({
             canvasId,
+            deleteEdgeIds: diffSelectionEdges(snapshot, node.id),
             upsertNodes: [
               {
                 ...node,

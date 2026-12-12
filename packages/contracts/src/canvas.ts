@@ -218,7 +218,29 @@ export const CanvasSnapshot = Schema.Struct({
 });
 export type CanvasSnapshot = typeof CanvasSnapshot.Type;
 
+export const CanvasDelta = Schema.Struct({
+  board: CanvasBoard,
+  revision: Schema.Int,
+  upsertNodes: Schema.Array(CanvasNode),
+  layout: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: CanvasNodeId,
+        position: CanvasPosition,
+        width: CanvasNode.fields.width,
+        height: CanvasNode.fields.height,
+        updatedAt: Schema.String,
+      }),
+    ),
+  ),
+  deleteNodeIds: Schema.Array(CanvasNodeId),
+  upsertEdges: Schema.Array(CanvasEdge),
+  deleteEdgeIds: Schema.Array(CanvasEdgeId),
+});
+export type CanvasDelta = typeof CanvasDelta.Type;
+
 export const CanvasStreamEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("delta"), delta: CanvasDelta }),
   Schema.Struct({
     type: Schema.Literal("snapshot"),
     snapshot: CanvasSnapshot,
@@ -412,7 +434,7 @@ export const CanvasSaveGraphInput = Schema.Struct({
 export type CanvasSaveGraphInput = typeof CanvasSaveGraphInput.Type;
 
 export const CanvasRunPromptResult = Schema.Struct({
-  snapshot: CanvasSnapshot,
+  delta: CanvasDelta,
   dispatchMode: Schema.Literals(["FRESH_SCOPED_SESSION", "RESUME_HOT_SESSION"]),
   threadId: ThreadId,
   runId: RunId,
