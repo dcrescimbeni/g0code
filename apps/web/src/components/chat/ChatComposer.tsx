@@ -283,7 +283,10 @@ import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
 import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
+import {
+  assistantCitationLabel,
+  collectAssistantCitations,
+} from "@t3tools/shared/assistantCitations";
 import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
 import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";
@@ -403,6 +406,7 @@ export interface ChatComposerHandle {
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
+  editCitationComment: (index: number, sourceAnchor: AssistantCitationSourceAnchor) => void;
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
@@ -2084,7 +2088,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       citationComment?: {
         start: number;
         sourceAnchor: AssistantCitationSourceAnchor;
-        insertedSpaces: ComposerCitationCommentRequest["insertedSpaces"];
+        insertedSpaces: NonNullable<ComposerCitationCommentRequest["insertedSpaces"]>;
       };
     },
   ): boolean => {
@@ -4013,6 +4017,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           "cursor",
           { ensureLeadingBoundary: true, citationCommentAnchor: sourceAnchor },
         ),
+      editCitationComment: (index, sourceAnchor) => {
+        if (!canInsertComposerText || pendingUserInputs.length) return;
+        const value = promptRef.current;
+        const match = collectAssistantCitations(value)[index];
+        if (!match) return;
+        composerEditorRef.current?.requestCitationComment({
+          previousValue: value,
+          value,
+          citationStart: match.start,
+          sourceAnchor,
+        });
+      },
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.
         if (pendingUserInputs.length > 0 || projectSelectionRequired) return false;

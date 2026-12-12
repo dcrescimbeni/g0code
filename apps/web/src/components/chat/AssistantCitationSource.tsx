@@ -1,13 +1,16 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import type { AssistantCitation, MessageId, ScopedThreadRef } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { msg, useGT } from "gt-react";
+import { use, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
   resolveAssistantCitationRange,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
+import { MessageSquareTextIcon } from "lucide-react";
+import { Button } from "../ui/button";
+import { DraftCommentContext } from "./DraftCitationComments";
 import { observeResize } from "~/lib/observeResize";
 
 const CITATION_PULSE_DURATION_MS = 650;
@@ -21,6 +24,25 @@ const COMMENT_HIGHLIGHT_NAME = "t3-assistant-citation-comment";
 /** On the root while a comment quote is painted; its `::highlight` rule matches only under it. */
 const COMMENT_HIGHLIGHT_MARKER = "data-citation-comment-highlights";
 
+function highlightComment(range: Range, doc: Document) {
+  const registry = doc.defaultView?.CSS.highlights;
+  if (typeof Highlight === "undefined" || !registry) return;
+  const existing = registry.get(COMMENT_HIGHLIGHT_NAME);
+  const highlight = existing ?? new Highlight();
+  highlight.add(range);
+  if (!existing) {
+    registry.set(COMMENT_HIGHLIGHT_NAME, highlight);
+    doc.documentElement.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
+  }
+  return () => {
+    highlight.delete(range);
+    if (highlight.size === 0 && registry.get(COMMENT_HIGHLIGHT_NAME) === highlight) {
+      registry.delete(COMMENT_HIGHLIGHT_NAME);
+      doc.documentElement.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
+    }
+  };
+}
+
 export function observeAssistantCitationCommentSource({
   anchor,
   citation,
@@ -31,8 +53,7 @@ export function observeAssistantCitationCommentSource({
   onUnavailable: () => void;
 }): () => void {
   const { source, range, viewport } = anchor;
-  const registry = typeof CSS !== "undefined" ? CSS.highlights : undefined;
-  let highlight: Highlight | null = null;
+  let clearHighlight: (() => void) | undefined;
   let stopped = false;
   const observer = new MutationObserver((records) => {
     if (stopped) return;
@@ -43,12 +64,7 @@ export function observeAssistantCitationCommentSource({
     if (stopped) return;
     stopped = true;
     observer.disconnect();
-    if (!highlight) return;
-    highlight.delete(range);
-    if (highlight.size === 0 && registry?.get(COMMENT_HIGHLIGHT_NAME) === highlight) {
-      registry.delete(COMMENT_HIGHLIGHT_NAME);
-      document.documentElement.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
-    }
+    clearHighlight?.();
   };
   const unavailable = () => {
     if (stopped) return;
@@ -78,15 +94,7 @@ export function observeAssistantCitationCommentSource({
   };
 
   if (!validate(false)) return dispose;
-  if (typeof Highlight !== "undefined" && registry) {
-    const existing = registry.get(COMMENT_HIGHLIGHT_NAME);
-    highlight = existing ?? new Highlight();
-    highlight.add(range);
-    if (!existing) {
-      registry.set(COMMENT_HIGHLIGHT_NAME, highlight);
-      document.documentElement.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
-    }
-  }
+  clearHighlight = highlightComment(range, source.ownerDocument);
   observer.observe(viewport, { childList: true, subtree: true, characterData: true });
   return dispose;
 }
@@ -363,6 +371,18 @@ export function AssistantCitationSource({
   listRef: RefObject<LegendListRef | null>;
   children: ReactNode;
 }) {
+  const draft = use(DraftCommentContext);
+  const gt = useGT();
+  const comments = draft?.comments
+    .flatMap((citation, index) =>
+      citation.comment &&
+      citation.messageId === messageId &&
+      citation.environmentId === threadRef?.environmentId &&
+      citation.threadId === threadRef?.threadId
+        ? [{ citation, index }]
+        : [],
+    )
+    .sort((a, b) => a.citation.start - b.citation.start);
   const rootRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes this message's DOM for a citation reveal request and scrolls the LegendList to it
   useEffect(() => {
@@ -372,16 +392,78 @@ export function AssistantCitationSource({
     return observeAssistantCitationSource({ root, itemKey, request, list });
   }, [itemKey, listRef, messageId, request]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-anchor draft highlights and margin buttons when Markdown changes or wraps
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || !comments?.length) return;
+    const buttons = root.querySelectorAll<HTMLElement>("[data-draft-comment]");
+    const clears: Array<() => void> = [];
+    const clear = () => {
+      for (const remove of clears) remove();
+      clears.length = 0;
+    };
+    const place = () => {
+      clear();
+      const top = root.getBoundingClientRect().top;
+      let next = 0;
+      comments.forEach(({ citation }, i) => {
+        const button = buttons[i]!;
+        const range = resolveAssistantCitationRange(root, citation);
+        button.hidden = !range;
+        if (!range) return;
+        const remove = highlightComment(range, root.ownerDocument);
+        if (remove) clears.push(remove);
+        const y = Math.max(next, range.getBoundingClientRect().top - top);
+        button.style.top = y + "px";
+        next = y + button.offsetHeight;
+      });
+      root.style.minHeight = next + "px";
+    };
+    place();
+    const resize = observeResize(root, place);
+    const observer = new MutationObserver(place);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("min-height");
+      resize();
+      clear();
+    };
+  }, [comments]);
+
   return (
     <div
       ref={rootRef}
       tabIndex={-1}
-      className="outline-none"
+      className={comments?.length ? "relative pr-7 outline-none" : "outline-none"}
       data-assistant-citation-source={messageId}
       data-assistant-citation-environment={threadRef?.environmentId}
       data-assistant-citation-thread={threadRef?.threadId}
     >
       {children}
+      {comments?.map(({ citation, index }) => (
+        <div key={index} data-draft-comment="" className="absolute right-0">
+          <Button
+            size="icon-xs-pill"
+            variant="secondary"
+            title={citation.comment}
+            aria-label={gt`Edit citation comment` + ": " + citation.comment}
+            // Clearing a stacked comment on outside press moves the next button before mouseup.
+            onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+            onClick={(event) => {
+              event.stopPropagation();
+              const source = rootRef.current;
+              const viewport = source?.closest<HTMLElement>("[data-assistant-citation-viewport]");
+              if (!source || !viewport) return;
+              const range = resolveAssistantCitationRange(source, citation);
+              if (range)
+                draft?.composerRef.current?.editCitationComment(index, { source, viewport, range });
+            }}
+          >
+            <MessageSquareTextIcon aria-hidden="true" />
+          </Button>
+        </div>
+      ))}
     </div>
   );
 }

@@ -74,7 +74,7 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 
 ## Quote an assistant response
 
-- **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
+- **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Comment**. Type feedback and press Enter, or leave the field blank to quote without commenting. Repeat to review several passages in one message. Click a comment icon beside a highlighted passage or the pencil on its chip to edit. The highlights disappear when you remove the comments or send the message.
 - **Mobile**: Long-press an assistant response or proposed plan, select text, and tap **Cite**. Tap a quote chip to edit its comment, remove it, or jump to the source.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).

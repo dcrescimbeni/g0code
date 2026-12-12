@@ -5,7 +5,7 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
+import { MessagesSquareIcon, MessageSquarePlusIcon, Volume2Icon } from "lucide-react";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -242,13 +242,11 @@ export function AssistantSelectionToolbar({
           size="sm"
           variant="ghost"
           disabled={tooLong}
-          aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
+          aria-label={tooLong ? gt`Selection is too long to cite` : gt`Comment on selected text`}
           onClick={cite}
         >
-          <QuoteIcon aria-hidden="true" />
-          {tooLong
-            ? gt`Shorten selection`
-            : gt({ context: "verb, button that quotes the selected text" })`Cite`}
+          <MessageSquarePlusIcon aria-hidden="true" />
+          {tooLong ? gt`Shorten selection` : gt({ context: "verb, submit button" })`Comment`}
         </Button>
       ) : null}
       {onAskInSideChat ? (

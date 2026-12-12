@@ -9,6 +9,9 @@ import {
   resolveThreadSwitchTimeline,
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
+import type { ComposerThreadTarget } from "~/composerDraftStore";
+import type { ComposerHandleRef } from "~/composerHandleContext";
+import { DraftCitationComments } from "./DraftCitationComments";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -24,6 +27,8 @@ export function ThreadTimeline({
   activeThreadKey,
   syncing,
   detailLoading,
+  commentDraftTarget,
+  commentComposerRef,
   ...timelineProps
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
@@ -34,6 +39,8 @@ export function ThreadTimeline({
   activeThreadKey: string | null;
   syncing: boolean;
   detailLoading: boolean;
+  commentDraftTarget: ComposerThreadTarget;
+  commentComposerRef: ComposerHandleRef;
 }) {
   const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
@@ -60,6 +67,8 @@ export function ThreadTimeline({
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
   return (
-    <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+    <DraftCitationComments target={commentDraftTarget} composerRef={commentComposerRef}>
+      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+    </DraftCitationComments>
   );
 }

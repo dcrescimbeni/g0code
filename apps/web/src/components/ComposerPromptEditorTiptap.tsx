@@ -252,7 +252,7 @@ export type ComposerCitationCommentRequest = {
   value: string;
   citationStart: number;
   sourceAnchor: AssistantCitationSourceAnchor;
-  insertedSpaces: CitationInsertedSpaces;
+  insertedSpaces?: CitationInsertedSpaces;
 };
 
 type ComposerCitationVoiceDraft = {
@@ -1330,8 +1330,7 @@ function ComposerPromptEditorTiptapInner(
       if (!open && citationDraftRef.current?.key === nodeKey) citationDraftRef.current = null;
       setOpenCitation((current) => {
         if (open) {
-          if (current?.key === nodeKey) return current;
-          return { key: nodeKey, voiceIdentity };
+          return current ?? { key: nodeKey, voiceIdentity };
         }
         return current?.key === nodeKey ? null : current;
       });
@@ -2154,7 +2153,9 @@ function ComposerPromptEditorTiptapInner(
           setOpenCitation({
             key: citeKey,
             sourceAnchor: pendingCitation.sourceAnchor,
-            removeOnCancel: pendingCitation.insertedSpaces,
+            ...(pendingCitation.insertedSpaces
+              ? { removeOnCancel: pendingCitation.insertedSpaces }
+              : {}),
             voiceIdentity: resolveCitationVoiceIdentityAtRun(map, target, citation),
           });
         }
@@ -2328,12 +2329,16 @@ function ComposerPromptEditorTiptapInner(
         const citation = (node?.attrs as { citation?: AssistantCitation } | undefined)?.citation;
         if (citeKey) {
           citationRequestRef.current = null;
-          setOpenCitation({
-            key: citeKey,
-            sourceAnchor: request.sourceAnchor,
-            removeOnCancel: request.insertedSpaces,
-            voiceIdentity: resolveCitationVoiceIdentityAtRun(map, target, citation),
-          });
+          // A comment that refused dismissal (for example, over the length limit) still owns the editor.
+          setOpenCitation(
+            (current) =>
+              current ?? {
+                key: citeKey,
+                sourceAnchor: request.sourceAnchor,
+                ...(request.insertedSpaces ? { removeOnCancel: request.insertedSpaces } : {}),
+                voiceIdentity: resolveCitationVoiceIdentityAtRun(map, target, citation),
+              },
+          );
         }
       },
       readSnapshot,

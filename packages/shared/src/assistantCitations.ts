@@ -120,6 +120,11 @@ export function serializeAssistantCitation(citation: AssistantCitation): string 
   return `[Assistant quote](${formatAssistantCitationHref(citation)})`;
 }
 
+/** Stable strings let the timeline ignore edits to surrounding draft text. */
+export function assistantCitationHrefs(text: string) {
+  return Array.from(text.matchAll(CITATION_LINK), (match) => match[1]!);
+}
+
 export function collectAssistantCitations(text: string) {
   const citations: { citation: AssistantCitation; source: string; start: number; end: number }[] =
     [];
