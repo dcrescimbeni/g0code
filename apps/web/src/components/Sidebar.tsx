@@ -1,7 +1,7 @@
 import { SidebarCanvasRow } from "./canvas/SidebarCanvasRow";
 import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
-import { useCreateCanvas } from "./canvas/useCreateCanvas";
-import { canvasBoardsByEnvironment, canvasEnvironment } from "../state/canvas";
+import { useCanvasCreationEnvironments, useCreateCanvas } from "./canvas/useCreateCanvas";
+import { canvasBoardsByEnvironment } from "../state/canvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -168,6 +168,7 @@ import {
 } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { environmentProjects } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
@@ -1306,19 +1307,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeThread: newThreadContext.activeThread ?? undefined,
     });
   const canvasProjectGroups = scopedProjectGroups.length > 0 ? scopedProjectGroups : scopeGroups;
-  const defaultCanvasEntry = buildSidebarProjectPickerEntries({
-    groups: canvasProjectGroups,
-    preferredProjectRef: activeProjectForCanvas,
-  }).find(({ targetProject }) => connectedEnvironmentIds.includes(targetProject.environmentId));
-  const defaultCanvasProject = defaultCanvasEntry
-    ? scopeProjectRef(
-        defaultCanvasEntry.targetProject.environmentId,
-        defaultCanvasEntry.targetProject.id,
-      )
-    : null;
-  const canCreateCanvas = useAtomValue(
-    canvasEnvironment.create.permissionAtom(defaultCanvasProject?.environmentId ?? null),
-  );
+  const canvasEnvironmentIds = useCanvasCreationEnvironments();
   const defaultCanvasBoards = canvasBoards.filter(({ environmentId, board }) =>
     canvasProjectGroups.some(({ memberProjectRefs }) =>
       memberProjectRefs.some(
@@ -1332,6 +1321,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         (ref) => ref.environmentId === environmentId && ref.projectId === board.projectId,
       ),
     );
+  const openCanvasProjectPicker = useStableCallback(() => {
+    closeCanvasSidebar();
+    openCommandPalette({ open: "new-canvas-in" });
+  });
   const runNewCanvas = useStableCallback((project: ScopedProjectRef) => {
     closeCanvasSidebar();
     void createCanvas(project);
@@ -1343,11 +1336,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
     const target = entry?.targetProject;
     return target &&
-      connectedEnvironmentIds.includes(target.environmentId) &&
-      readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope)
+      canvasEnvironmentIds.includes(target.environmentId) &&
+      !isScratchProject(target, serverConfigs.get(target.environmentId)?.scratchWorkspaceRoot)
       ? scopeProjectRef(target.environmentId, target.id)
       : null;
   };
+  const canCreateCanvas = scopeGroups.some(canvasProjectInFolder);
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
     if (isMobile) setOpenMobile(false);
     const [entry] = buildSidebarProjectPickerEntries({
@@ -3582,11 +3576,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 />
               }
               onNewThread={handleNewThreadClick}
-              onNewCanvas={
-                defaultCanvasProject && canCreateCanvas && !creatingCanvas
-                  ? () => runNewCanvas(defaultCanvasProject)
-                  : undefined
-              }
+              onNewCanvas={canCreateCanvas && !creatingCanvas ? openCanvasProjectPicker : undefined}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}

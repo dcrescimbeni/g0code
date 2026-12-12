@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ScopedProjectRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
@@ -5,10 +6,23 @@ import { useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { canvasEnvironment } from "~/state/canvas";
+import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
+import { useConnectedEnvironmentIds } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { toastManager } from "~/components/ui/toast";
 
 import { makeCanvasNode } from "./canvasGraph";
+
+const canvasPermissions = environmentAtomList(
+  "canvas-create-permissions",
+  canvasEnvironment.create.permissionAtom,
+);
+
+export function useCanvasCreationEnvironments() {
+  const ids = useConnectedEnvironmentIds();
+  const allowed = useAtomValue(canvasPermissions(environmentIdsKey(ids)));
+  return ids.filter((_, index) => allowed[index]);
+}
 
 export function useCreateCanvas() {
   const gt = useGT();
