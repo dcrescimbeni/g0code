@@ -6,6 +6,9 @@ import type {
   OrchestrationV2TurnItem,
   RunId,
 } from "@t3tools/contracts";
+import { toolOutputImages } from "@t3tools/shared/toolOutput";
+
+export type CanvasGeneratedImage = { path: string } | { data: string };
 
 type TurnStatus = CanvasArrowToolSummary["status"];
 
@@ -61,6 +64,28 @@ export function makeCanvasTurn(runId: RunId) {
     },
     get turnId() {
       return turnId;
+    },
+    get generatingImages() {
+      return [...tools.values()].some(
+        (item) => item.type === "dynamic_tool" && item.generatedImage && item.status === "running",
+      );
+    },
+    generatedImages() {
+      const images: CanvasGeneratedImage[] = [];
+      const paths = new Set<string>();
+      for (const item of tools.values()) {
+        if (item.type !== "dynamic_tool" || item.status !== "completed" || !item.generatedImage)
+          continue;
+        if (item.generatedImage === "output") {
+          for (const { data } of toolOutputImages(item.output)) {
+            if (data) images.push({ data });
+          }
+        } else if (!paths.has(item.generatedImage.path)) {
+          paths.add(item.generatedImage.path);
+          images.push(item.generatedImage);
+        }
+      }
+      return images;
     },
     markdown: () =>
       assistant.size

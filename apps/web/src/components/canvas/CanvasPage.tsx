@@ -210,7 +210,6 @@ function CanvasSurface({
   const navigate = useNavigate();
   const sidebar = useSidebar();
   const surface = useRef<HTMLDivElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
   const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const resizingNodes = useRef(new Map<CanvasNodeId, boolean>());
@@ -224,6 +223,7 @@ function CanvasSurface({
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
   const [slices, setSlices] = useState<readonly CanvasSlice[]>([]);
+  const [newEditorId, setNewEditorId] = useState<CanvasNodeId>();
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState<string>();
   const [collapsing, setCollapsing] = useState(false);
@@ -280,6 +280,9 @@ function CanvasSurface({
         : fallbackEntry && fallbackModel
           ? { instanceId: fallbackEntry.instanceId, model: fallbackModel.slug }
           : null;
+  const lastImageModel = snapshot.nodes
+    .filter((node) => node.kind === "prompt" && node.imageAspectRatio && node.modelSelection)
+    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
   const canEdit = useAtomValue(canvasEnvironment.saveGraph.permissionAtom(environmentId));
   const canRun = useAtomValue(canvasEnvironment.runPrompt.permissionAtom(environmentId));
   const canUpload = useAtomValue(persistCanvasAttachments.permissionAtom(environmentId));
@@ -346,7 +349,8 @@ function CanvasSurface({
   const nodes: FlowCanvasNode[] = visibleCards.map((card) => ({
     id: card.id,
     type: card.kind,
-    data: { card },
+    // React Flow hides unmeasured cards, so their editors cannot take focus yet.
+    data: { card, autoEdit: card.id === newEditorId && !!nodeViews.get(card.id)?.measured },
     position: card.position,
     width: card.width ?? CARD_WIDTH,
     ...(card.height !== undefined ? { height: card.height } : {}),
@@ -398,17 +402,20 @@ function CanvasSurface({
     return false;
   };
 
-  const flushLayout = useStableCallback(async () => {
+  const flushLayout = useStableCallback(async (editedNode?: CanvasNode) => {
+    if (editedNode && !queuedLayout.current.has(editedNode.id)) {
+      return save({ upsertNodes: [editedNode] });
+    }
     clearTimeout(layoutTimer.current);
     const pending = [...queuedLayout.current];
     queuedLayout.current.clear();
-    if (pending.length === 0) return;
+    if (pending.length === 0) return true;
     const updatedAt = new Date().toISOString();
     const upsertNodes = pending.flatMap(([id, patch]) => {
-      const node = nodesById.get(id);
+      const node = editedNode?.id === id ? editedNode : nodesById.get(id);
       return node && !runningNodes.has(id) ? [mergeNodeLayout(node, patch, updatedAt)] : [];
     });
-    if (upsertNodes.length > 0) await save({ upsertNodes });
+    const saved = upsertNodes.length === 0 || (await save({ upsertNodes }));
     setNodeViews((current) => {
       const next = new Map(current);
       for (const [id, patch] of pending) {
@@ -431,6 +438,7 @@ function CanvasSurface({
       }
       return next;
     });
+    return saved;
   });
 
   const scheduleLayoutSave = () => {
@@ -524,11 +532,48 @@ function CanvasSurface({
     });
   });
 
+  const occupied = () =>
+    flow.getNodes().map(({ id, position, measured, width, height }) => ({
+      ...position,
+      width: measured?.width ?? width ?? CARD_WIDTH,
+      height: measured?.height ?? height ?? flow.getInternalNode(id)?.measured.height ?? 360,
+    }));
+
+  const saveVisibleCard = async (card: CanvasNode, edges: readonly CanvasEdge[] = []) => {
+    const view = flow.getViewport();
+    const shift = (start: number, size: number, available: number) =>
+      start < 24 ? 24 - start : Math.min(0, available - start - size * view.zoom - 24);
+    const bounds = surface.current;
+    const dx = bounds
+      ? shift(view.x + card.position.x * view.zoom, card.width ?? CARD_WIDTH, bounds.clientWidth)
+      : 0;
+    const dy = bounds
+      ? shift(view.y + card.position.y * view.zoom, card.height ?? 240, bounds.clientHeight)
+      : 0;
+    const viewport = dx || dy ? { ...view, x: view.x + dx, y: view.y + dy } : undefined;
+    const saved = await save({
+      upsertNodes: [card],
+      upsertEdges: edges,
+      ...(viewport && { viewport }),
+    });
+    if (saved && viewport) void flow.setViewport(viewport);
+    return saved;
+  };
+
   const untuckPrompt = useStableCallback((id: CanvasNodeId) => {
     const node = nodesById.get(id);
     if (node?.kind !== "prompt" || !node.tuckedIntoNodeId) return Promise.resolve(false);
     const { tuckedIntoNodeId: _tuckedIntoNodeId, ...prompt } = node;
-    return save({ upsertNodes: [{ ...prompt, updatedAt: new Date().toISOString() }] });
+    const image = nodesById.get(node.tuckedIntoNodeId);
+    const position =
+      image?.kind === "image"
+        ? placeCanvasCard(
+            { x: image.position.x - (prompt.width ?? CARD_WIDTH) - 176, y: image.position.y },
+            occupied(),
+          )
+        : prompt.position;
+    const restored = { ...prompt, position, updatedAt: new Date().toISOString() };
+    return image?.kind === "image" ? saveVisibleCard(restored) : save({ upsertNodes: [restored] });
   });
 
   const onNodeResizeStart = useStableCallback((nodeId: CanvasNodeId) => {
@@ -672,13 +717,6 @@ function CanvasSurface({
     },
   );
 
-  const occupied = () =>
-    flow.getNodes().map(({ id, position, measured, width, height }) => ({
-      ...position,
-      width: measured?.width ?? width ?? CARD_WIDTH,
-      height: measured?.height ?? height ?? flow.getInternalNode(id)?.measured.height ?? 360,
-    }));
-
   const viewportCenter = useStableCallback(() => {
     const bounds = surface.current?.getBoundingClientRect();
     return bounds
@@ -689,43 +727,63 @@ function CanvasSurface({
       : { x: 120, y: 180 };
   });
 
+  const addImage = useStableCallback(async () => {
+    if (!canEdit) return;
+    const center = viewportCenter();
+    const position = placeCanvasCard(
+      { x: center.x - CARD_WIDTH / 2, y: center.y - 110 },
+      occupied(),
+    );
+    await saveVisibleCard(makeCanvasNode(board.id, "image", position));
+  });
+
   const addPrompt = useStableCallback(
-    async (position: Position, context: readonly CanvasSlice[] = []) => {
+    async (position: Position, context: readonly CanvasSlice[] = [], generate = false) => {
       const base = makeCanvasNode(board.id, "prompt", position);
-      const prompt = defaultModelSelection
-        ? { ...base, modelSelection: defaultModelSelection }
-        : base;
-      return save({ upsertNodes: [prompt], upsertEdges: bundleCanvasSlices(prompt, context) });
+      const prompt = generate
+        ? { ...base, imageAspectRatio: "auto" as const }
+        : defaultModelSelection
+          ? { ...base, modelSelection: defaultModelSelection }
+          : base;
+      const edges = bundleCanvasSlices(prompt, context);
+      if (generate) {
+        setNewEditorId(prompt.id);
+        return saveVisibleCard(prompt, edges);
+      }
+      return save({ upsertNodes: [prompt], upsertEdges: edges });
     },
   );
 
-  const pullSlices = useStableCallback(async (context: readonly CanvasSlice[]) => {
-    const sources = context.flatMap(({ nodeId }) => {
-      const node = flow.getNode(nodeId);
-      return node ? [node] : [];
-    });
-    if (sources.length === 0) return false;
-    const position = placeCanvasCard(
-      {
-        x:
-          Math.max(
-            ...sources.map(
-              (node) => node.position.x + (node.measured?.width ?? node.width ?? CARD_WIDTH),
-            ),
-          ) + 176,
-        y: Math.min(...sources.map((node) => node.position.y)),
-      },
-      occupied(),
-    );
-    const saved = await addPrompt(position, context);
-    if (saved)
-      setSlices((current) =>
-        current.filter(
-          (entry) => !context.some((pulled) => canvasSliceKey(entry) === canvasSliceKey(pulled)),
-        ),
+  const pullSlices = useStableCallback(
+    async (context: readonly CanvasSlice[], generate = false) => {
+      const sources = context.flatMap(({ nodeId }) => {
+        const node = flow.getNode(nodeId);
+        return node ? [node] : [];
+      });
+      if (sources.length === 0) return false;
+      const position = placeCanvasCard(
+        {
+          x:
+            Math.max(
+              ...sources.map(
+                (node) => node.position.x + (node.measured?.width ?? node.width ?? CARD_WIDTH),
+              ),
+            ) + 176,
+          y: Math.min(...sources.map((node) => node.position.y)),
+        },
+        occupied(),
+        generate ? "down" : "right",
       );
-    return saved;
-  });
+      const saved = await addPrompt(position, context, generate);
+      if (saved)
+        setSlices((current) =>
+          current.filter(
+            (entry) => !context.some((pulled) => canvasSliceKey(entry) === canvasSliceKey(pulled)),
+          ),
+        );
+      return saved;
+    },
+  );
 
   const selectSlice = useStableCallback((slice: CanvasSlice, toggle: boolean) => {
     setSlices((current) => {
@@ -770,6 +828,7 @@ function CanvasSurface({
         .filter(
           (node) =>
             node.kind === "prompt" &&
+            !node.imageAspectRatio &&
             node.modelSelection?.instanceId === instanceId &&
             node.modelSelection.model === model &&
             (node.modelSelection.options?.length ?? 0) > 0,
@@ -780,11 +839,24 @@ function CanvasSurface({
     },
   );
 
+  const generateImage = useStableCallback((card: CanvasNode) => {
+    setNewEditorId(card.id);
+    return flushLayout({
+      ...card,
+      kind: "prompt",
+      imageAspectRatio: "auto",
+      updatedAt: new Date().toISOString(),
+    });
+  });
+
   const savePrompt = useStableCallback(
-    (id: CanvasNodeId, changes: Pick<CanvasNode, "promptText" | "modelSelection">) => {
+    (
+      id: CanvasNodeId,
+      changes: Pick<CanvasNode, "promptText" | "modelSelection" | "imageAspectRatio">,
+    ) => {
       const node = nodesById.get(id);
       if (!node || runningNodes.has(id) || !canEdit) return Promise.resolve(false);
-      if (changes.modelSelection) {
+      if (changes.modelSelection && !node.imageAspectRatio) {
         const key = modelOptionMemoryKey(
           changes.modelSelection.instanceId,
           changes.modelSelection.model,
@@ -802,14 +874,13 @@ function CanvasSurface({
         const updatedAt = new Date().toISOString();
         const base = pendingLayout ? mergeNodeLayout(newest, pendingLayout, updatedAt) : newest;
         return save({
-          ...(changes.modelSelection ? { defaultModelSelection: changes.modelSelection } : {}),
+          ...(changes.modelSelection && !node.imageAspectRatio
+            ? { defaultModelSelection: changes.modelSelection }
+            : {}),
           upsertNodes: [
             {
               ...base,
-              ...(changes.promptText === undefined ? {} : { promptText: changes.promptText }),
-              ...(changes.modelSelection === undefined
-                ? {}
-                : { modelSelection: changes.modelSelection }),
+              ...changes,
               updatedAt,
             },
           ],
@@ -865,47 +936,53 @@ function CanvasSurface({
     },
   );
 
-  const uploadImages = useStableCallback(async (files: readonly File[], position: Position) => {
-    if (!canEdit || !canUpload || uploading) return;
-    const images = files.filter(isImage);
-    if (files.length > 0 && images.length === 0) {
-      toastManager.add({ type: "error", title: gt`Choose a supported image file` });
-      return;
-    }
-    if (images.length === 0) return;
-    setUploading(true);
-    const attachments = (
-      await Promise.all(images.map((image) => prepareImage(image).catch(() => null)))
-    ).filter((image) => image !== null);
-    if (attachments.length !== files.length) {
-      toastManager.add({ type: "error", title: gt`Some images could not be prepared` });
-    }
-    if (attachments.length > 0) {
-      const result = await persistAttachments({
-        environmentId,
-        input: { threadId: ThreadId.make(board.id), messageId: newMessageId(), attachments },
-      });
-      if (result._tag === "Failure") {
-        toastManager.add({ type: "error", title: gt`Could not upload images` });
-      } else {
-        const boxes = [...occupied()];
-        const imageNodes: CanvasNode[] = [];
-        for (const attachment of result.value.attachments) {
-          if (attachment.type !== "image") continue;
-          const placed = placeCanvasCard(position, boxes);
-          boxes.push({ ...placed, width: CARD_WIDTH, height: 320 });
-          imageNodes.push({
-            ...makeCanvasNode(board.id, "image", placed),
-            imageAttachmentId: attachment.id,
-            imageName: attachment.name,
-            imageMimeType: attachment.mimeType,
-          });
-        }
-        await save({ upsertNodes: imageNodes });
+  const uploadImages = useStableCallback(
+    async (files: readonly File[], position: Position, target?: CanvasNode) => {
+      if (!canEdit || !canUpload || uploading) return;
+      const images = files.filter(isImage);
+      if (files.length > 0 && images.length === 0) {
+        toastManager.add({ type: "error", title: gt`Choose a supported image file` });
+        return;
       }
-    }
-    setUploading(false);
-  });
+      if (images.length === 0) return;
+      setUploading(true);
+      const attachments = (
+        await Promise.all(images.map((image) => prepareImage(image).catch(() => null)))
+      ).filter((image) => image !== null);
+      if (attachments.length !== files.length) {
+        toastManager.add({ type: "error", title: gt`Some images could not be prepared` });
+      }
+      if (attachments.length > 0) {
+        const result = await persistAttachments({
+          environmentId,
+          input: { threadId: ThreadId.make(board.id), messageId: newMessageId(), attachments },
+        });
+        if (result._tag === "Failure") {
+          toastManager.add({ type: "error", title: gt`Could not upload images` });
+        } else {
+          const boxes = [...occupied()];
+          const imageNodes: CanvasNode[] = [];
+          for (const attachment of result.value.attachments) {
+            if (attachment.type !== "image") continue;
+            const base =
+              target && imageNodes.length === 0
+                ? target
+                : makeCanvasNode(board.id, "image", placeCanvasCard(position, boxes));
+            boxes.push({ ...base.position, width: CARD_WIDTH, height: 408 });
+            imageNodes.push({
+              ...base,
+              updatedAt: new Date().toISOString(),
+              imageAttachmentId: attachment.id,
+              imageName: attachment.name,
+              imageMimeType: attachment.mimeType,
+            });
+          }
+          await save({ upsertNodes: imageNodes });
+        }
+      }
+      setUploading(false);
+    },
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receives image paste events anywhere in the active canvas window unless an editor owns the paste
   useEffect(() => {
@@ -956,6 +1033,7 @@ function CanvasSurface({
       canEdit &&
       source !== undefined &&
       source.kind !== "prompt" &&
+      (source.kind !== "image" || !!source.imageAttachmentId) &&
       nodesById.get(connection.target as CanvasNodeId)?.kind === "prompt" &&
       !incomingById
         .get(connection.target as CanvasNodeId)
@@ -995,6 +1073,10 @@ function CanvasSurface({
         modelOptionsByInstance,
         canEdit,
         canRun,
+        canUpload: canUpload && !uploading,
+        uploadImages,
+        generateImage,
+        lastImageModel,
         nodesById,
         incomingById,
         outgoingContextById,
@@ -1061,24 +1143,12 @@ function CanvasSurface({
           <Button
             size="sm"
             variant="outline"
-            disabled={!canEdit || !canUpload || uploading}
-            onClick={() => fileInput.current?.click()}
+            disabled={!canEdit || (!canUpload && !canRun)}
+            onClick={() => void addImage()}
           >
             <ImagePlusIcon />
-            {uploading ? <T>Uploading…</T> : <T>Image</T>}
+            <T>Image</T>
           </Button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*,.heic,.heif"
-            multiple
-            hidden
-            onChange={(event) => {
-              const files = [...(event.currentTarget.files ?? [])];
-              event.currentTarget.value = "";
-              void uploadImages(files, viewportCenter());
-            }}
-          />
           <Button
             size="sm"
             variant="ghost-muted"
@@ -1259,6 +1329,16 @@ function CanvasSurface({
                     : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
                   <span aria-hidden>]→</span>
                 </Button>
+                {canRun && canEdit && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void pullSlices(selectedSlices, true)}
+                  >
+                    <ImagePlusIcon />
+                    <T>Generate image</T>
+                  </Button>
+                )}
                 <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
                   <T>Clear</T>
                 </Button>

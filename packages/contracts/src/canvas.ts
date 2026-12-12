@@ -123,6 +123,8 @@ export const CanvasDiffVersionCheckpoint = Schema.Struct({
 });
 export type CanvasDiffVersionCheckpoint = typeof CanvasDiffVersionCheckpoint.Type;
 
+export const CANVAS_IMAGE_ASPECT_RATIOS = ["auto", "1:1", "3:2", "2:3", "16:9", "9:16"] as const;
+
 export const CanvasNode = Schema.Struct({
   id: CanvasNodeId,
   canvasId: CanvasId,
@@ -144,6 +146,7 @@ export const CanvasNode = Schema.Struct({
   runError: Schema.optionalKey(Schema.String),
   promptText: Schema.optionalKey(Schema.String),
   modelSelection: Schema.optionalKey(ModelSelection),
+  imageAspectRatio: Schema.optionalKey(Schema.Literals(CANVAS_IMAGE_ASPECT_RATIOS)),
   imageAttachmentId: Schema.optionalKey(ChatAttachmentId),
   imageName: Schema.optionalKey(Schema.String),
   imageMimeType: Schema.optionalKey(Schema.String),

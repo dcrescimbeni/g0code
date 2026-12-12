@@ -21,7 +21,7 @@ import type { providerInstanceEntriesFor } from "~/providerInstances";
 
 import type { CanvasSlice } from "./canvasGraph";
 
-export type FlowCanvasNode = Node<{ card: CanvasNode }, CanvasNode["kind"]>;
+export type FlowCanvasNode = Node<{ card: CanvasNode; autoEdit?: boolean }, CanvasNode["kind"]>;
 export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
 
 export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
@@ -46,6 +46,14 @@ export const CanvasContext = createContext<{
   >;
   canEdit: boolean;
   canRun: boolean;
+  canUpload: boolean;
+  uploadImages: (
+    files: readonly File[],
+    position: CanvasNode["position"],
+    target?: CanvasNode,
+  ) => Promise<void>;
+  generateImage: (card: CanvasNode) => Promise<boolean>;
+  lastImageModel: ModelSelection | undefined;
   runningNodes: ReadonlySet<CanvasNodeId>;
   nodesById: ReadonlyMap<CanvasNodeId, CanvasNode>;
   incomingById: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>;
@@ -63,12 +71,12 @@ export const CanvasContext = createContext<{
   untuckPrompt: (id: CanvasNodeId) => Promise<boolean>;
   selectedSlices: readonly CanvasSlice[];
   selectSlice: (slice: CanvasSlice, toggle: boolean) => void;
-  pullSlices: (slices: readonly CanvasSlice[]) => Promise<boolean>;
+  pullSlices: (slices: readonly CanvasSlice[], generate?: boolean) => Promise<boolean>;
   deleteNode: (nodeId: CanvasNodeId) => void;
   deleteEdge: (edge: CanvasEdge) => void;
   savePrompt: (
     nodeId: CanvasNodeId,
-    changes: Pick<CanvasNode, "promptText" | "modelSelection">,
+    changes: Pick<CanvasNode, "promptText" | "modelSelection" | "imageAspectRatio">,
   ) => Promise<boolean>;
   runPrompt: (
     nodeId: CanvasNodeId,

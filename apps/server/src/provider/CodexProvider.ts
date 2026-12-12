@@ -353,6 +353,7 @@ function parseCodexModelListResponse(
     name: model.displayName,
     isCustom: false,
     ...(model.isDefault ? { isDefault: true } : {}),
+    ...(model.inputModalities?.includes("image") ? { imageGeneration: "references" as const } : {}),
     capabilities: mapCodexModelCapabilities(model),
   }));
 }
@@ -821,7 +822,10 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
     nativeUsage,
     ...(rateLimits ? { rateLimits } : {}),
     version,
-    models,
+    models:
+      accountResponse.account?.type === "chatgpt" && routesToNativeOpenai(config)
+        ? models
+        : models?.map(({ imageGeneration: _, ...model }) => model),
     serviceTier: config?.service_tier ?? undefined,
     daybreakEnabled: config === undefined ? undefined : cyberAccess?.daybreak === true,
     // An unread config cannot rule out an API key with the programs turned off.

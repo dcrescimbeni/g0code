@@ -175,6 +175,7 @@ export function CanvasPromptComposer({
   readOnly,
   explicitHeight,
   autoFocus = false,
+  imagePrompt = false,
   sendShortcut,
   richTextEnabled,
   showSkillsInSlashMenu,
@@ -196,6 +197,7 @@ export function CanvasPromptComposer({
   readOnly: boolean;
   explicitHeight: boolean;
   autoFocus?: boolean;
+  imagePrompt?: boolean;
   sendShortcut: UnifiedSettings["sendShortcut"];
   richTextEnabled: boolean;
   showSkillsInSlashMenu: boolean;
@@ -526,7 +528,11 @@ export function CanvasPromptComposer({
         skills={skills}
         disabled={disabled || readOnly}
         workspaceUnavailable={!cwd}
-        placeholder={gt`Ask anything. @ files, $ skills, / commands`}
+        placeholder={
+          imagePrompt
+            ? gt`Describe the image you want…`
+            : gt`Ask anything. @ files, $ skills, / commands`
+        }
         ariaLabel={gt`Prompt text`}
         suggestionListId={menuOpen ? listId : undefined}
         activeSuggestionId={

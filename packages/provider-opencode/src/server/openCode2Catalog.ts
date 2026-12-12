@@ -31,6 +31,9 @@ const readCatalog = <E>(
   ).pipe(
     Effect.map(({ models, providers }) => {
       const providerNames = new Map(providers.map((provider) => [provider.id, provider.name]));
+      const hasGenerator = models.some(
+        (model) => model.enabled && model.capabilities.output.includes("image"),
+      );
       return models.map((model) => {
         const providerName = providerNames.get(model.providerID);
         const baseCost = model.cost.find((cost) => cost.tier === undefined);
@@ -38,6 +41,9 @@ const readCatalog = <E>(
           providerID: model.providerID,
           id: model.id,
           name: model.name,
+          ...(hasGenerator && model.enabled && model.capabilities.tools
+            ? { imageGeneration: "prompt" as const }
+            : {}),
           ...(providerName ? { providerName } : {}),
           variants: model.variants.map((variant) => ({ id: variant.id })),
           family: model.family,

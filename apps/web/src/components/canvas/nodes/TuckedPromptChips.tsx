@@ -17,7 +17,7 @@ export function TuckedPromptChips({ nodeId }: { nodeId: CanvasNodeId }) {
   return (
     <footer className="flex flex-wrap gap-1 border-t border-border px-3 py-1.5">
       {prompts.map((prompt) => {
-        const edge = canvas.changesBySource
+        const edge = canvas.outputsBySource
           .get(prompt.id)
           ?.findLast(
             (entry) => entry.targetNodeId === nodeId && entry.toolSummary?.status === "completed",
@@ -37,11 +37,17 @@ export function TuckedPromptChips({ nodeId }: { nodeId: CanvasNodeId }) {
             <PopoverPopup width="md">
               <div className="space-y-3">
                 <PopoverTitle>
-                  <T>Refinement prompt</T>
+                  {prompt.imageAspectRatio ? <T>Image prompt</T> : <T>Refinement prompt</T>}
                 </PopoverTitle>
                 <p className="max-h-48 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere">
                   {prompt.promptText}
                 </p>
+                {prompt.imageAspectRatio && (
+                  <p className="text-xs text-muted-foreground">
+                    {prompt.modelSelection?.model}
+                    {prompt.imageAspectRatio !== "auto" && " · " + prompt.imageAspectRatio}
+                  </p>
+                )}
                 {summary && <CanvasToolSummary summary={summary} />}
                 <div className="flex flex-wrap gap-1">
                   {summary && (

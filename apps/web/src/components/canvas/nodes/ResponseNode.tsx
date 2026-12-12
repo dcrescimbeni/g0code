@@ -118,7 +118,9 @@ export const ResponseNode = memo(function ResponseNode({
       >
         {card.runError && (
           <p className="px-4 pt-3 text-sm text-destructive" role="alert">
-            {card.runError}
+            {card.runError === "image_generation_failed"
+              ? gt`Could not add the generated image. Check the response or try another model.`
+              : card.runError}
           </p>
         )}
         {blocks.length === 0 && !card.runError && (

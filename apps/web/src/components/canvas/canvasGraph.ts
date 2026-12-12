@@ -145,14 +145,15 @@ export function canResumeCanvasThread(
 export function placeCanvasCard(
   start: CanvasNode["position"],
   occupied: readonly { x: number; y: number; width: number; height: number }[],
+  direction: "right" | "down" = "right",
 ) {
   const gap = 48;
-  let x = start.x;
-  for (const box of occupied.toSorted((a, b) => a.x - b.x)) {
-    if (start.y >= box.y + box.height + gap || start.y + 360 + gap <= box.y) continue;
-    if (x < box.x + box.width + gap && x + CARD_WIDTH + gap > box.x) {
-      x = box.x + box.width + gap;
-    }
+  let { x, y } = start;
+  for (const box of occupied.toSorted((a, b) => (direction === "right" ? a.x - b.x : a.y - b.y))) {
+    if (y >= box.y + box.height + gap || y + 360 + gap <= box.y) continue;
+    if (x >= box.x + box.width + gap || x + CARD_WIDTH + gap <= box.x) continue;
+    if (direction === "right") x = box.x + box.width + gap;
+    else y = box.y + box.height + gap;
   }
-  return { x, y: start.y };
+  return { x, y };
 }

@@ -2114,6 +2114,11 @@ const OrchestrationV2FeedbackRequestFields = {
   feedbackStatus: AgentFeedbackRequestStatus,
 } as const;
 
+const GeneratedImageSource = Schema.Union([
+  Schema.Literal("output"),
+  Schema.Struct({ path: TrimmedNonEmptyString }),
+]);
+
 export const OrchestrationV2TurnItem = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -2353,6 +2358,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     type: Schema.Literal("dynamic_tool"),
     toolName: Schema.NullOr(TrimmedNonEmptyString),
     viewedImagePath: Schema.optional(TrimmedNonEmptyString),
+    generatedImage: Schema.optionalKey(GeneratedImageSource),
     input: Schema.Unknown,
     output: Schema.optional(Schema.Unknown),
     /** Set on the wire when output was withheld; fetch it with getTurnItem. */
@@ -3406,6 +3412,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     type: Schema.Literal("dynamic_tool"),
     toolName: Schema.NullOr(TrimmedNonEmptyString),
     viewedImagePath: Schema.optional(TrimmedNonEmptyString),
+    generatedImage: Schema.optionalKey(GeneratedImageSource),
     input: Schema.Unknown,
     output: Schema.optional(Schema.Unknown),
     /** Set on the wire when output was withheld; fetch it with getTurnItem. */

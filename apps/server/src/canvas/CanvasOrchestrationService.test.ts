@@ -80,7 +80,12 @@ function projection(threadId: ThreadId) {
 }
 
 function makeFixture() {
-  const replies: Array<{ markdown: string; file?: string; read?: string }> = [];
+  const replies: Array<{
+    markdown: string;
+    file?: string;
+    read?: string;
+    images?: Array<{ path: string } | { data: string }>;
+  }> = [];
   const launches: ThreadLaunch.ThreadLaunchInput[] = [];
   const sends: ThreadManagement.ThreadManagementSendInput[] = [];
   const rollbacks: Array<{ threadId: ThreadId; checkpointId: CheckpointId }> = [];
@@ -132,6 +137,36 @@ function makeFixture() {
           updatedAt: time,
         },
       },
+      ...(reply.images ?? []).map((image, index): OrchestrationV2DomainEvent => ({
+        ...base,
+        id: EventId.make(id + ":image:" + index),
+        type: "turn-item.updated",
+        payload: {
+          id: TurnItemId.make(id + ":image:" + index),
+          type: "dynamic_tool",
+          threadId,
+          nodeId,
+          runId: id,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: index + 1,
+          status: "completed",
+          title: null,
+          startedAt: time,
+          completedAt: time,
+          updatedAt: time,
+          toolName: "generate",
+          input: {},
+          ...("path" in image
+            ? { generatedImage: image }
+            : {
+                generatedImage: "output",
+                output: { content: [{ type: "image", mimeType: "image/png", data: image.data }] },
+              }),
+        },
+      })),
       ...(reply.read
         ? [
             {
@@ -641,6 +676,114 @@ describe("CanvasOrchestrationService", () => {
       expect(expanded.edges).toEqual([original]);
     }).pipe(Effect.provide(fixture.layer));
   });
+
+  it.effect("keeps generated images on the board and sends them as independent references", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const file = path.join(yield* fs.makeTempDirectoryScoped(), "a tree.png");
+      const data = "iVBORw0KGgo=";
+      yield* fs.writeFile(file, Buffer.from(data, "base64"));
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const prompt = card(canvasId, "ideas", "Show two ideas");
+      const text = "A tree.\n\n![reference](https://example.org/reference.png)";
+      fixture.replies.push({
+        markdown: text + "\n\n![](<" + file + ">)",
+        images: [{ path: file }, { path: file }, { data }],
+      });
+      yield* service.saveGraph({ canvasId, upsertNodes: [prompt] });
+      const started = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: prompt.id,
+        modelSelection,
+      });
+      const result = yield* settle(service, started);
+      expect(result.nodes.find(({ kind }) => kind === "response")?.markdown).toBe(text);
+      const images = result.nodes.filter(({ kind }) => kind === "image");
+      expect(images).toHaveLength(2);
+      expect(new Set(images.map((image) => image.position.y)).size).toBe(2);
+      expect(result.edges.map(({ sourceNodeId }) => sourceNodeId)).toEqual([
+        prompt.id,
+        prompt.id,
+        prompt.id,
+      ]);
+      yield* fs.remove(file);
+
+      const variation = {
+        ...card(canvasId, "variation", "Combine these"),
+        imageAspectRatio: "3:2" as const,
+      };
+      yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [variation],
+        upsertEdges: images.map((image) => pull(canvasId, image.id, variation.id)),
+      });
+      const generator = { ...modelSelection, model: "image-model" };
+      fixture.replies.push({ markdown: "", images: [{ data }] });
+      const next = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: variation.id,
+        modelSelection: generator,
+      });
+      const combined = yield* settle(service, next);
+      expect(combined.board.defaultModelSelection).toEqual(modelSelection);
+      expect(combined.nodes.find(({ id }) => id === next.targetNodeId)?.kind).toBe("image");
+      expect(combined.nodes.filter(({ kind }) => kind === "image")).toHaveLength(3);
+      const message = fixture.launches[1]?.initialMessage;
+      expect(message?.text).toContain("3:2");
+      expect(message?.attachments).toHaveLength(2);
+      expect(message?.attachments?.[0]?.id).not.toBe(images[0]?.imageAttachmentId);
+
+      const direct = { ...card(canvasId, "direct", "An oak"), imageAspectRatio: "auto" as const };
+      yield* service.saveGraph({ canvasId, upsertNodes: [direct] });
+      yield* fs.writeFile(file, Buffer.from(data, "base64"));
+      fixture.replies.push({ markdown: "![](<" + file + ">)", images: [{ path: file }] });
+      const generated = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: direct.id,
+        modelSelection: generator,
+      });
+      const done = yield* settle(service, generated);
+      expect(done.nodes.find(({ id }) => id === direct.id)?.tuckedIntoNodeId).toBe(
+        generated.targetNodeId,
+      );
+      expect(done.nodes.find(({ id }) => id === generated.targetNodeId)?.position).toEqual(
+        direct.position,
+      );
+      expect(done.nodes.filter(({ kind }) => kind === "response")).toHaveLength(1);
+    }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+  });
+
+  it.effect("keeps the image prompt editable when the provider returns only text", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const prompt = { ...card(canvasId, "tree", "An oak"), imageAspectRatio: "auto" as const };
+      yield* service.saveGraph({ canvasId, upsertNodes: [prompt] });
+      const markdown = "Image generation is unavailable on this account.";
+      fixture.replies.push({ markdown });
+      const started = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: prompt.id,
+        modelSelection,
+      });
+      const result = yield* settle(service, started);
+      expect(result.nodes.find(({ id }) => id === prompt.id)?.tuckedIntoNodeId).toBeUndefined();
+      expect(result.nodes.find(({ id }) => id === started.targetNodeId)).toMatchObject({
+        kind: "response",
+        markdown,
+        runStatus: "failed",
+        runError: "image_generation_failed",
+      });
+      expect(result.edges[0]?.toolSummary?.status).toBe("failed");
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect("preserves uploaded cards and sends a separate image attachment on each turn", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {

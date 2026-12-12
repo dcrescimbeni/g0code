@@ -2,15 +2,16 @@ import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
-import type {
-  ModelSelection,
-  ServerProviderSkill,
-  ServerProviderSlashCommand,
+import {
+  CANVAS_IMAGE_ASPECT_RATIOS,
+  type ModelSelection,
+  type ServerProviderSkill,
+  type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowUpIcon, PencilIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PencilIcon, ImagePlusIcon, XIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "~/components/composerContextPresentation";
@@ -27,6 +28,15 @@ import { getTriggerDisplayModelName } from "~/components/chat/providerIconUtils"
 import type { TraitsSelectionInput } from "~/components/chat/TraitsPicker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import type { AppModelOption } from "~/modelSelection";
+import { isProviderInstancePickerReady } from "~/providerInstances";
 import { Spinner } from "~/components/ui/spinner";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
@@ -40,8 +50,51 @@ import { CanvasPromptComposer } from "./CanvasPromptComposer";
 const EMPTY_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
 const EMPTY_SLASH_COMMANDS: ReadonlyArray<ServerProviderSlashCommand> = [];
 
+function imagePicker(
+  canvas: ReturnType<typeof useCanvas>,
+  references: boolean,
+  selected: ModelSelection | undefined,
+) {
+  const modelOptionsByInstance = new Map<ModelSelection["instanceId"], AppModelOption[]>();
+  const instanceEntries = canvas.instanceEntries.filter((entry) => {
+    if (!isProviderInstancePickerReady(entry)) return false;
+    const compatible = new Set(
+      entry.models
+        .filter(
+          (model) =>
+            model.imageGeneration === "references" ||
+            (!references && model.imageGeneration === "prompt"),
+        )
+        .map((model) => model.slug),
+    );
+    const options = canvas.modelOptionsByInstance
+      .get(entry.instanceId)
+      ?.filter((option) => compatible.has(option.slug) && !option.isUnavailable);
+    if (!options?.length) return false;
+    modelOptionsByInstance.set(entry.instanceId, options);
+    return true;
+  });
+  const preferred = [selected, canvas.lastImageModel, canvas.defaultModelSelection].find(
+    (candidate) =>
+      candidate &&
+      modelOptionsByInstance
+        .get(candidate.instanceId)
+        ?.some(({ slug }) => slug === candidate.model),
+  );
+  const first = instanceEntries[0];
+  const models = first && modelOptionsByInstance.get(first.instanceId);
+  const fallback = models?.find((option) => option.isDefault) ?? models?.[0];
+  return {
+    instanceEntries,
+    modelOptionsByInstance,
+    selection:
+      preferred ??
+      (first && fallback ? createModelSelection(first.instanceId, fallback.slug) : null),
+  };
+}
+
 export const PromptNode = memo(function PromptNode({
-  data: { card },
+  data: { card, autoEdit },
   selected,
   height,
 }: NodeProps<FlowCanvasNode>) {
@@ -57,9 +110,20 @@ export const PromptNode = memo(function PromptNode({
   const [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const prompt = draft ?? card.promptText ?? "";
-  const selection = model ?? card.modelSelection ?? canvas.defaultModelSelection;
+  const incoming = canvas.incomingById.get(card.id) ?? [];
+  const imagePrompt = card.imageAspectRatio !== undefined;
+  const references = incoming.some(
+    (edge) => canvas.nodesById.get(edge.sourceNodeId)?.kind === "image",
+  );
+  const { selection, instanceEntries, modelOptionsByInstance } = imagePrompt
+    ? imagePicker(canvas, references, model ?? card.modelSelection)
+    : {
+        selection: model ?? card.modelSelection ?? canvas.defaultModelSelection,
+        instanceEntries: canvas.instanceEntries,
+        modelOptionsByInstance: canvas.modelOptionsByInstance,
+      };
   const activeEntry = selection
-    ? (canvas.instanceEntries.find((entry) => entry.instanceId === selection.instanceId) ?? null)
+    ? (instanceEntries.find((entry) => entry.instanceId === selection.instanceId) ?? null)
     : null;
   const skills = activeEntry?.snapshot
     ? resolveProviderSkillsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
@@ -68,8 +132,7 @@ export const PromptNode = memo(function PromptNode({
     ? resolveProviderSlashCommandsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
     : EMPTY_SLASH_COMMANDS;
   const hasHeight = height !== undefined;
-  const incoming = canvas.incomingById.get(card.id) ?? [];
-  const source = hotResumeSource(incoming, canvas.nodesById);
+  const source = imagePrompt ? undefined : hotResumeSource(incoming, canvas.nodesById);
   const backing = useEnvironmentThread(canvas.environmentId, source?.backingThreadId ?? null);
   const resume = canResumeCanvasThread(
     source,
@@ -118,7 +181,7 @@ export const PromptNode = memo(function PromptNode({
       ? resolveModelPickerSelectedModel({
           driverKind: activeEntry.driverKind,
           model: selection.model,
-          options: canvas.modelOptionsByInstance.get(selection.instanceId) ?? [],
+          options: modelOptionsByInstance.get(selection.instanceId) ?? [],
         })
       : undefined;
   const modelLabel = resolvedModelOption
@@ -145,22 +208,42 @@ export const PromptNode = memo(function PromptNode({
 
   return (
     <CanvasCard
-      label={
-        <Badge variant="outline">
-          <T>Prompt</T>
-        </Badge>
-      }
+      label={<Badge variant="outline">{imagePrompt ? <T>Image prompt</T> : <T>Prompt</T>}</Badge>}
       actions={
-        <Badge variant={resume ? "default" : "secondary"}>
-          {source &&
-          (backing.status === "empty" ||
-            backing.status === "cached" ||
-            backing.status === "synchronizing")
-            ? gt`Checking context…`
-            : resume
-              ? gt`Resume Hot`
-              : gt`Fresh Scoped`}
-        </Badge>
+        card.imageAspectRatio ? (
+          <Select
+            value={card.imageAspectRatio}
+            disabled={!canvas.canEdit || !showEditor || running}
+            onValueChange={(value) => {
+              if (value)
+                void canvas.savePrompt(card.id, { imageAspectRatio: value, promptText: prompt });
+            }}
+          >
+            <SelectTrigger size="compact" variant="ghost" aria-label={gt`Aspect ratio`}>
+              <SelectValue>
+                {card.imageAspectRatio === "auto" ? gt`Auto` : card.imageAspectRatio}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              {CANVAS_IMAGE_ASPECT_RATIOS.map((ratio) => (
+                <SelectItem key={ratio} value={ratio}>
+                  {ratio === "auto" ? gt`Auto` : ratio}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        ) : (
+          <Badge variant={resume ? "default" : "secondary"}>
+            {source &&
+            (backing.status === "empty" ||
+              backing.status === "cached" ||
+              backing.status === "synchronizing")
+              ? gt`Checking context…`
+              : resume
+                ? gt`Resume Hot`
+                : gt`Fresh Scoped`}
+          </Badge>
+        )
       }
       nodeId={card.id}
       kind="prompt"
@@ -212,7 +295,8 @@ export const PromptNode = memo(function PromptNode({
             disabled={running}
             readOnly={!canvas.canEdit}
             explicitHeight={hasHeight}
-            autoFocus={editing}
+            imagePrompt={imagePrompt}
+            autoFocus={editing || (imagePrompt && !!autoEdit)}
             sendShortcut={canvas.sendShortcut}
             richTextEnabled={canvas.richTextEnabled}
             showSkillsInSlashMenu={canvas.showSkillsInSlashMenu}
@@ -253,8 +337,8 @@ export const PromptNode = memo(function PromptNode({
                   activeInstanceId={selection.instanceId}
                   model={selection.model}
                   lockedProvider={null}
-                  instanceEntries={canvas.instanceEntries}
-                  modelOptionsByInstance={canvas.modelOptionsByInstance}
+                  instanceEntries={instanceEntries}
+                  modelOptionsByInstance={modelOptionsByInstance}
                   disabled={running || !canvas.canEdit}
                   open={modelPickerOpen}
                   onOpenChange={setModelPickerOpen}
@@ -277,7 +361,11 @@ export const PromptNode = memo(function PromptNode({
                 />
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  <T>No model available</T>
+                  {imagePrompt
+                    ? references
+                      ? gt`No generator supports reference images`
+                      : gt`No image generator available`
+                    : gt`No model available`}
                 </span>
               )
             ) : (
@@ -318,15 +406,38 @@ export const PromptNode = memo(function PromptNode({
                 <Button
                   size="icon-sm-pill"
                   disabled={!ready}
-                  aria-label={running ? gt`Running…` : gt`Send prompt`}
+                  aria-label={
+                    running ? gt`Running…` : imagePrompt ? gt`Generate image` : gt`Send prompt`
+                  }
                   onClick={() => void run()}
                 >
-                  {running ? <Spinner size="xs" /> : <ArrowUpIcon />}
+                  {running ? (
+                    <Spinner size="xs" />
+                  ) : imagePrompt ? (
+                    <ImagePlusIcon />
+                  ) : (
+                    <ArrowUpIcon />
+                  )}
                 </Button>
               </>
             ) : (
               <>
+                {running && imagePrompt && (
+                  <span className="text-xs text-muted-foreground">
+                    <T>Generating…</T>
+                  </span>
+                )}
                 {running && <Spinner size="xs" aria-label={gt`Running…`} />}
+                {imagePrompt && !running && canvas.canEdit && (
+                  <Button
+                    size="xs"
+                    variant="ghost-muted"
+                    disabled={!ready}
+                    onClick={() => void run()}
+                  >
+                    <T>Regenerate</T>
+                  </Button>
+                )}
                 {canvas.canEdit && !running && (
                   <Button
                     size="xs"

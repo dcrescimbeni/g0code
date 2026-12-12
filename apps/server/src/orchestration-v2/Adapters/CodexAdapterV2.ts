@@ -5026,6 +5026,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               turnItem: {
                 ...artifacts.turnItem,
                 title: "Generate image",
+                ...(completed && !failed && item.status === "completed" && item.savedPath?.trim()
+                  ? { generatedImage: { path: item.savedPath } }
+                  : {}),
                 ...(cancelled ? { status: "cancelled" } : {}),
                 ...(completed
                   ? {

@@ -11,6 +11,7 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
   MessageId,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   ThreadId,
   type CanvasArrowToolSummary,
   type CanvasBoard,
@@ -40,6 +41,8 @@ import {
   parsePerforatedMarkdown,
   replaceCodeBlockInMarkdown,
 } from "@t3tools/shared/canvasMarkdown";
+import { removeGeneratedImageEmbeds } from "@t3tools/shared/generatedImageMarkdown";
+import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -64,12 +67,13 @@ import {
 } from "../attachmentStore.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "../config.ts";
+import { inferImageExtension } from "../imageMime.ts";
 import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import { contextSlices, diffThreadId, focusedDiff, incomingContext } from "./canvasContext.ts";
-import { makeCanvasTurn } from "./canvasTurn.ts";
+import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 
 export class CanvasOrchestrationService extends Context.Service<
   CanvasOrchestrationService,
@@ -118,7 +122,7 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
     case "diff":
       return 460;
     case "image":
-      return 320;
+      return 408;
     case "zettel":
     case "note":
       return 220;
@@ -268,6 +272,33 @@ const make = Effect.gen(function* () {
     return copy;
   });
 
+  const storeGeneratedImage = Effect.fn("CanvasOrchestrationService.storeGeneratedImage")(
+    function* (canvasId: CanvasId, runId: RunId, source: CanvasGeneratedImage, index: number) {
+      if ("path" in source) {
+        const stat = yield* fs.stat(source.path);
+        if (stat.type !== "File" || stat.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) return;
+      }
+      const bytes =
+        "path" in source ? yield* fs.readFile(source.path) : Buffer.from(source.data, "base64");
+      const mimeType = imageMimeTypeFromBytes(bytes);
+      const id = createDeterministicAttachmentId(canvasId, runId + ":image:" + index);
+      if (!id || !mimeType || bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) return;
+      const name = "image-" + (index + 1) + inferImageExtension({ mimeType, fileName: "" });
+      const attachment: ChatImageAttachment = {
+        type: "image",
+        id: ChatAttachmentId.make(id),
+        name,
+        mimeType,
+        sizeBytes: bytes.byteLength,
+      };
+      const path = resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+      if (!path) return;
+      yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+      yield* fs.writeFile(path, bytes);
+      return { attachment, source };
+    },
+  );
+
   const observe = Effect.fn("CanvasOrchestrationService.observe")(function* (input: {
     canvasId: CanvasId;
     node: CanvasNode;
@@ -293,6 +324,8 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             let changed = false;
             for (const { event } of batch) changed = turn.apply(event) || changed;
+            // OpenCode can finish the agent turn before the background image job reports.
+            if (turn.status === "completed" && turn.generatingImages) return true;
             if (turn.status !== "running") {
               yield* Deferred.succeed(terminal, undefined);
               return turn.checkpoint === undefined;
@@ -338,15 +371,30 @@ const make = Effect.gen(function* () {
       );
 
     const watched = yield* Effect.result(Effect.raceFirst(consume, checkpointWait));
+    const generated = turn.generatedImages();
+    const images = (yield* Effect.forEach(generated, (source, index) =>
+      storeGeneratedImage(canvasId, runId, source, index).pipe(
+        Effect.orElseSucceed(() => undefined),
+      ),
+    )).filter((image) => image !== undefined);
+    const markdown = removeGeneratedImageEmbeds(
+      turn.markdown(),
+      images.flatMap(({ source }) => ("path" in source ? [source.path] : [])),
+    );
     yield* locked(
       Effect.gen(function* () {
         const snapshot = yield* load(canvasId);
         const live = snapshot?.nodes.find(({ id }) => id === node.id);
         const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
         if (!snapshot || !live || !liveEdge) return;
-        const markdown = turn.markdown();
+        const prompt = snapshot.nodes.find(({ id }) => id === edge.sourceNodeId);
         const updatedAt = yield* nowIso;
-        const status = turn.status === "running" ? "failed" : turn.status;
+        const missingImage =
+          images.length < generated.length || (prompt?.imageAspectRatio && images.length === 0);
+        const status =
+          turn.status === "running" || (turn.status === "completed" && missingImage)
+            ? "failed"
+            : turn.status;
         const outcome = {
           ...live,
           runStatus: status,
@@ -354,17 +402,75 @@ const make = Effect.gen(function* () {
           ...(turn.nativeThreadRef === undefined
             ? {}
             : { latestNativeThreadRef: turn.nativeThreadRef }),
-          ...(status === "failed" ? { runError: "The canvas turn failed." } : {}),
+          ...(status === "failed"
+            ? { runError: missingImage ? "image_generation_failed" : "The canvas turn failed." }
+            : {}),
         } satisfies CanvasNode;
         const toolSummary = { ...turn.summary(edge.toolSummary), status };
         const finishedEdge = { ...liveEdge, toolSummary };
         const checkpoint = turn.checkpoint;
-        if (
-          checkpoint &&
-          checkpoint.files.length &&
-          checkpoint.appRunOrdinal !== null &&
-          checkpoint.status === "ready"
-        ) {
+        const diffOrdinal =
+          checkpoint?.status === "ready" && checkpoint.files.length
+            ? checkpoint.appRunOrdinal
+            : null;
+        const imageOnly =
+          images.length > 0 && !markdown.trim() && diffOrdinal === null && status === "completed";
+        const tuck =
+          imageOnly &&
+          images.length === 1 &&
+          prompt?.imageAspectRatio &&
+          !snapshot.edges.some(
+            (other) =>
+              other.id !== edge.id &&
+              (other.sourceNodeId === prompt.id || other.targetNodeId === prompt.id),
+          );
+        const imageNodes: CanvasNode[] = [];
+        const imageEdges: CanvasEdge[] = [];
+        for (const { attachment } of images) {
+          const reuse = imageOnly && imageNodes.length === 0;
+          const id = reuse ? live.id : CanvasNodeId.make(yield* randomUuidV4);
+          const image: CanvasNode = {
+            id,
+            canvasId,
+            kind: "image",
+            position: tuck
+              ? prompt.position
+              : reuse
+                ? live.position
+                : nextPosition(prompt ?? node, [
+                    ...snapshot.nodes.filter((entry) => !imageOnly || entry.id !== live.id),
+                    ...imageNodes,
+                  ]),
+            imageAttachmentId: attachment.id,
+            imageName: attachment.name,
+            imageMimeType: attachment.mimeType,
+            latestRunId: runId,
+            backingThreadId: threadId,
+            createdAt: updatedAt,
+            updatedAt,
+          };
+          imageNodes.push(image);
+          imageEdges.push(
+            reuse
+              ? finishedEdge
+              : {
+                  ...finishedEdge,
+                  id: CanvasEdgeId.make(yield* randomUuidV4),
+                  targetNodeId: id,
+                },
+          );
+        }
+        if (imageOnly) {
+          yield* save({
+            canvasId,
+            upsertNodes: tuck
+              ? [...imageNodes, { ...prompt, tuckedIntoNodeId: live.id, updatedAt }]
+              : imageNodes,
+            upsertEdges: imageEdges,
+          });
+          return;
+        }
+        if (checkpoint && diffOrdinal !== null) {
           const existing = snapshot.nodes.find(
             ({ id, kind }) => id === input.diffNodeId && kind === "diff",
           );
@@ -377,7 +483,7 @@ const make = Effect.gen(function* () {
             triggerPromptNodeId: edge.sourceNodeId,
             checkpointId: checkpoint.id,
             scopeId: checkpoint.scopeId,
-            appRunOrdinal: checkpoint.appRunOrdinal,
+            appRunOrdinal: diffOrdinal,
             gitCheckpointRef: checkpoint.ref,
             filesChanged: checkpoint.files.map(({ path, additions, deletions }) => ({
               path,
@@ -402,8 +508,9 @@ const make = Effect.gen(function* () {
           };
           yield* save({
             canvasId,
-            upsertNodes: [diff],
+            upsertNodes: [diff, ...imageNodes],
             upsertEdges: [
+              ...imageEdges,
               {
                 ...finishedEdge,
                 targetNodeId: diff.id,
@@ -456,10 +563,11 @@ const make = Effect.gen(function* () {
           if (updated) {
             yield* save({
               canvasId,
-              upsertNodes: [{ ...updated, nativeRefConsumed: true, updatedAt }],
+              upsertNodes: [{ ...updated, nativeRefConsumed: true, updatedAt }, ...imageNodes],
               deleteNodeIds: [live.id],
               deleteEdgeIds: [edge.id],
               upsertEdges: [
+                ...imageEdges,
                 {
                   ...finishedEdge,
                   targetNodeId: source.id,
@@ -475,13 +583,14 @@ const make = Effect.gen(function* () {
         yield* save({
           canvasId,
           upsertNodes: [
+            ...imageNodes,
             {
               ...outcome,
               markdown,
               parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
             },
           ],
-          upsertEdges: [finishedEdge],
+          upsertEdges: [finishedEdge, ...imageEdges],
         });
       }),
     );
@@ -650,7 +759,8 @@ const make = Effect.gen(function* () {
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         }
         const context = incomingContext(snapshot, promptNode);
-        const codeTarget = targetCodeBlock(input, context);
+        const aspectRatio = promptNode.imageAspectRatio;
+        const codeTarget = aspectRatio ? undefined : targetCodeBlock(input, context);
         if (
           codeTarget &&
           !snapshot.nodes.some(
@@ -664,7 +774,9 @@ const make = Effect.gen(function* () {
         )
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
 
-        const diffSource = context.find(({ source }) => source.kind === "diff")?.source;
+        const diffSource = aspectRatio
+          ? undefined
+          : context.find(({ source }) => source.kind === "diff")?.source;
         const targetArtifactIds = [
           ...new Set([
             promptNodeId,
@@ -680,6 +792,7 @@ const make = Effect.gen(function* () {
         const selector = single?.edge.selector ?? { kind: "whole_card" };
         const source = single?.source;
         const candidate =
+          !aspectRatio &&
           source?.backingThreadId &&
           source.runStatus !== "running" &&
           ((source.kind === "diff" &&
@@ -719,6 +832,15 @@ const make = Effect.gen(function* () {
             ),
           ).values(),
         ];
+        const userPrompt = aspectRatio
+          ? [
+              "Use your image generation tool to create an image" +
+                (images.length ? " using the attached reference images" : "") +
+                (aspectRatio === "auto" ? "." : " with aspect ratio " + aspectRatio + "."),
+              "Return only the generated image. If generation is unavailable, explain why.",
+              promptText,
+            ].join("\n\n")
+          : promptText;
         const projectId = snapshot.board.projectId;
         const commandId = CommandId.make(yield* randomUuidV4);
         const messageId = MessageId.make(yield* randomUuidV4);
@@ -828,7 +950,7 @@ const make = Effect.gen(function* () {
               workspaceStrategy: { type: "root" },
               initialMessage: {
                 messageId,
-                text: buildScopedContextPacket({ slices, userPrompt: promptText }),
+                text: buildScopedContextPacket({ slices, userPrompt }),
                 attachments: yield* attachments,
               },
               createdBy: "user",
@@ -876,7 +998,7 @@ const make = Effect.gen(function* () {
         } satisfies CanvasEdge;
         const started = yield* save({
           canvasId,
-          defaultModelSelection: input.modelSelection,
+          ...(aspectRatio ? {} : { defaultModelSelection: input.modelSelection }),
           upsertNodes: [
             { ...promptNode, promptText, modelSelection: input.modelSelection, updatedAt },
             response,

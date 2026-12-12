@@ -1,16 +1,20 @@
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
-import { ArrowRightToLineIcon } from "lucide-react";
-import { memo } from "react";
+import { ArrowRightToLineIcon, DownloadIcon, ImagesIcon, UploadIcon } from "lucide-react";
+import { memo, useRef } from "react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { AttachmentImage } from "~/components/media/AttachmentImage";
+import { downloadMedia } from "~/components/media/mediaContent";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { toastManager } from "~/components/ui/toast";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 import { useCanvas, type FlowCanvasNode } from "../canvasContext";
 import { wholeCard } from "../canvasGraph";
 import { CanvasCard } from "./CanvasCard";
+import { TuckedPromptChips } from "./TuckedPromptChips";
 
 export const ImageNode = memo(function ImageNode({
   data: { card },
@@ -19,11 +23,56 @@ export const ImageNode = memo(function ImageNode({
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
+  const fileInput = useRef<HTMLInputElement>(null);
   const hasHeight = height !== undefined;
   const asset = useAssetUrlState(
     canvas.environmentId,
     card.imageAttachmentId ? { _tag: "attachment", attachmentId: card.imageAttachmentId } : null,
   );
+  if (!card.imageAttachmentId) {
+    return (
+      <CanvasCard
+        label={<T>Image</T>}
+        nodeId={card.id}
+        kind="image"
+        selected={selected}
+        explicitHeight={hasHeight}
+        output={false}
+      >
+        <div className="flex min-h-28 flex-1 flex-wrap items-center justify-center gap-2 p-3">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canvas.canEdit || !canvas.canUpload}
+            onClick={() => fileInput.current?.click()}
+          >
+            <UploadIcon />
+            <T>Upload</T>
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*,.heic,.heif"
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = [...(event.currentTarget.files ?? [])];
+              event.currentTarget.value = "";
+              void canvas.uploadImages(files, card.position, card);
+            }}
+          />
+          <Button
+            size="sm"
+            disabled={!canvas.canEdit || !canvas.canRun}
+            onClick={() => void canvas.generateImage(card)}
+          >
+            <ImagesIcon />
+            <T>Generate</T>
+          </Button>
+        </div>
+      </CanvasCard>
+    );
+  }
   const name = card.imageName ?? gt`Image`;
   const slice = { nodeId: card.id, selector: wholeCard, label: name };
 
@@ -34,14 +83,37 @@ export const ImageNode = memo(function ImageNode({
       kind="image"
       selected={selected || canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
       explicitHeight={hasHeight}
+      input={canvas.artifactEdgesById.has(card.id)}
       contextSource
       actions={
-        canvas.canEdit && (
-          <Button size="xs" variant="ghost-muted" onClick={() => void canvas.pullSlices([slice])}>
-            <ArrowRightToLineIcon />
-            <T>Pull into Prompt</T>
-          </Button>
-        )
+        <>
+          {asset._tag === "Success" && (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              aria-label={gt`Download image`}
+              title={gt`Download image`}
+              onClick={() =>
+                void downloadMedia(asset.url, name).catch(() =>
+                  toastManager.add({ type: "error", title: gt`Could not save file` }),
+                )
+              }
+            >
+              <DownloadIcon />
+            </Button>
+          )}
+          {canvas.canEdit && (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              aria-label={gt`Pull into Prompt`}
+              title={gt`Pull into Prompt`}
+              onClick={() => void canvas.pullSlices([slice])}
+            >
+              <ArrowRightToLineIcon />
+            </Button>
+          )}
+        </>
       }
     >
       <figure
@@ -73,10 +145,25 @@ export const ImageNode = memo(function ImageNode({
             </span>
           )}
         </button>
-        <figcaption className="shrink-0 truncate px-3 py-2 text-xs text-muted-foreground">
-          {name}
+        <figcaption className="@container flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground">
+          <SharedTooltipTrigger render={<span className="truncate" />} label={name}>
+            {name}
+          </SharedTooltipTrigger>
+          {canvas.canEdit && canvas.canRun && (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              aria-label={gt`Generate variation`}
+              title={gt`Generate variation`}
+              onClick={() => void canvas.pullSlices([slice], true)}
+            >
+              <ImagesIcon />
+              <span className="hidden @[290px]:inline">{gt`Generate variation`}</span>
+            </Button>
+          )}
         </figcaption>
       </figure>
+      <TuckedPromptChips nodeId={card.id} />
     </CanvasCard>
   );
 });

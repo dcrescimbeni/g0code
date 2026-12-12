@@ -46,6 +46,34 @@ function unclosedBlockEnd(text: string): string | undefined {
   return closed ? undefined : fence;
 }
 
+/** Only remove embeds that now have their own canvas attachment. */
+export function removeGeneratedImageEmbeds(text: string, savedPaths: readonly string[]): string {
+  if (!savedPaths.length) return text;
+  const saved = new Set(savedPaths.map((path) => normalizeProjectPathForComparison(path)));
+  let result = "";
+  let offset = 0;
+  const visit = (node: ReturnType<typeof parser.parse>["children"][number]) => {
+    if (node.type === "image") {
+      const path = markdownDestinationHostPath(node.url);
+      const start = node.position?.start.offset;
+      const end = node.position?.end.offset;
+      if (
+        path &&
+        saved.has(normalizeProjectPathForComparison(path)) &&
+        start !== undefined &&
+        end !== undefined
+      ) {
+        result += text.slice(offset, start);
+        offset = end;
+      }
+    } else if ("children" in node) {
+      node.children.forEach(visit);
+    }
+  };
+  parser.parse(text).children.forEach(visit);
+  return (result + text.slice(offset)).trimEnd();
+}
+
 /** Appends an embed for each saved image the reply does not already show. */
 export function appendGeneratedImageEmbeds(text: string, savedPaths: Iterable<string>): string {
   const shown = new Set(
