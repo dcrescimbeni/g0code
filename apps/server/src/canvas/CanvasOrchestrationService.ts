@@ -1,3 +1,5 @@
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import { briefRequest, refreshBrief, editBrief, withBrief } from "./canvasBrief.ts";
 import {
   CARD_WIDTH,
   placeCanvasCard,
@@ -24,6 +26,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   ThreadId,
   type CanvasArrowToolSummary,
+  type CanvasUpdateBriefInput,
   type CanvasBoard,
   type CanvasDelta,
   type CanvasCollapseToZettelInput,
@@ -103,6 +106,9 @@ export class CanvasOrchestrationService extends Context.Service<
       input: CanvasDeleteInput,
     ) => Effect.Effect<{ readonly deleted: boolean }, CanvasRpcError>;
     readonly saveGraph: (input: CanvasSaveGraphInput) => Effect.Effect<CanvasDelta, CanvasRpcError>;
+    readonly updateBrief: (
+      input: CanvasUpdateBriefInput,
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
     readonly runPrompt: (
       input: CanvasRunPromptInput,
     ) => Effect.Effect<CanvasRunPromptResult, CanvasRpcError>;
@@ -192,6 +198,7 @@ function targetCodeBlock(input: CanvasRunPromptInput, context: ReturnType<typeof
 }
 
 const make = Effect.gen(function* () {
+  const generator = yield* TextGeneration.TextGeneration;
   const repo = yield* CanvasRepository.CanvasRepository;
   const launcher = yield* ThreadLaunchService.ThreadLaunchService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -244,6 +251,7 @@ const make = Effect.gen(function* () {
       );
     if (!head) return yield* new CanvasNotFoundError({ canvasId: input.canvasId });
     const delta: CanvasDelta = {
+      ...(input.brief && { brief: input.brief }),
       ...head,
       upsertNodes: layoutOnly ? [] : (input.upsertNodes ?? []),
       ...(layoutOnly && {
@@ -797,8 +805,46 @@ const make = Effect.gen(function* () {
       if (deleted) yield* PubSub.publish(events, { type: "deleted", canvasId });
       return { deleted };
     }, locked),
+    updateBrief: Effect.fn("CanvasOrchestrationService.updateBrief")(function* ({
+      canvasId,
+      modelSelection,
+    }) {
+      const snapshot = yield* read({ canvasId });
+      const request = briefRequest(snapshot);
+      if (!request.nodes.length)
+        return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+      const started = yield* nowIso;
+      const output = yield* generator
+        .generateCanvasBrief({
+          cwd: config.cwd,
+          projectId: snapshot.board.projectId,
+          modelSelection,
+          prompt: request.prompt,
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) => new CanvasError({ canvasId, operation: "updateBrief", cause }),
+          ),
+        );
+      return yield* locked(
+        Effect.gen(function* () {
+          const current = yield* read({ canvasId });
+          const brief = refreshBrief(current, request, output, started);
+          if (!brief)
+            return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+          return yield* save({ canvasId, brief });
+        }),
+        { canvasId },
+      );
+    }),
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
+      if (input.briefEdit) {
+        const snapshot = yield* read({ canvasId });
+        const brief = editBrief(snapshot.brief, input.briefEdit, yield* randomUuidV4);
+        if (!brief) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+        return yield* save({ canvasId, brief });
+      }
       if (
         !input.createNodes?.length &&
         !input.edit &&
@@ -860,6 +906,9 @@ const make = Effect.gen(function* () {
         ) {
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         }
+        const expandedPrompt = withBrief(promptText, snapshot.brief);
+        if (!expandedPrompt)
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         const context = incomingContext(snapshot, promptNode);
         const aspectRatio = promptNode.imageAspectRatio;
         const codeTarget = aspectRatio ? undefined : targetCodeBlock(input, context);
@@ -921,9 +970,9 @@ const make = Effect.gen(function* () {
                 (images.length ? " using the attached reference images" : "") +
                 (aspectRatio === "auto" ? "." : " with aspect ratio " + aspectRatio + "."),
               "Return only the generated image. If generation is unavailable, explain why.",
-              promptText,
+              expandedPrompt,
             ].join("\n\n")
-          : promptText;
+          : expandedPrompt;
         const projectId = snapshot.board.projectId;
         const commandId = CommandId.make(yield* randomUuidV4);
         const messageId = MessageId.make(yield* randomUuidV4);
@@ -978,7 +1027,7 @@ const make = Effect.gen(function* () {
               commandId,
               threadId,
               messageId,
-              text: focus ? focus + "\n\n" + promptText : promptText,
+              text: focus ? focus + "\n\n" + expandedPrompt : expandedPrompt,
               attachments: yield* attachments,
               modelSelection: input.modelSelection,
               mode: "queue",

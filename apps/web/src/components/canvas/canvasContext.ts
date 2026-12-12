@@ -30,6 +30,7 @@ export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
 export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 
 export const CanvasContext = createContext<{
+  briefCount: number;
   environmentId: EnvironmentId;
   projectId: ProjectId;
   cwd: string | undefined;

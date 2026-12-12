@@ -40,6 +40,7 @@ import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
+  | { id: string; type: "canvas-brief"; label: string; description: string }
   | {
       id: string;
       type: "path";

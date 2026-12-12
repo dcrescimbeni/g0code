@@ -1,4 +1,5 @@
 import {
+  CanvasBrief,
   CanvasBoard,
   CanvasEdge,
   CanvasNode,
@@ -26,7 +27,11 @@ import {
 
 export type CanvasSelection = { nodeIds: readonly CanvasNodeId[]; edgeId?: CanvasEdgeId };
 
-export type CanvasGraphChanges = Omit<CanvasSaveGraphInput, "createNodes" | "layout" | "edit"> & {
+export type CanvasGraphChanges = Omit<
+  CanvasSaveGraphInput,
+  "createNodes" | "layout" | "edit" | "briefEdit"
+> & {
+  readonly brief?: CanvasBrief;
   readonly upsertNodes?: readonly CanvasNode[];
 };
 
@@ -34,6 +39,9 @@ type RepositoryError = PersistenceSqlError | PersistenceDecodeError;
 
 const viewportJson = Schema.fromJsonString(CanvasViewport);
 const defaultModelSelectionJson = Schema.fromJsonString(ModelSelection);
+const briefJson = Schema.fromJsonString(CanvasBrief);
+const decodeBrief = Schema.decodeUnknownEffect(briefJson);
+const encodeBrief = Schema.encodeEffect(briefJson);
 const nodeJson = Schema.fromJsonString(CanvasNode);
 const edgeJson = Schema.fromJsonString(CanvasEdge);
 const BoardRow = Schema.Struct({
@@ -122,11 +130,21 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             const head = yield* getBoard(id);
             if (!head) return undefined;
+            const [row] = only
+              ? []
+              : yield* sql<{
+                  brief: string | null;
+                }>`SELECT brief_json AS brief FROM canvas_boards WHERE id = ${id}`;
             const nodes =
               yield* sql`SELECT payload_json AS payload FROM canvas_nodes WHERE canvas_id = ${id} ${only ? sql`AND id IN ${sql.in(only.nodeIds)}` : sql``} ORDER BY created_at, id`;
             const edges =
               yield* sql`SELECT payload_json AS payload FROM canvas_edges WHERE canvas_id = ${id} ${only ? (only.edgeId ? sql`AND id=${only.edgeId}` : sql`AND 0`) : sql``} ORDER BY id`;
             return {
+              ...(row?.brief && {
+                brief: yield* decodeBrief(row.brief).pipe(
+                  Effect.mapError(toPersistenceDecodeError("canvas brief")),
+                ),
+              }),
               ...head,
               nodes: (yield* decodeNodes(nodes).pipe(
                 Effect.mapError(toPersistenceDecodeError("canvas nodes")),
@@ -218,6 +236,11 @@ const make = Effect.gen(function* () {
                 : yield* encodeViewport(input.viewport).pipe(
                     Effect.mapError(toPersistenceDecodeError("canvas viewport")),
                   );
+            const brief = input.brief
+              ? yield* encodeBrief(input.brief).pipe(
+                  Effect.mapError(toPersistenceDecodeError("canvas brief")),
+                )
+              : null;
             const defaultModelSelection =
               input.defaultModelSelection === undefined
                 ? null
@@ -226,6 +249,7 @@ const make = Effect.gen(function* () {
                   );
             yield* sql`
           UPDATE canvas_boards SET viewport_json = COALESCE(${viewport}, viewport_json),
+            brief_json = COALESCE(${brief}, brief_json),
             default_model_selection_json = COALESCE(${defaultModelSelection}, default_model_selection_json),
             revision = revision + 1, updated_at = ${updatedAt}
           WHERE id = ${canvasId}

@@ -59,7 +59,14 @@ export function applyCanvasDelta(
     for (const edge of delta.upsertEdges) next.set(edge.id, edge);
     edges = [...next.values()].sort((a, b) => compareIds(a.id, b.id));
   }
-  return { board: delta.board, revision: delta.revision, nodes, edges };
+  return {
+    ...snapshot,
+    ...(delta.brief && { brief: delta.brief }),
+    board: delta.board,
+    revision: delta.revision,
+    nodes,
+    edges,
+  };
 }
 
 function subscribeBoard(input: CanvasSubscribeInput) {
@@ -152,6 +159,10 @@ export function createCanvasEnvironmentAtoms<R, E>(
     saveGraph: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:save-graph",
       tag: WS_METHODS.canvasSaveGraph,
+    }),
+    updateBrief: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:canvas:update-brief",
+      tag: WS_METHODS.canvasUpdateBrief,
     }),
     runPrompt: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:run-prompt",

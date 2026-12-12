@@ -2686,6 +2686,7 @@ export const layerWsRpc = (
         [WS_METHODS.canvasRename]: canvas.rename,
         [WS_METHODS.canvasDelete]: canvas.remove,
         [WS_METHODS.canvasSaveGraph]: canvas.saveGraph,
+        [WS_METHODS.canvasUpdateBrief]: canvas.updateBrief,
         [WS_METHODS.canvasRunPrompt]: canvas.runPrompt,
         [WS_METHODS.canvasRollbackDiff]: canvas.rollbackDiff,
         [WS_METHODS.canvasCollapseToZettel]: canvas.collapseToZettel,

@@ -1,5 +1,7 @@
+import { CanvasBriefPanel, briefSources } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
+  briefMention,
   CARD_WIDTH,
   isCanvasNodeVisible,
   placeCanvasCard,
@@ -49,6 +51,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import {
+  FileTextIcon,
   ArrowRightToLineIcon,
   LayersIcon,
   ImagePlusIcon,
@@ -220,6 +223,7 @@ function CanvasSurface({
   const stickyModelSelectionByProvider = useComposerDraftStore(
     (store) => store.stickyModelSelectionByProvider,
   );
+  const [briefOpen, setBriefOpen] = useState(false);
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
@@ -231,6 +235,7 @@ function CanvasSurface({
   const [title, setTitle] = useState<string>();
   const [collapsing, setCollapsing] = useState(false);
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
+  const briefCount = snapshot.brief?.entries.filter((item) => !item.dismissed).length ?? 0;
   const { board } = snapshot;
   const project = useAtomValue(
     environmentProjects.projectAtom(scopeProjectRef(environmentId, board.projectId)),
@@ -771,11 +776,9 @@ function CanvasSurface({
           ? { ...base, modelSelection: defaultModelSelection }
           : base;
       const edges = bundleCanvasSlices(prompt, context);
-      if (generate) {
-        setNewEditorId(prompt.id);
-        return saveVisibleCard(prompt, { createNodes: [prompt], upsertEdges: edges });
-      }
-      return save({ createNodes: [prompt], upsertEdges: edges });
+      if (generate) setNewEditorId(prompt.id);
+      const changes = { createNodes: [prompt], upsertEdges: edges };
+      return generate || briefOpen ? saveVisibleCard(prompt, changes) : save(changes);
     },
   );
 
@@ -904,6 +907,8 @@ function CanvasSurface({
 
   const runPrompt = useStableCallback(
     async (promptNodeId: CanvasNodeId, promptText: string, modelSelection: ModelSelection) => {
+      if (briefMention.test(promptText) && !briefCount)
+        return gt`Add an entry to the brief before using @brief.`;
       await promptSaves.current.get(promptNodeId);
       await flushLayout();
       const boxes = occupied();
@@ -1132,6 +1137,7 @@ function CanvasSurface({
         saveNote,
         savePrompt,
         runPrompt,
+        briefCount,
         pinTrace,
         onNodeResizeStart,
         onNodeResize,
@@ -1202,6 +1208,15 @@ function CanvasSurface({
             <T>Fit view</T>
           </Button>
           <Button
+            size="sm"
+            variant={briefOpen ? "secondary" : "outline"}
+            aria-expanded={briefOpen}
+            onClick={() => setBriefOpen(!briefOpen)}
+          >
+            <FileTextIcon />
+            <T>Brief</T>
+          </Button>
+          <Button
             size="icon-sm"
             variant="ghost-muted"
             aria-label={gt`Delete canvas`}
@@ -1214,180 +1229,222 @@ function CanvasSurface({
           </Button>
         </div>
       </WorkspacePageHeader>
-      <div ref={surface} data-canvas-surface className="relative min-h-0 flex-1">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={useStableCallback(
-            (changes: Parameters<NonNullable<CanvasFlowProps["onEdgesChange"]>>[0]) => {
-              const selection = [...changes].filter((change) => change.type === "select");
-              if (selection.length === 0) return;
-              setSelectedEdges((current) => {
-                const next = new Set(current);
-                for (const { id, selected } of selection) {
-                  if (selected) next.add(id);
-                  else next.delete(id);
-                }
-                return next;
-              });
-            },
-          )}
-          onBeforeDelete={useStableCallback<
-            Parameters<NonNullable<CanvasFlowProps["onBeforeDelete"]>>,
-            Promise<boolean>
-          >(async (selection) => {
-            if (canEdit) {
-              const deleteNodeIds = selection.nodes
-                .filter(({ data }) => canDeleteNode(data.card.id))
-                .map(({ data }) => data.card.id);
-              const protectedIds = new Set(
-                selection.nodes
-                  .filter(({ data }) => !canDeleteNode(data.card.id))
-                  .map(({ id }) => id),
-              );
-              const deleteEdgeIds = selection.edges.flatMap(({ data, source, target }) =>
-                data &&
-                !protectedIds.has(source) &&
-                !protectedIds.has(target) &&
-                data.edge.toolSummary?.status !== "running"
-                  ? [data.edge.id]
-                  : [],
-              );
-              if (deleteNodeIds.length || deleteEdgeIds.length)
-                await save({ deleteNodeIds, deleteEdgeIds });
-            }
-            return false;
-          })}
-          onPaneClick={useStableCallback(
-            (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
-              if (canEdit && event.detail === 2) {
-                void addPrompt(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+      <div className="relative flex min-h-0 flex-1">
+        <div ref={surface} data-canvas-surface className="relative min-h-0 min-w-0 flex-1">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={useStableCallback(
+              (changes: Parameters<NonNullable<CanvasFlowProps["onEdgesChange"]>>[0]) => {
+                const selection = [...changes].filter((change) => change.type === "select");
+                if (selection.length === 0) return;
+                setSelectedEdges((current) => {
+                  const next = new Set(current);
+                  for (const { id, selected } of selection) {
+                    if (selected) next.add(id);
+                    else next.delete(id);
+                  }
+                  return next;
+                });
+              },
+            )}
+            onBeforeDelete={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onBeforeDelete"]>>,
+              Promise<boolean>
+            >(async (selection) => {
+              if (canEdit) {
+                const deleteNodeIds = selection.nodes
+                  .filter(({ data }) => canDeleteNode(data.card.id))
+                  .map(({ data }) => data.card.id);
+                const protectedIds = new Set(
+                  selection.nodes
+                    .filter(({ data }) => !canDeleteNode(data.card.id))
+                    .map(({ id }) => id),
+                );
+                const deleteEdgeIds = selection.edges.flatMap(({ data, source, target }) =>
+                  data &&
+                  !protectedIds.has(source) &&
+                  !protectedIds.has(target) &&
+                  data.edge.toolSummary?.status !== "running"
+                    ? [data.edge.id]
+                    : [],
+                );
+                if (deleteNodeIds.length || deleteEdgeIds.length)
+                  await save({ deleteNodeIds, deleteEdgeIds });
               }
-            },
-          )}
-          onMoveEnd={useStableCallback<Parameters<NonNullable<CanvasFlowProps["onMoveEnd"]>>, void>(
-            (event, viewport) => {
+              return false;
+            })}
+            onPaneClick={useStableCallback(
+              (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
+                if (canEdit && event.detail === 2) {
+                  void addPrompt(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+                }
+              },
+            )}
+            onMoveEnd={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onMoveEnd"]>>,
+              void
+            >((event, viewport) => {
               if (event && canEdit) void save({ viewport });
-            },
-          )}
-          isValidConnection={useStableCallback(isValidConnection)}
-          onConnect={useStableCallback<Parameters<NonNullable<CanvasFlowProps["onConnect"]>>, void>(
-            (connection) => {
+            })}
+            isValidConnection={useStableCallback(isValidConnection)}
+            onConnect={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onConnect"]>>,
+              void
+            >((connection) => {
               const target = nodesById.get(connection.target as CanvasNodeId);
               const source = nodesById.get(connection.source as CanvasNodeId);
               if (target && source && isValidConnection(connection)) {
                 void save({ upsertEdges: [makeContextEdge(target, source.id, wholeCard)] });
               }
-            },
-          )}
-          onConnectEnd={useStableCallback<
-            Parameters<NonNullable<CanvasFlowProps["onConnectEnd"]>>,
-            void
-          >((event, state) => {
-            if (state.isValid || state.fromHandle?.type !== "source") return;
-            const target = event.target;
-            if (!(target instanceof Element) || !target.classList.contains("react-flow__pane"))
-              return;
-            const source = nodesById.get(state.fromNode?.id as CanvasNodeId);
-            const point = "changedTouches" in event ? event.changedTouches[0] : event;
-            if (!source || source.kind === "prompt" || !point) return;
-            const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
-            void addPrompt(placeCanvasCard(position, occupied()), [
-              {
-                nodeId: source.id,
-                selector: wholeCard,
-                label: source.title ?? gt`Whole card`,
-              },
-            ]);
-          })}
-          onDragOver={(event) => {
-            if (
-              !canEdit ||
-              !event.dataTransfer.types.some(
-                (type) => type === CANVAS_SLICE_DRAG_TYPE || (canUpload && type === "Files"),
+            })}
+            onConnectEnd={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onConnectEnd"]>>,
+              void
+            >((event, state) => {
+              if (state.isValid || state.fromHandle?.type !== "source") return;
+              const target = event.target;
+              if (!(target instanceof Element) || !target.classList.contains("react-flow__pane"))
+                return;
+              const source = nodesById.get(state.fromNode?.id as CanvasNodeId);
+              const point = "changedTouches" in event ? event.changedTouches[0] : event;
+              if (!source || source.kind === "prompt" || !point) return;
+              const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+              void addPrompt(placeCanvasCard(position, occupied()), [
+                {
+                  nodeId: source.id,
+                  selector: wholeCard,
+                  label: source.title ?? gt`Whole card`,
+                },
+              ]);
+            })}
+            onDragOver={(event) => {
+              if (
+                !canEdit ||
+                !event.dataTransfer.types.some(
+                  (type) => type === CANVAS_SLICE_DRAG_TYPE || (canUpload && type === "Files"),
+                )
               )
-            )
-              return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "copy";
-          }}
-          onDrop={onDrop}
-          defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
-          deleteKeyCode={canEdit ? DELETE_KEYS : null}
-          nodesConnectable={canEdit}
-          selectionKeyCode="Shift"
-          multiSelectionKeyCode="Shift"
-          zoomOnDoubleClick={false}
-          minZoom={0.2}
-          maxZoom={2}
-          proOptions={HIDDEN_ATTRIBUTION}
-          ariaLabelConfig={{
-            "node.a11yDescription.default": gt`Press Enter or Space to select a card. Press Delete to remove it or Escape to cancel.`,
-            "node.a11yDescription.keyboardDisabled": gt`Select a card with Enter or Space, move it with the arrow keys, or remove it with Delete.`,
-            "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }) =>
-              gt`Moved card ${{ direction }} to ${{ x }}, ${{ y }}.`,
-            "edge.a11yDescription.default": gt`Press Enter or Space to select a wire. Press Delete to remove it or Escape to cancel.`,
-            "controls.ariaLabel": gt`Canvas controls`,
-            "controls.zoomIn.ariaLabel": gt`Zoom in`,
-            "controls.zoomOut.ariaLabel": gt`Zoom out`,
-            "minimap.ariaLabel": gt`Canvas minimap`,
-            "handle.ariaLabel": gt`Wire handle`,
-          }}
-        >
-          <Background />
-          <Controls showInteractive={false} showFitView={false} />
-          <MiniMap pannable zoomable />
-        </ReactFlow>
-        {(selectedSlices.length > 0 || showCollapse) && (
-          <div
-            role="region"
-            aria-label={gt`Canvas selection`}
-            className="absolute inset-x-0 bottom-5 z-10 mx-auto flex w-fit max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
+                return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "copy";
+            }}
+            onDrop={onDrop}
+            defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
+            deleteKeyCode={canEdit ? DELETE_KEYS : null}
+            nodesConnectable={canEdit}
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode="Shift"
+            zoomOnDoubleClick={false}
+            minZoom={0.2}
+            maxZoom={2}
+            proOptions={HIDDEN_ATTRIBUTION}
+            ariaLabelConfig={{
+              "node.a11yDescription.default": gt`Press Enter or Space to select a card. Press Delete to remove it or Escape to cancel.`,
+              "node.a11yDescription.keyboardDisabled": gt`Select a card with Enter or Space, move it with the arrow keys, or remove it with Delete.`,
+              "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }) =>
+                gt`Moved card ${{ direction }} to ${{ x }}, ${{ y }}.`,
+              "edge.a11yDescription.default": gt`Press Enter or Space to select a wire. Press Delete to remove it or Escape to cancel.`,
+              "controls.ariaLabel": gt`Canvas controls`,
+              "controls.zoomIn.ariaLabel": gt`Zoom in`,
+              "controls.zoomOut.ariaLabel": gt`Zoom out`,
+              "minimap.ariaLabel": gt`Canvas minimap`,
+              "handle.ariaLabel": gt`Wire handle`,
+            }}
           >
-            {collapseButton}
-            {selectedSlices.length > 0 && (
-              <>
-                <ul className="flex max-w-80 flex-wrap gap-1">
-                  {selectedSlices.map((slice) => (
-                    <li
-                      key={canvasSliceKey(slice)}
-                      className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
-                    >
-                      {slice.label}
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  size="sm"
-                  disabled={!canEdit}
-                  onClick={() => void pullSlices(selectedSlices)}
-                >
-                  <ArrowRightToLineIcon />
-                  {selectedSlices.length === 1
-                    ? gt`Pull 1 slice into Prompt`
-                    : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
-                  <span aria-hidden>]→</span>
-                </Button>
-                {canRun && canEdit && (
+            <Background />
+            <Controls showInteractive={false} showFitView={false} />
+            <MiniMap pannable zoomable />
+          </ReactFlow>
+          {(selectedSlices.length > 0 || showCollapse) && (
+            <div
+              role="region"
+              aria-label={gt`Canvas selection`}
+              className="absolute inset-x-0 bottom-5 z-10 mx-auto flex w-fit max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
+            >
+              {collapseButton}
+              {selectedSlices.length > 0 && (
+                <>
+                  <ul className="flex max-w-80 flex-wrap gap-1">
+                    {selectedSlices.map((slice) => (
+                      <li
+                        key={canvasSliceKey(slice)}
+                        className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
+                      >
+                        {slice.label}
+                      </li>
+                    ))}
+                  </ul>
                   <Button
                     size="sm"
-                    variant="outline"
-                    onClick={() => void pullSlices(selectedSlices, true)}
+                    disabled={!canEdit}
+                    onClick={() => void pullSlices(selectedSlices)}
                   >
-                    <ImagePlusIcon />
-                    <T>Generate image</T>
+                    <ArrowRightToLineIcon />
+                    {selectedSlices.length === 1
+                      ? gt`Pull 1 slice into Prompt`
+                      : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
+                    <span aria-hidden>]→</span>
                   </Button>
-                )}
-                <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
-                  <T>Clear</T>
-                </Button>
-              </>
-            )}
-          </div>
-        )}
+                  {canRun && canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void pullSlices(selectedSlices, true)}
+                    >
+                      <ImagePlusIcon />
+                      <T>Generate image</T>
+                    </Button>
+                  )}
+                  {!briefOpen && canEdit && (
+                    <Button size="sm" variant="outline" onClick={() => setBriefOpen(true)}>
+                      <FileTextIcon />
+                      <T>Brief</T>
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
+                    <T>Clear</T>
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        <CanvasBriefPanel
+          open={briefOpen}
+          snapshot={snapshot}
+          environmentId={environmentId}
+          model={defaultModelSelection}
+          canEdit={canEdit}
+          onSave={(briefEdit) => save({ briefEdit })}
+          onClose={() => setBriefOpen(false)}
+          selection={briefOpen ? briefSources(selectedSlices, nodesById) : []}
+          clearSelection={() => setSlices([])}
+          onJump={async (node, quote) => {
+            if (sidebar.isMobile) setBriefOpen(false);
+            await flow.fitView({ nodes: [{ id: node.id }], maxZoom: 1, padding: 0.2 });
+            const card = surface.current?.querySelector(`[data-id="${CSS.escape(node.id)}"]`);
+            const block = Array.from(
+              card?.querySelectorAll<HTMLElement>("[data-brief-block]") ?? [],
+            ).find(
+              (element) =>
+                node.parsedBlocks?.some(
+                  (block) =>
+                    block.blockId === element.dataset.briefBlock && block.markdown.includes(quote),
+                ) || element.textContent?.includes(quote),
+            );
+            const target = block ?? card;
+            if (block) block.scrollIntoView({ block: "center", inline: "nearest" });
+            if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+              target?.animate(
+                [{ backgroundColor: "var(--accent)" }, { backgroundColor: "transparent" }],
+                { duration: 950 },
+              );
+          }}
+        />
       </div>
     </CanvasContext>
   );

@@ -210,7 +210,46 @@ export const CanvasBoard = Schema.Struct({
 });
 export type CanvasBoard = typeof CanvasBoard.Type;
 
+export const CanvasBriefSection = Schema.Literals([
+  "ideas",
+  "facts",
+  "questions",
+  "constraints",
+  "later",
+]);
+export const CanvasBriefEntry = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  section: CanvasBriefSection,
+  text: TrimmedNonEmptyString,
+  sources: Schema.Array(Schema.Struct({ nodeId: CanvasNodeId, quote: Schema.String })),
+  status: Schema.Literals(["owned", "suggested"]),
+  originalSuggestion: Schema.optionalKey(Schema.String),
+  dismissed: Schema.optionalKey(Schema.Boolean),
+});
+export type CanvasBriefEntry = typeof CanvasBriefEntry.Type;
+export const CanvasBrief = Schema.Struct({
+  entries: Schema.Array(CanvasBriefEntry),
+  updatedAt: Schema.optionalKey(Schema.String),
+});
+export type CanvasBrief = typeof CanvasBrief.Type;
+export const CanvasBriefOutput = Schema.Struct({
+  suggestions: Schema.Array(
+    Schema.Struct({
+      section: CanvasBriefSection,
+      text: Schema.String,
+      sources: Schema.Array(Schema.Struct({ source: Schema.Int, quote: Schema.String })),
+    }),
+  ),
+});
+export type CanvasBriefOutput = typeof CanvasBriefOutput.Type;
+export const CanvasUpdateBriefInput = Schema.Struct({
+  canvasId: CanvasId,
+  modelSelection: ModelSelection,
+});
+export type CanvasUpdateBriefInput = typeof CanvasUpdateBriefInput.Type;
+
 export const CanvasSnapshot = Schema.Struct({
+  brief: Schema.optionalKey(CanvasBrief),
   board: CanvasBoard,
   nodes: Schema.Array(CanvasNode),
   edges: Schema.Array(CanvasEdge),
@@ -219,6 +258,7 @@ export const CanvasSnapshot = Schema.Struct({
 export type CanvasSnapshot = typeof CanvasSnapshot.Type;
 
 export const CanvasDelta = Schema.Struct({
+  brief: Schema.optionalKey(CanvasBrief),
   board: CanvasBoard,
   revision: Schema.Int,
   upsertNodes: Schema.Array(CanvasNode),
@@ -421,6 +461,26 @@ const CanvasNewNode = Schema.Struct({
 });
 
 export const CanvasSaveGraphInput = Schema.Struct({
+  briefEdit: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({
+        type: Schema.Literal("add"),
+        text: TrimmedNonEmptyString,
+        section: CanvasBriefSection,
+        sources: CanvasBriefEntry.fields.sources,
+      }),
+      Schema.Struct({
+        type: Schema.Literal("edit"),
+        id: Schema.String,
+        text: TrimmedNonEmptyString,
+        section: CanvasBriefSection,
+      }),
+      Schema.Struct({
+        type: Schema.Literals(["adopt", "dismiss", "restore"]),
+        id: Schema.String,
+      }),
+    ]),
+  ),
   canvasId: CanvasId,
   viewport: Schema.optionalKey(CanvasViewport),
   defaultModelSelection: Schema.optionalKey(ModelSelection),

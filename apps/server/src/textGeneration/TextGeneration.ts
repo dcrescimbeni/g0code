@@ -46,6 +46,7 @@ type TextGenerationOp =
   | "generatePrContent"
   | "generateBranchName"
   | "generateThreadTitle"
+  | "generateCanvasBrief"
   | "generateReviewGuide"
   | "generateTranscriptionPostProcessing";
 
@@ -196,6 +197,14 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateBranchName({ ...input, modelSelection }),
+      );
+    }),
+    generateCanvasBrief: Effect.fn("TextGeneration.generateCanvasBrief")(function (input) {
+      return generate(
+        "generateCanvasBrief",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) => service.generateCanvasBrief({ ...input, modelSelection }),
       );
     }),
     generateReviewGuide: Effect.fn("TextGeneration.generateReviewGuide")(function (input) {

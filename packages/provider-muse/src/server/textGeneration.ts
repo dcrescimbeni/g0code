@@ -1,3 +1,4 @@
+import { CanvasBriefOutput } from "@t3tools/contracts";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   MUSE_DEFAULT_MODEL,
@@ -386,6 +387,16 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     });
     return { title: yield* generatedThreadTitle(generated.title) };
   });
+  const generateCanvasBrief: ProviderTextGeneration["generateCanvasBrief"] = Effect.fn(
+    "MuseTextGeneration.generateCanvasBrief",
+  )(function* (input) {
+    return yield* runMuseJson({
+      operation: "generateCanvasBrief",
+      prompt: input.prompt,
+      outputSchema: CanvasBriefOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
   const generateTranscriptionPostProcessing: ProviderTextGeneration["generateTranscriptionPostProcessing"] =
     Effect.fn("MuseTextGeneration.generateTranscriptionPostProcessing")(function* (input) {
       return yield* runMuseJson({
@@ -403,6 +414,7 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
+    generateCanvasBrief,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 });

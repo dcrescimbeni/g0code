@@ -1,3 +1,5 @@
+import { withBrief } from "./canvasBrief.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -233,6 +235,19 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
     Layer.provideMerge(Sqlite.layerMemory),
     Layer.provideMerge(
       Layer.mergeAll(
+        Layer.mock(TextGeneration.TextGeneration)({
+          generateCanvasBrief: () =>
+            Effect.succeed({
+              suggestions: [
+                {
+                  section: "ideas",
+                  text: "Read in place",
+                  sources: [{ source: 1, quote: "pinned text" }],
+                },
+                { section: "facts", text: "Invented", sources: [{ source: 1, quote: "made up" }] },
+              ],
+            }),
+        }),
         Layer.mock(ThreadLaunch.ThreadLaunchService)({
           launch: (input) =>
             Effect.sync(() => {
@@ -449,6 +464,79 @@ describe("CanvasOrchestrationService", () => {
       });
     }).pipe(Effect.provide(fixture.layer));
   });
+
+  it.effect(
+    "keeps authored entries, verifies quotes and sends all visible brief items only on mention",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const {
+          board: { id: canvasId },
+        } = yield* service.create({ projectId });
+        yield* TestClock.setTime(DateTime.toEpochMillis(time) + 1000);
+        const root = card(canvasId, "root", "Consider pinned text");
+        yield* service.saveGraph({ canvasId, createNodes: [root] });
+        yield* service.saveGraph({
+          canvasId,
+          briefEdit: { type: "add", section: "questions", text: "Offline?", sources: [] },
+        });
+        const update = yield* service.updateBrief({ canvasId, modelSelection });
+        expect(update.brief?.entries.map((entry) => entry.text)).toEqual([
+          "Offline?",
+          "Read in place",
+        ]);
+        const suggestion = update.brief!.entries[1]!;
+        expect(suggestion.sources).toEqual([{ nodeId: root.id, quote: "pinned text" }]);
+        fixture.replies.push({ markdown: "Done" });
+        const run = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: root.id,
+          promptText: "Consider pinned text using @brief.",
+          modelSelection,
+        });
+        yield* settle(service, run);
+        const sent = fixture.launches[0]?.initialMessage?.text;
+        expect(sent).toContain("Offline?");
+        expect(sent).toContain("Read in place");
+        expect(sent).toContain("pinned text");
+        yield* service.saveGraph({ canvasId, briefEdit: { type: "dismiss", id: suggestion.id } });
+        yield* service.updateBrief({ canvasId, modelSelection });
+        const stored = (yield* service.get({ canvasId })).brief;
+        expect(stored?.entries.map((entry) => !!entry.dismissed)).toEqual([false, true]);
+        expect(withBrief("@brief", stored)).not.toContain("Read in place");
+        expect(withBrief("user@brief.com @briefly", stored)).toBe("user@brief.com @briefly");
+        const followup = card(canvasId, "second", "Check @brief");
+        yield* service.saveGraph({
+          canvasId,
+          createNodes: [followup],
+          upsertEdges: [pull(canvasId, run.targetNodeId, followup.id, { kind: "whole_card" })],
+        });
+        fixture.replies.push({ markdown: "Checked" });
+        const resumed = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: followup.id,
+          modelSelection,
+        });
+        yield* settle(service, resumed);
+        expect(fixture.sends[0]?.text).toContain("Offline?");
+        expect(fixture.sends[0]?.text).not.toContain("Read in place");
+        yield* service.saveGraph({ canvasId, briefEdit: { type: "restore", id: suggestion.id } });
+        yield* service.saveGraph({
+          canvasId,
+          briefEdit: { type: "edit", id: suggestion.id, section: "later", text: "Reading mode" },
+        });
+        yield* service.updateBrief({ canvasId, modelSelection });
+        const refreshed = (yield* service.get({ canvasId })).brief;
+        expect(refreshed?.entries).toHaveLength(2);
+        expect(refreshed?.entries[1]).toMatchObject({
+          status: "owned",
+          text: "Reading mode",
+          section: "later",
+        });
+      }).pipe(Effect.provide(fixture.layer));
+    },
+  );
 
   it.effect("resumes one whole response once and scopes sibling branches and fan-in", () => {
     const fixture = makeFixture();

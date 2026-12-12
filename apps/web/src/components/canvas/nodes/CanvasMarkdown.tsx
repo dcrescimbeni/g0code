@@ -167,6 +167,7 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
           return (
             <div
               key={block.blockId}
+              data-brief-block={block.blockId}
               data-highlighted={covered || hovered.includes(block.blockId) || undefined}
               className={cn(
                 "group/canvas-block flex items-start gap-2 border-b border-border/60 py-2 pr-2 last:border-b-0 data-highlighted:bg-accent/70",

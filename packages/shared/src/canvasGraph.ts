@@ -95,3 +95,17 @@ export function placeCanvasChild(parents: readonly CardBox[], occupied: readonly
     420,
   );
 }
+
+export const briefMention = /(?:^|[^\p{L}\p{N}_@./-])@brief(?![\p{L}\p{N}_/-]|\.\w)/u;
+
+export function briefSourceText(node: CanvasNode) {
+  return (
+    node.promptText ||
+    node.markdown ||
+    node.zettelSummary ||
+    node.imageName ||
+    node.diffVersions?.at(-1)?.summaryMarkdown ||
+    node.title ||
+    ""
+  );
+}
