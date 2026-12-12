@@ -211,6 +211,7 @@ export const CanvasBoard = Schema.Struct({
 export type CanvasBoard = typeof CanvasBoard.Type;
 
 export const CanvasBriefSection = Schema.Literals([
+  "conflicts",
   "ideas",
   "facts",
   "questions",
@@ -228,6 +229,7 @@ export const CanvasBriefEntry = Schema.Struct({
 });
 export type CanvasBriefEntry = typeof CanvasBriefEntry.Type;
 export const CanvasBrief = Schema.Struct({
+  autoUpdate: Schema.optionalKey(Schema.Boolean),
   entries: Schema.Array(CanvasBriefEntry),
   updatedAt: Schema.optionalKey(Schema.String),
 });
@@ -463,6 +465,7 @@ const CanvasNewNode = Schema.Struct({
 export const CanvasSaveGraphInput = Schema.Struct({
   briefEdit: Schema.optionalKey(
     Schema.Union([
+      Schema.Struct({ type: Schema.Literal("autoUpdate"), enabled: Schema.Boolean }),
       Schema.Struct({
         type: Schema.Literal("add"),
         text: TrimmedNonEmptyString,

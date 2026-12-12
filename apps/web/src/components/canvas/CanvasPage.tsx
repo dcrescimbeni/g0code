@@ -1,3 +1,5 @@
+import * as Schema from "effect/Schema";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { CanvasBriefPanel, briefSources } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
@@ -110,6 +112,7 @@ import { ZettelNode } from "./nodes/ZettelNode";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 import "./canvas.css";
 
+const SeenBriefIds = Schema.Array(Schema.String);
 const NODE_TYPES = {
   prompt: PromptNode,
   note: NoteNode,
@@ -237,6 +240,26 @@ function CanvasSurface({
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
   const briefCount = snapshot.brief?.entries.filter((item) => !item.dismissed).length ?? 0;
   const { board } = snapshot;
+  const [seenBriefIds, setSeenBriefIds] = useLocalStorage(
+    `canvas-brief-seen:${environmentId}:${board.id}`,
+    [],
+    SeenBriefIds,
+  );
+  const suggestions =
+    snapshot.brief?.entries.filter((entry) => !entry.dismissed && entry.status === "suggested") ??
+    [];
+  const unseen = new Set(
+    suggestions.filter((entry) => !seenBriefIds.includes(entry.id)).map((entry) => entry.id),
+  );
+  const markBriefSeen = useStableCallback(() =>
+    setSeenBriefIds(suggestions.map((entry) => entry.id)),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the read marker after the panel has been open long enough to read changes.
+  useEffect(() => {
+    if (!briefOpen || !unseen.size || !snapshot.brief?.updatedAt) return;
+    const timer = window.setTimeout(markBriefSeen, 8000);
+    return () => window.clearTimeout(timer);
+  }, [briefOpen, unseen.size, snapshot.brief?.updatedAt, markBriefSeen]);
   const project = useAtomValue(
     environmentProjects.projectAtom(scopeProjectRef(environmentId, board.projectId)),
   );
@@ -1211,10 +1234,14 @@ function CanvasSurface({
             size="sm"
             variant={briefOpen ? "secondary" : "outline"}
             aria-expanded={briefOpen}
+            aria-description={!briefOpen && unseen.size > 0 ? gt`New` : undefined}
             onClick={() => setBriefOpen(!briefOpen)}
           >
             <FileTextIcon />
             <T>Brief</T>
+            {!briefOpen && unseen.size > 0 && (
+              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+            )}
           </Button>
           <Button
             size="icon-sm"
@@ -1415,6 +1442,7 @@ function CanvasSurface({
         </div>
         <CanvasBriefPanel
           open={briefOpen}
+          unseen={unseen}
           snapshot={snapshot}
           environmentId={environmentId}
           model={defaultModelSelection}

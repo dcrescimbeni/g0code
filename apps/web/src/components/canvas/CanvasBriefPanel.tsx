@@ -13,8 +13,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
 import {
   ArrowUpRightIcon,
-  CheckIcon,
-  DiamondIcon,
+  LockKeyholeIcon,
+  TriangleAlertIcon,
   FileTextIcon,
   PencilIcon,
   PlusIcon,
@@ -24,6 +24,8 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { MessageCopyButton } from "~/components/chat/MessageCopyButton";
+import { Switch } from "~/components/ui/switch";
 import { Button } from "~/components/ui/button";
 import {
   Select,
@@ -67,6 +69,7 @@ export function briefSources(
 
 export function CanvasBriefPanel({
   open,
+  unseen,
   snapshot,
   environmentId,
   model,
@@ -78,6 +81,7 @@ export function CanvasBriefPanel({
   clearSelection,
 }: {
   open: boolean;
+  unseen: ReadonlySet<string>;
   snapshot: CanvasSnapshot;
   environmentId: EnvironmentId;
   model: ModelSelection | null;
@@ -107,6 +111,7 @@ export function CanvasBriefPanel({
     (node) => !brief?.updatedAt || node.createdAt > brief.updatedAt,
   ).length;
   const sections = {
+    conflicts: gt`Conflicting decisions`,
     ideas: gt`Core ideas`,
     facts: gt`Facts`,
     questions: gt`Open questions`,
@@ -114,6 +119,26 @@ export function CanvasBriefPanel({
     later: gt`Later`,
   };
   const order = Object.keys(sections) as CanvasBriefEntry["section"][];
+  const groups = order
+    .map((section) => ({
+      section,
+      entries: visible.filter((entry) => entry.section === section),
+    }))
+    .filter((group) => group.entries.length);
+  const copyBrief = [
+    "# " + snapshot.board.title,
+    ...groups.map((group) =>
+      [
+        "## " + sections[group.section],
+        ...group.entries.map((entry) =>
+          [
+            "- " + entry.text.replaceAll("\n", "\n  "),
+            ...entry.sources.map((source) => "  > " + source.quote.replaceAll("\n", "\n  > ")),
+          ].join("\n"),
+        ),
+      ].join("\n"),
+    ),
+  ].join("\n\n");
   const refresh = async () => {
     if (!model) return;
     setUpdating(true);
@@ -148,29 +173,32 @@ export function CanvasBriefPanel({
   const renderEntry = (entry: CanvasBriefEntry) => {
     const suggested = entry.status === "suggested";
     return (
-      <li key={entry.id} className="py-1.5">
+      <li key={entry.id} className="group/entry py-1.5">
         <div className="flex items-start gap-2">
-          {suggested ? (
-            <DiamondIcon
-              aria-label={gt`Suggested`}
-              className="mt-1.5 size-3 shrink-0 text-muted-foreground"
-            />
+          {entry.section === "conflicts" ? (
+            <TriangleAlertIcon className="mt-1.5 size-3 shrink-0 text-warning-foreground" />
           ) : (
             <span className="mt-2 ml-0.5 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
           )}
           <div className="min-w-0 flex-1 text-sm leading-6 whitespace-pre-wrap wrap-anywhere">
             {entry.text}
+            {unseen.has(entry.id) && (
+              <span className="ml-2 rounded bg-primary/10 px-1 py-0.5 text-xs font-medium text-primary">
+                <T>New</T>
+              </span>
+            )}
           </div>
           {canEdit && (
-            <div className="flex items-center">
+            <div className="flex items-center [@media(hover:hover)]:opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100">
               {suggested && (
                 <Button
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt`Adopt suggestion`}
+                  aria-label={gt`Keep across updates`}
+                  title={gt`Keep across updates`}
                   onClick={() => void onSave({ type: "adopt", id: entry.id })}
                 >
-                  <CheckIcon />
+                  <LockKeyholeIcon />
                 </Button>
               )}
               <Button
@@ -236,6 +264,14 @@ export function CanvasBriefPanel({
         <h2 className="flex-1 text-sm font-semibold">
           <T>Brief</T>
         </h2>
+        {visible.length > 0 && (
+          <MessageCopyButton
+            label={gt`Copy brief`}
+            text={copyBrief}
+            size="icon-xs"
+            variant="ghost"
+          />
+        )}
         {canEdit && (
           <Button
             size="icon-sm"
@@ -266,6 +302,15 @@ export function CanvasBriefPanel({
           {updating ? gt`Updating…` : gt`Update brief`}
         </Button>
       </div>
+      <label className="flex items-center justify-between gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
+        <T>Auto-update after responses</T>
+        <Switch
+          size="sm"
+          checked={brief?.autoUpdate ?? true}
+          disabled={!canEdit || !canUpdate}
+          onCheckedChange={(enabled) => void onSave({ type: "autoUpdate", enabled })}
+        />
+      </label>
       {canEdit && !draft && selection.length > 0 && (
         <div className="border-b p-3">
           <Button
@@ -347,25 +392,19 @@ export function CanvasBriefPanel({
             )}
             <p className="text-xs">
               <T>
-                Update brief uses the canvas model to suggest entries with sources. Editing or
-                adopting a suggestion keeps it across updates.
+                The canvas model updates the brief. Entries you write, edit or lock stay as written.
               </T>
             </p>
           </div>
         )}
-        {order.map((key) => {
-          const group = visible.filter((entry) => entry.section === key);
-          return (
-            group.length > 0 && (
-              <section key={key} className="mb-5">
-                <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
-                  {sections[key]}
-                </h3>
-                <ul>{group.map(renderEntry)}</ul>
-              </section>
-            )
-          );
-        })}
+        {groups.map(({ section, entries }) => (
+          <section key={section} className="mb-5">
+            <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+              {sections[section]}
+            </h3>
+            <ul>{entries.map(renderEntry)}</ul>
+          </section>
+        ))}
         {dismissed.length > 0 && (
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer">
@@ -390,16 +429,8 @@ export function CanvasBriefPanel({
         )}
       </div>
       <footer className="space-y-2 border-t px-4 py-3 text-xs text-muted-foreground">
-        {visible.some((entry) => entry.status === "suggested") && (
-          <div className="flex items-center gap-2">
-            <DiamondIcon className="size-3" />
-            <T>Suggested · Adopt to keep across updates</T>
-          </div>
-        )}
         <p>
-          <T>
-            Use @brief in a prompt to include all entries and their quotes, including suggestions.
-          </T>
+          <T>Use @brief in a prompt to include all entries and their quotes.</T>
         </p>
       </footer>
     </aside>

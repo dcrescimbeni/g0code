@@ -496,6 +496,22 @@ describe("CanvasOrchestrationService", () => {
           modelSelection,
         });
         yield* settle(service, run);
+        yield* TestClock.adjust("3 seconds");
+        const automatic = yield* service.subscribe({ canvasId }).pipe(
+          Stream.map((event) =>
+            event.type === "snapshot"
+              ? event.snapshot.brief
+              : event.type === "delta"
+                ? event.delta.brief
+                : undefined,
+          ),
+          Stream.filter(
+            (brief) => !!brief?.updatedAt && brief.updatedAt !== update.brief?.updatedAt,
+          ),
+          Stream.runHead,
+        );
+        expect(automatic._tag === "Some" && automatic.value?.entries[1]?.id).toBe(suggestion.id);
+        yield* service.saveGraph({ canvasId, briefEdit: { type: "autoUpdate", enabled: false } });
         const sent = fixture.launches[0]?.initialMessage?.text;
         expect(sent).toContain("Offline?");
         expect(sent).toContain("Read in place");
@@ -519,6 +535,9 @@ describe("CanvasOrchestrationService", () => {
           modelSelection,
         });
         yield* settle(service, resumed);
+        yield* TestClock.adjust("5 seconds");
+        expect((yield* service.get({ canvasId })).brief).toEqual(stored);
+        expect(stored?.autoUpdate).toBe(false);
         expect(fixture.sends[0]?.text).toContain("Offline?");
         expect(fixture.sends[0]?.text).not.toContain("Read in place");
         yield* service.saveGraph({ canvasId, briefEdit: { type: "restore", id: suggestion.id } });

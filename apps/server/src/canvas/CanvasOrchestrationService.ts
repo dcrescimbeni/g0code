@@ -333,6 +333,53 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const pendingBriefs = new Map<CanvasId, symbol>();
+  const updateBrief = Effect.fn("CanvasOrchestrationService.updateBrief")(function* ({
+    canvasId,
+    modelSelection,
+  }: CanvasUpdateBriefInput) {
+    pendingBriefs.delete(canvasId);
+    const snapshot = yield* read({ canvasId });
+    const request = briefRequest(snapshot);
+    if (!request.nodes.length)
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+    const started = yield* nowIso;
+    const output = yield* generator
+      .generateCanvasBrief({
+        cwd: config.cwd,
+        projectId: snapshot.board.projectId,
+        modelSelection,
+        prompt: request.prompt,
+      })
+      .pipe(
+        Effect.mapError((cause) => new CanvasError({ canvasId, operation: "updateBrief", cause })),
+      );
+    return yield* locked(
+      Effect.gen(function* () {
+        const current = yield* read({ canvasId });
+        const brief = refreshBrief(current, request, output, started);
+        if (!brief)
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+        return yield* save({ canvasId, brief });
+      }),
+      { canvasId },
+    );
+  });
+
+  const scheduleBrief = Effect.fn("CanvasOrchestrationService.scheduleBrief")(function* (
+    canvasId: CanvasId,
+  ) {
+    const token = Symbol();
+    pendingBriefs.set(canvasId, token);
+    yield* Effect.sleep("3 seconds");
+    if (pendingBriefs.get(canvasId) !== token) return;
+    pendingBriefs.delete(canvasId);
+    const snapshot = yield* load(canvasId);
+    const modelSelection = snapshot?.board.defaultModelSelection;
+    if (!snapshot || snapshot.brief?.autoUpdate === false || !modelSelection) return;
+    yield* updateBrief({ canvasId, modelSelection });
+  });
+
   type Observation = {
     canvasId: CanvasId;
     node: CanvasNode;
@@ -690,6 +737,9 @@ const make = Effect.gen(function* () {
       }),
       { canvasId },
     );
+    if (turn.status === "completed") {
+      yield* scheduleBrief(canvasId).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
+    }
     if (watched._tag === "Failure") {
       return yield* new CanvasError({ operation: "observe", canvasId, cause: watched.failure });
     }
@@ -805,38 +855,7 @@ const make = Effect.gen(function* () {
       if (deleted) yield* PubSub.publish(events, { type: "deleted", canvasId });
       return { deleted };
     }, locked),
-    updateBrief: Effect.fn("CanvasOrchestrationService.updateBrief")(function* ({
-      canvasId,
-      modelSelection,
-    }) {
-      const snapshot = yield* read({ canvasId });
-      const request = briefRequest(snapshot);
-      if (!request.nodes.length)
-        return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
-      const started = yield* nowIso;
-      const output = yield* generator
-        .generateCanvasBrief({
-          cwd: config.cwd,
-          projectId: snapshot.board.projectId,
-          modelSelection,
-          prompt: request.prompt,
-        })
-        .pipe(
-          Effect.mapError(
-            (cause) => new CanvasError({ canvasId, operation: "updateBrief", cause }),
-          ),
-        );
-      return yield* locked(
-        Effect.gen(function* () {
-          const current = yield* read({ canvasId });
-          const brief = refreshBrief(current, request, output, started);
-          if (!brief)
-            return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
-          return yield* save({ canvasId, brief });
-        }),
-        { canvasId },
-      );
-    }),
+    updateBrief,
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
       if (input.briefEdit) {
