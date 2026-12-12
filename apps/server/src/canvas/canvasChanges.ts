@@ -1,0 +1,150 @@
+import {
+  type CanvasEdge,
+  type CanvasNode,
+  type CanvasNodeId,
+  type CanvasNodeEdit,
+  type CanvasSaveGraphInput,
+  type CanvasSnapshot,
+} from "@t3tools/contracts";
+import { parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
+
+export function isGroupWire(edge: CanvasEdge) {
+  return edge.edgeKind === "context" && edge.id.startsWith(edge.sourceNodeId + ":context:");
+}
+
+function editNode(
+  node: CanvasNode,
+  edit: CanvasNodeEdit,
+  nodes: ReadonlyMap<CanvasNodeId, CanvasNode>,
+): CanvasNode | undefined {
+  switch (edit.type) {
+    case "note":
+      if (node.kind !== "note") return;
+      return {
+        ...node,
+        title: edit.title,
+        markdown: edit.markdown,
+        ...(node.markdown !== edit.markdown && {
+          parsedBlocks: parsePerforatedMarkdown(edit.markdown),
+        }),
+      };
+    case "prompt": {
+      if (node.kind !== "prompt") return;
+      const { type: _, ...fields } = edit;
+      return { ...node, ...fields };
+    }
+    case "renameZettel":
+      return node.kind === "zettel" ? { ...node, title: edit.title } : undefined;
+    case "tuckPrompt": {
+      if (node.kind !== "prompt" || node.collapsed) return;
+      const { tuckedIntoNodeId: _, ...prompt } = node;
+      if (edit.target === null) return prompt;
+      const target = nodes.get(edit.target);
+      if (target?.kind !== "diff" && target?.kind !== "response") return;
+      return { ...node, tuckedIntoNodeId: edit.target };
+    }
+    case "generateImage":
+      return node.kind === "image" && !node.imageAttachmentId
+        ? { ...node, kind: "prompt", imageAspectRatio: "auto" }
+        : undefined;
+    case "attachImage": {
+      if (node.kind !== "image") return;
+      const { type: _, ...fields } = edit;
+      return { ...node, ...fields };
+    }
+  }
+}
+
+export function resolveCanvasChanges(
+  snapshot: CanvasSnapshot,
+  input: CanvasSaveGraphInput,
+  updatedAt: string,
+) {
+  const { createNodes, layout, edit, ...changes } = input;
+  const nodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
+  const modified = new Map<CanvasNodeId, CanvasNode>();
+  const removed = new Set(input.deleteNodeIds);
+  for (const node of createNodes ?? []) {
+    if (
+      node.canvasId !== input.canvasId ||
+      nodes.has(node.id) ||
+      removed.has(node.id) ||
+      node.kind === "diff" ||
+      node.kind === "zettel"
+    )
+      return;
+    nodes.set(node.id, node);
+    modified.set(
+      node.id,
+      node.kind === "note" || node.kind === "response"
+        ? { ...node, parsedBlocks: parsePerforatedMarkdown(node.markdown ?? "") }
+        : node,
+    );
+  }
+  for (const id of removed) nodes.delete(id);
+  for (const patch of layout ?? []) {
+    const node = modified.get(patch.id) ?? nodes.get(patch.id);
+    if (!node) continue;
+    const { height: previousHeight, ...rest } = node;
+    const height = patch.height === null ? undefined : (patch.height ?? previousHeight);
+    modified.set(node.id, {
+      ...rest,
+      position: patch.position ?? node.position,
+      ...(patch.width !== undefined && { width: patch.width }),
+      ...(height !== undefined && { height }),
+      updatedAt,
+    });
+  }
+  let changedNote: CanvasNodeId | undefined;
+  if (edit) {
+    const node = modified.get(edit.id) ?? nodes.get(edit.id);
+    if (!node) return;
+    const updated = editNode(node, edit, nodes);
+    if (!updated) return;
+    if (node.kind === "note" && node.markdown !== updated.markdown) changedNote = node.id;
+    modified.set(node.id, { ...updated, updatedAt });
+  }
+  if (
+    input.upsertEdges?.some(
+      (edge) =>
+        edge.canvasId !== input.canvasId ||
+        edge.edgeKind !== "context" ||
+        !nodes.has(edge.sourceNodeId) ||
+        !nodes.has(edge.targetNodeId),
+    )
+  )
+    return;
+
+  // Editing a note invalidates positional block IDs, including slices in this same save.
+  const obsolete = ({ sourceNodeId, selector }: CanvasEdge) =>
+    sourceNodeId === changedNote &&
+    (selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span");
+  const deleteEdgeIds = new Set(input.deleteEdgeIds);
+  if (deleteEdgeIds.size || changedNote) {
+    // One visible group wire represents all member inputs to that prompt.
+    const disconnected = snapshot.edges.filter(
+      (edge) => deleteEdgeIds.has(edge.id) && isGroupWire(edge),
+    );
+    for (const edge of snapshot.edges) {
+      const group = isGroupWire(edge)
+        ? edge.sourceNodeId
+        : nodes.get(edge.sourceNodeId)?.tuckedIntoNodeId;
+      if (
+        obsolete(edge) ||
+        (group &&
+          edge.edgeKind === "context" &&
+          disconnected.some(
+            (wire) => wire.sourceNodeId === group && wire.targetNodeId === edge.targetNodeId,
+          ))
+      ) {
+        deleteEdgeIds.add(edge.id);
+      }
+    }
+  }
+  return {
+    ...changes,
+    upsertNodes: [...modified.values()],
+    upsertEdges: input.upsertEdges?.filter((edge) => !obsolete(edge)) ?? [],
+    deleteEdgeIds: [...deleteEdgeIds],
+  };
+}

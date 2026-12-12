@@ -16,9 +16,11 @@ export function diffThreadId(
   version: CanvasDiffVersionCheckpoint,
 ) {
   return (
+    version.threadId ??
     edges.find(
       (edge) => edge.targetNodeId === source.id && edge.toolSummary?.runId === version.runId,
-    )?.toolSummary?.threadId ?? source.backingThreadId
+    )?.toolSummary?.threadId ??
+    (source.latestRunId === version.runId ? source.backingThreadId : undefined)
   );
 }
 

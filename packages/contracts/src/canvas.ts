@@ -109,6 +109,7 @@ export const CanvasArrowToolSummary = Schema.Struct({
 export type CanvasArrowToolSummary = typeof CanvasArrowToolSummary.Type;
 
 export const CanvasDiffVersionCheckpoint = Schema.Struct({
+  threadId: Schema.optionalKey(ThreadId),
   version: Schema.Int,
   turnId: Schema.String,
   runId: RunId,
@@ -328,11 +329,75 @@ export const CanvasDeleteInput = Schema.Struct({
 });
 export type CanvasDeleteInput = typeof CanvasDeleteInput.Type;
 
+const CanvasLayoutPatch = Schema.Struct({
+  id: CanvasNodeId,
+  position: Schema.optionalKey(CanvasPosition),
+  width: Schema.optionalKey(Schema.Number),
+  height: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+});
+export type CanvasLayoutPatch = typeof CanvasLayoutPatch.Type;
+
+const CanvasNodeEdit = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("note"),
+    id: CanvasNodeId,
+    title: Schema.String,
+    markdown: Schema.String,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("prompt"),
+    id: CanvasNodeId,
+    promptText: CanvasNode.fields.promptText,
+    modelSelection: CanvasNode.fields.modelSelection,
+    imageAspectRatio: CanvasNode.fields.imageAspectRatio,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("renameZettel"),
+    id: CanvasNodeId,
+    title: TrimmedNonEmptyString,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("tuckPrompt"),
+    id: CanvasNodeId,
+    target: Schema.NullOr(CanvasNodeId),
+  }),
+  Schema.Struct({ type: Schema.Literal("generateImage"), id: CanvasNodeId }),
+  Schema.Struct({
+    type: Schema.Literal("attachImage"),
+    id: CanvasNodeId,
+    imageAttachmentId: ChatAttachmentId,
+    imageName: Schema.String,
+    imageMimeType: Schema.String,
+  }),
+]);
+export type CanvasNodeEdit = typeof CanvasNodeEdit.Type;
+
+const CanvasNewNode = Schema.Struct({
+  id: CanvasNodeId,
+  canvasId: CanvasId,
+  kind: CanvasNodeKind,
+  position: CanvasPosition,
+  width: CanvasNode.fields.width,
+  height: CanvasNode.fields.height,
+  title: CanvasNode.fields.title,
+  promptText: CanvasNode.fields.promptText,
+  modelSelection: CanvasNode.fields.modelSelection,
+  imageAspectRatio: CanvasNode.fields.imageAspectRatio,
+  imageAttachmentId: CanvasNode.fields.imageAttachmentId,
+  imageName: CanvasNode.fields.imageName,
+  imageMimeType: CanvasNode.fields.imageMimeType,
+  markdown: CanvasNode.fields.markdown,
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+});
+
 export const CanvasSaveGraphInput = Schema.Struct({
   canvasId: CanvasId,
   viewport: Schema.optionalKey(CanvasViewport),
   defaultModelSelection: Schema.optionalKey(ModelSelection),
-  upsertNodes: Schema.optionalKey(Schema.Array(CanvasNode)),
+  createNodes: Schema.optionalKey(Schema.Array(CanvasNewNode)),
+  layout: Schema.optionalKey(Schema.Array(CanvasLayoutPatch)),
+  edit: Schema.optionalKey(CanvasNodeEdit),
   deleteNodeIds: Schema.optionalKey(Schema.Array(CanvasNodeId)),
   upsertEdges: Schema.optionalKey(Schema.Array(CanvasEdge)),
   deleteEdgeIds: Schema.optionalKey(Schema.Array(CanvasEdgeId)),

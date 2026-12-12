@@ -14,6 +14,8 @@ import {
   type CanvasNodeId,
   type CanvasRollbackDiffInput,
   type CanvasSaveGraphInput,
+  type CanvasNodeEdit,
+  type CanvasLayoutPatch,
   type CanvasSnapshot,
   type EnvironmentId,
   type ModelSelection,
@@ -121,11 +123,7 @@ const HIDDEN_ATTRIBUTION = { hideAttribution: true };
 const LAYOUT_SAVE_DELAY = 160;
 
 type Position = CanvasNode["position"];
-type LayoutPatch = {
-  position?: Position;
-  width?: number;
-  height?: number | null;
-};
+type LayoutPatch = Omit<CanvasLayoutPatch, "id">;
 type NodeView = Pick<FlowCanvasNode, "selected" | "measured" | "dragging" | "resizing"> & {
   position?: Position;
   width?: number;
@@ -135,18 +133,6 @@ type CanvasFlowProps = ReactFlowProps<FlowCanvasNode, FlowCanvasEdge>;
 
 function modelOptionMemoryKey(instanceId: ProviderInstanceId, model: string) {
   return `${instanceId}\0${model}`;
-}
-
-function mergeNodeLayout(node: CanvasNode, patch: LayoutPatch, updatedAt: string): CanvasNode {
-  const { height: previousHeight, ...withoutHeight } = node;
-  const nextHeight = patch.height === null ? undefined : (patch.height ?? previousHeight);
-  return {
-    ...withoutHeight,
-    position: patch.position ?? node.position,
-    ...(patch.width !== undefined ? { width: patch.width } : {}),
-    ...(nextHeight !== undefined ? { height: nextHeight } : {}),
-    updatedAt,
-  };
 }
 
 function isImage(file: File) {
@@ -412,20 +398,13 @@ function CanvasSurface({
     return false;
   };
 
-  const flushLayout = useStableCallback(async (editedNode?: CanvasNode) => {
-    if (editedNode && !queuedLayout.current.has(editedNode.id)) {
-      return save({ upsertNodes: [editedNode] });
-    }
+  const flushLayout = useStableCallback(async (edit?: CanvasNodeEdit) => {
     clearTimeout(layoutTimer.current);
     const pending = [...queuedLayout.current];
     queuedLayout.current.clear();
-    if (pending.length === 0) return true;
-    const updatedAt = new Date().toISOString();
-    const upsertNodes = pending.flatMap(([id, patch]) => {
-      const node = editedNode?.id === id ? editedNode : nodesById.get(id);
-      return node && !runningNodes.has(id) ? [mergeNodeLayout(node, patch, updatedAt)] : [];
-    });
-    const saved = upsertNodes.length === 0 || (await save({ upsertNodes }));
+    const layout = pending.map(([id, patch]) => ({ id, ...patch }));
+    if (!layout.length && !edit) return true;
+    const saved = await save({ layout, ...(edit && { edit }) });
     setNodeViews((current) => {
       const next = new Map(current);
       for (const [id, patch] of pending) {
@@ -509,7 +488,7 @@ function CanvasSurface({
     const node = nodesById.get(id);
     if (node?.kind !== "zettel" || !title.trim()) return Promise.resolve(false);
     return save({
-      upsertNodes: [{ ...node, title: title.trim(), updatedAt: new Date().toISOString() }],
+      edit: { type: "renameZettel", id, title: title.trim() },
     });
   });
 
@@ -529,17 +508,7 @@ function CanvasSurface({
       return false;
     await promptSaves.current.get(prompt.id);
     await flushLayout();
-    const newest = flow.getNode(prompt.id)?.data.card ?? prompt;
-    return save({
-      upsertNodes: [
-        {
-          ...newest,
-          position: flow.getNode(prompt.id)?.position ?? newest.position,
-          tuckedIntoNodeId: target.id,
-          updatedAt: new Date().toISOString(),
-        },
-      ],
-    });
+    return save({ edit: { type: "tuckPrompt", id: prompt.id, target: target.id } });
   });
 
   const occupied = () =>
@@ -549,7 +518,10 @@ function CanvasSurface({
       height: measured?.height ?? height ?? flow.getInternalNode(id)?.measured.height ?? 360,
     }));
 
-  const saveVisibleCard = async (card: CanvasNode, edges: readonly CanvasEdge[] = []) => {
+  const saveVisibleCard = async (
+    card: CanvasNode,
+    changes: Omit<CanvasSaveGraphInput, "canvasId"> = { createNodes: [card] },
+  ) => {
     const view = flow.getViewport();
     const shift = (start: number, size: number, available: number) =>
       start < 24 ? 24 - start : Math.min(0, available - start - size * view.zoom - 24);
@@ -562,8 +534,7 @@ function CanvasSurface({
       : 0;
     const viewport = dx || dy ? { ...view, x: view.x + dx, y: view.y + dy } : undefined;
     const saved = await save({
-      upsertNodes: [card],
-      upsertEdges: edges,
+      ...changes,
       ...(viewport && { viewport }),
     });
     if (saved && viewport) void flow.setViewport(viewport);
@@ -582,8 +553,10 @@ function CanvasSurface({
             occupied(),
           )
         : prompt.position;
-    const restored = { ...prompt, position, updatedAt: new Date().toISOString() };
-    return image?.kind === "image" ? saveVisibleCard(restored) : save({ upsertNodes: [restored] });
+    const edit = { type: "tuckPrompt", id, target: null } as const;
+    return image?.kind === "image"
+      ? saveVisibleCard({ ...prompt, position }, { edit, layout: [{ id, position }] })
+      : save({ edit });
   });
 
   const onNodeResizeStart = useStableCallback((nodeId: CanvasNodeId) => {
@@ -645,10 +618,7 @@ function CanvasSurface({
       return next;
     });
     if (node.height === undefined) return true;
-    const { height: _height, ...withoutHeight } = node;
-    return save({
-      upsertNodes: [{ ...withoutHeight, updatedAt: new Date().toISOString() }],
-    });
+    return save({ layout: [{ id: nodeId, height: null }] });
   });
 
   const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
@@ -752,12 +722,7 @@ function CanvasSurface({
   const saveNote = useStableCallback(async (id: CanvasNodeId, title: string, markdown: string) => {
     const node = nodesById.get(id);
     if (!canEdit || node?.kind !== "note") return false;
-    const saved = await flushLayout({
-      ...node,
-      title: title.trim(),
-      markdown,
-      updatedAt: new Date().toISOString(),
-    });
+    const saved = await flushLayout({ type: "note", id, title: title.trim(), markdown });
     if (saved && node.markdown !== markdown) {
       setSlices((current) => current.filter(({ nodeId }) => nodeId !== id));
     }
@@ -775,9 +740,9 @@ function CanvasSurface({
       const edges = bundleCanvasSlices(prompt, context);
       if (generate) {
         setNewEditorId(prompt.id);
-        return saveVisibleCard(prompt, edges);
+        return saveVisibleCard(prompt, { createNodes: [prompt], upsertEdges: edges });
       }
-      return save({ upsertNodes: [prompt], upsertEdges: edges });
+      return save({ createNodes: [prompt], upsertEdges: edges });
     },
   );
 
@@ -868,12 +833,7 @@ function CanvasSurface({
 
   const generateImage = useStableCallback((card: CanvasNode) => {
     setNewEditorId(card.id);
-    return flushLayout({
-      ...card,
-      kind: "prompt",
-      imageAspectRatio: "auto",
-      updatedAt: new Date().toISOString(),
-    });
+    return flushLayout({ type: "generateImage", id: card.id });
   });
 
   const savePrompt = useStableCallback(
@@ -895,22 +855,11 @@ function CanvasSurface({
         }
       }
       const write = async () => {
-        const newest = flow.getNode(id)?.data.card ?? node;
-        if (runningNodes.has(id)) return false;
-        const pendingLayout = queuedLayout.current.get(id);
-        const updatedAt = new Date().toISOString();
-        const base = pendingLayout ? mergeNodeLayout(newest, pendingLayout, updatedAt) : newest;
         return save({
           ...(changes.modelSelection && !node.imageAspectRatio
             ? { defaultModelSelection: changes.modelSelection }
             : {}),
-          upsertNodes: [
-            {
-              ...base,
-              ...changes,
-              updatedAt,
-            },
-          ],
+          edit: { type: "prompt", id, ...changes },
         });
       };
       const pending = promptSaves.current.get(id);
@@ -958,7 +907,7 @@ function CanvasSurface({
           )
         : viewportCenter();
       return save({
-        upsertNodes: [{ ...makeCanvasNode(board.id, "response", position), title: name, markdown }],
+        createNodes: [{ ...makeCanvasNode(board.id, "response", position), title: name, markdown }],
       });
     },
   );
@@ -1004,7 +953,21 @@ function CanvasSurface({
               imageMimeType: attachment.mimeType,
             });
           }
-          await save({ upsertNodes: imageNodes });
+          const first = imageNodes[0];
+          if (target && first?.imageAttachmentId && first.imageMimeType && first.imageName) {
+            await save({
+              edit: {
+                type: "attachImage",
+                id: target.id,
+                imageAttachmentId: first.imageAttachmentId,
+                imageName: first.imageName,
+                imageMimeType: first.imageMimeType,
+              },
+              createNodes: imageNodes.slice(1),
+            });
+          } else {
+            await save({ createNodes: imageNodes });
+          }
         }
       }
       setUploading(false);

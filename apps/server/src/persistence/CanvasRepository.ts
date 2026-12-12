@@ -22,6 +22,10 @@ import {
   type PersistenceDecodeError,
 } from "./Errors.ts";
 
+export type CanvasGraphChanges = Omit<CanvasSaveGraphInput, "createNodes" | "layout" | "edit"> & {
+  readonly upsertNodes?: readonly CanvasNode[];
+};
+
 type RepositoryError = PersistenceSqlError | PersistenceDecodeError;
 
 const viewportJson = Schema.fromJsonString(CanvasViewport);
@@ -57,7 +61,7 @@ export class CanvasRepository extends Context.Service<
     ) => Effect.Effect<void, RepositoryError>;
     readonly remove: (id: CanvasId) => Effect.Effect<boolean, RepositoryError>;
     readonly saveGraph: (
-      input: CanvasSaveGraphInput,
+      input: CanvasGraphChanges,
       updatedAt: string,
     ) => Effect.Effect<void, RepositoryError>;
   }

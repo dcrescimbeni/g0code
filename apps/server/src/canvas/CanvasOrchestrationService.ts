@@ -78,6 +78,7 @@ import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
+import { isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
 import { contextSlices, focusedDiff, incomingContext } from "./canvasContext.ts";
 import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 
@@ -199,10 +200,6 @@ function targetCodeBlock(input: CanvasRunPromptInput, context: ReturnType<typeof
   return undefined;
 }
 
-function boundaryEdgeId(zettelId: CanvasNodeId, edgeId: CanvasEdgeId) {
-  return CanvasEdgeId.make(zettelId + ":context:" + edgeId);
-}
-
 const make = Effect.gen(function* () {
   const repo = yield* CanvasRepository.CanvasRepository;
   const launcher = yield* ThreadLaunchService.ThreadLaunchService;
@@ -234,7 +231,7 @@ const make = Effect.gen(function* () {
   });
 
   const save = Effect.fn("CanvasOrchestrationService.persist")(function* (
-    input: CanvasSaveGraphInput,
+    input: CanvasRepository.CanvasGraphChanges,
   ) {
     const updatedAt = yield* nowIso;
     yield* repo
@@ -487,6 +484,7 @@ const make = Effect.gen(function* () {
           const versions = existing?.diffVersions ?? [];
           const version = Math.max(0, ...versions.map((candidate) => candidate.version)) + 1;
           const entry: CanvasDiffVersionCheckpoint = {
+            threadId,
             version,
             turnId: turn.turnId,
             runId,
@@ -679,39 +677,10 @@ const make = Effect.gen(function* () {
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
       const snapshot = yield* get({ canvasId });
-      const previousNodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
-      const nodes = new Map(previousNodes);
-      for (const id of input.deleteNodeIds ?? []) nodes.delete(id);
-      for (const node of input.upsertNodes ?? []) nodes.set(node.id, node);
-      if (
-        input.upsertNodes?.some((node) => node.canvasId !== canvasId) ||
-        input.upsertEdges?.some(
-          (edge) =>
-            edge.canvasId !== canvasId ||
-            !nodes.has(edge.sourceNodeId) ||
-            !nodes.has(edge.targetNodeId),
-        )
-      ) {
-        return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
-      }
-      const changedNotes = new Set<CanvasNodeId>();
-      const upsertNodes = yield* Effect.forEach(input.upsertNodes ?? [], (node) =>
+      const changes = resolveCanvasChanges(snapshot, input, yield* nowIso);
+      if (!changes) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+      const upsertNodes = yield* Effect.forEach(changes.upsertNodes, (node) =>
         Effect.gen(function* () {
-          if (node.kind === "note") {
-            const previous = previousNodes.get(node.id);
-            if (previous?.kind === "note") {
-              if (previous.markdown !== node.markdown) changedNotes.add(node.id);
-              else if (previous.parsedBlocks)
-                return { ...node, parsedBlocks: previous.parsedBlocks };
-            }
-            return { ...node, parsedBlocks: parsePerforatedMarkdown(node.markdown ?? "") };
-          }
-          if (node.kind === "response" && node.markdown !== undefined) {
-            return {
-              ...node,
-              parsedBlocks: parsePerforatedMarkdown(node.markdown, node.parsedBlocks),
-            };
-          }
           if (
             node.kind !== "image" ||
             !node.imageAttachmentId ||
@@ -728,26 +697,7 @@ const make = Effect.gen(function* () {
           };
         }),
       );
-      // A visible Zettel wire stands in for the original connection until expansion.
-      const deleteEdgeIds = new Set(input.deleteEdgeIds);
-      if (deleteEdgeIds.size) {
-        for (const edge of snapshot.edges) {
-          const group = previousNodes.get(edge.sourceNodeId)?.tuckedIntoNodeId;
-          if (group && deleteEdgeIds.has(boundaryEdgeId(group, edge.id)))
-            deleteEdgeIds.add(edge.id);
-        }
-      }
-      // Block IDs are positional. A graph save must not reinsert stale slices after deleting them.
-      const obsolete = ({ edgeKind, sourceNodeId, selector }: CanvasEdge) =>
-        edgeKind === "context" &&
-        changedNotes.has(sourceNodeId) &&
-        (selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span");
-      return yield* save({
-        ...input,
-        upsertNodes,
-        upsertEdges: input.upsertEdges?.filter((edge) => !obsolete(edge)) ?? [],
-        deleteEdgeIds: [...deleteEdgeIds, ...snapshot.edges.filter(obsolete).map(({ id }) => id)],
-      });
+      return yield* save({ ...changes, upsertNodes });
     }, locked),
     runPrompt: Effect.fn("CanvasOrchestrationService.runPrompt")(
       function* (input) {
@@ -1181,20 +1131,21 @@ const make = Effect.gen(function* () {
         createdAt: time,
         updatedAt: time,
       };
-      const boundary = snapshot.edges.flatMap((edge) =>
-        edge.edgeKind === "context" && ids.has(edge.sourceNodeId) && !ids.has(edge.targetNodeId)
-          ? [
-              {
-                id: boundaryEdgeId(zettelId, edge.id),
-                canvasId,
-                sourceNodeId: zettelId,
-                targetNodeId: edge.targetNodeId,
-                edgeKind: "context" as const,
-                selector: { kind: "whole_card" as const },
-              },
-            ]
-          : [],
+      const targets = new Set(
+        snapshot.edges.flatMap((edge) =>
+          edge.edgeKind === "context" && ids.has(edge.sourceNodeId) && !ids.has(edge.targetNodeId)
+            ? [edge.targetNodeId]
+            : [],
+        ),
       );
+      const boundary = [...targets].map((targetNodeId): CanvasEdge => ({
+        id: CanvasEdgeId.make(zettelId + ":context:" + targetNodeId),
+        canvasId,
+        sourceNodeId: zettelId,
+        targetNodeId,
+        edgeKind: "context",
+        selector: { kind: "whole_card" },
+      }));
       return yield* save({
         canvasId,
         upsertNodes: [
@@ -1232,7 +1183,7 @@ const make = Effect.gen(function* () {
         ? snapshot.edges.flatMap((edge) =>
             edge.edgeKind === "context" &&
             edge.sourceNodeId === zettel.id &&
-            !edge.id.startsWith(zettel.id + ":context:") &&
+            !isGroupWire(edge) &&
             edge.targetNodeId !== representative.id
               ? [{ ...edge, sourceNodeId: representative.id }]
               : [],

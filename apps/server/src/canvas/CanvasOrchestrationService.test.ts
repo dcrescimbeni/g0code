@@ -380,7 +380,7 @@ describe("CanvasOrchestrationService", () => {
         canvasId,
         viewport: { x: -32, y: 90, zoom: 0.75 },
         defaultModelSelection: preferredModel,
-        upsertNodes: [first, second],
+        createNodes: [first, second],
         upsertEdges: [wired],
       });
       expect(graph.revision).toBe(created.revision + 1);
@@ -413,7 +413,7 @@ describe("CanvasOrchestrationService", () => {
       const { board } = yield* service.create({ projectId });
       const canvasId = board.id;
       const root = card(canvasId, "root", "Fix the stream");
-      yield* service.saveGraph({ canvasId, upsertNodes: [root] });
+      yield* service.saveGraph({ canvasId, createNodes: [root] });
       fixture.replies.push({
         markdown: "## Stream\n\nPicked paragraph.\n\nUnpulled paragraph.",
         read: "src/worker.ts",
@@ -436,7 +436,7 @@ describe("CanvasOrchestrationService", () => {
       const fanin = card(canvasId, "fanin", "Combine");
       yield* service.saveGraph({
         canvasId,
-        upsertNodes: [linear, branch, sliced, fanin],
+        createNodes: [linear, branch, sliced, fanin],
         upsertEdges: [
           pull(canvasId, run.targetNodeId, linear.id, { kind: "whole_card" }),
           pull(canvasId, run.targetNodeId, branch.id, { kind: "whole_card" }),
@@ -462,7 +462,7 @@ describe("CanvasOrchestrationService", () => {
       const deep = card(canvasId, "deep", "Zoom in further");
       yield* service.saveGraph({
         canvasId,
-        upsertNodes: [deep],
+        createNodes: [deep],
         upsertEdges: [
           pull(canvasId, resumed.targetNodeId, deep.id, {
             kind: "markdown_blocks",
@@ -507,7 +507,7 @@ describe("CanvasOrchestrationService", () => {
         const canvasId = board.id;
         const root = card(canvasId, "root", "Show an example");
         const edit = card(canvasId, "edit", "Make it return 2");
-        yield* service.saveGraph({ canvasId, upsertNodes: [root, edit] });
+        yield* service.saveGraph({ canvasId, createNodes: [root, edit] });
         const v1 = fence + "ts\nreturn 1;\n" + fence;
         const v2 = fence + "ts\nreturn 2;\n" + fence;
         fixture.replies.push({ markdown: "Intro.\n\n" + v1 + "\n\nAfter." }, { markdown: v2 });
@@ -572,7 +572,7 @@ describe("CanvasOrchestrationService", () => {
         const canvasId = board.id;
         const root = card(canvasId, "root", "Change the file");
         const refine = card(canvasId, "refine", "Refine the change");
-        yield* service.saveGraph({ canvasId, upsertNodes: [root, refine] });
+        yield* service.saveGraph({ canvasId, createNodes: [root, refine] });
         fixture.replies.push(
           { markdown: "First change.", file: "src/main.ts" },
           { markdown: "Second change.", file: "src/main.ts" },
@@ -582,7 +582,9 @@ describe("CanvasOrchestrationService", () => {
         expect(v1.nodes.find(({ id }) => id === first.targetNodeId)).toMatchObject({
           kind: "diff",
           activeDiffVersion: 1,
-          diffVersions: [{ version: 1, summaryMarkdown: "First change." }],
+          diffVersions: [
+            { version: 1, threadId: first.threadId, summaryMarkdown: "First change." },
+          ],
         });
         yield* service.saveGraph({
           canvasId,
@@ -618,7 +620,7 @@ describe("CanvasOrchestrationService", () => {
         const compare = card(canvasId, "compare", "Compare");
         yield* service.saveGraph({
           canvasId,
-          upsertNodes: [compare],
+          createNodes: [compare],
           upsertEdges: [
             pull(canvasId, first.targetNodeId, compare.id, {
               kind: "diff_files",
@@ -671,8 +673,12 @@ describe("CanvasOrchestrationService", () => {
       const original = pull(canvasId, output.id, next.id, { kind: "whole_card" });
       yield* service.saveGraph({
         canvasId,
-        upsertNodes: [root, output, next, card(canvasId, "other", "Separate question")],
-        upsertEdges: [original, pull(canvasId, output.id, CanvasNodeId.make("other"))],
+        createNodes: [root, output, next, card(canvasId, "other", "Separate question")],
+        upsertEdges: [
+          original,
+          pull(canvasId, output.id, CanvasNodeId.make("other")),
+          pull(canvasId, root.id, CanvasNodeId.make("other")),
+        ],
       });
       const collapsed = yield* service.collapseToZettel({
         canvasId,
@@ -693,9 +699,11 @@ describe("CanvasOrchestrationService", () => {
         expect.objectContaining({ sourceNodeId: zettel.id, targetNodeId: next.id }),
       );
       const other = CanvasNodeId.make("other");
-      const proxy = collapsed.edges.find(
+      const proxies = collapsed.edges.filter(
         (edge) => edge.sourceNodeId === zettel.id && edge.targetNodeId === other,
       );
+      expect(proxies).toHaveLength(1);
+      const proxy = proxies[0];
       if (!proxy) throw new Error("Expected group wire");
       yield* service.saveGraph({ canvasId, deleteEdgeIds: [proxy.id] });
       yield* settle(
@@ -743,17 +751,14 @@ describe("CanvasOrchestrationService", () => {
       const full = pull(canvasId, note.id, whole.id, { kind: "whole_card" });
       yield* service.saveGraph({
         canvasId,
-        upsertNodes: [note, scoped, whole],
+        createNodes: [note, scoped, whole],
         upsertEdges: [section, span, full],
       });
-      const renamed = {
-        ...note,
-        title: "Notes",
-        position: { x: 80, y: 20 },
-        width: 432,
-        height: 260,
-      };
-      yield* service.saveGraph({ canvasId, upsertNodes: [renamed] });
+      yield* service.saveGraph({
+        canvasId,
+        edit: { type: "note", id: note.id, title: "Notes", markdown: note.markdown },
+        layout: [{ id: note.id, position: { x: 80, y: 20 }, width: 432, height: 260 }],
+      });
       const run = yield* service.runPrompt({ canvasId, promptNodeId: scoped.id, modelSelection });
       yield* settle(service, run);
       const packet = fixture.launches[0]?.initialMessage?.text;
@@ -766,13 +771,32 @@ describe("CanvasOrchestrationService", () => {
 
       const edited = yield* service.saveGraph({
         canvasId,
-        upsertNodes: [{ ...renamed, markdown: "New opening.\n\n" + note.markdown }],
+        edit: {
+          type: "note",
+          id: note.id,
+          title: "Notes",
+          markdown: "New opening.\n\n" + note.markdown,
+        },
         upsertEdges: [section],
       });
       expect(edited.edges.filter(({ sourceNodeId }) => sourceNodeId === note.id)).toEqual([full]);
       expect(edited.nodes.find(({ id }) => id === note.id)?.parsedBlocks?.[0]?.markdown).toBe(
         "New opening.",
       );
+      const moved = yield* service.saveGraph({
+        canvasId,
+        layout: [{ id: note.id, position: { x: 500, y: 0 }, height: null }],
+      });
+      const movedNote = moved.nodes.find((node) => node.id === note.id);
+      expect(movedNote).toMatchObject({
+        markdown: "New opening.\n\n" + note.markdown,
+        width: 432,
+        position: { x: 500, y: 0 },
+      });
+      expect(movedNote?.height).toBeUndefined();
+      expect(
+        yield* Effect.flip(service.saveGraph({ canvasId, createNodes: [note] })),
+      ).toMatchObject({ reason: "invalid_graph" });
       const next = yield* service.runPrompt({ canvasId, promptNodeId: whole.id, modelSelection });
       yield* settle(service, next);
       expect(fixture.launches[1]?.initialMessage?.text).toContain("New opening.");
@@ -797,7 +821,7 @@ describe("CanvasOrchestrationService", () => {
         markdown: text + "\n\n![](<" + file + ">)",
         images: [{ path: file }, { path: file }, { data }],
       });
-      yield* service.saveGraph({ canvasId, upsertNodes: [prompt] });
+      yield* service.saveGraph({ canvasId, createNodes: [prompt] });
       const started = yield* service.runPrompt({
         canvasId,
         promptNodeId: prompt.id,
@@ -821,7 +845,7 @@ describe("CanvasOrchestrationService", () => {
       };
       yield* service.saveGraph({
         canvasId,
-        upsertNodes: [variation],
+        createNodes: [variation],
         upsertEdges: images.map((image) => pull(canvasId, image.id, variation.id)),
       });
       const generator = { ...modelSelection, model: "image-model" };
@@ -841,7 +865,7 @@ describe("CanvasOrchestrationService", () => {
       expect(message?.attachments?.[0]?.id).not.toBe(images[0]?.imageAttachmentId);
 
       const direct = { ...card(canvasId, "direct", "An oak"), imageAspectRatio: "auto" as const };
-      yield* service.saveGraph({ canvasId, upsertNodes: [direct] });
+      yield* service.saveGraph({ canvasId, createNodes: [direct] });
       yield* fs.writeFile(file, Buffer.from(data, "base64"));
       fixture.replies.push({ markdown: "![](<" + file + ">)", images: [{ path: file }] });
       const generated = yield* service.runPrompt({
@@ -867,7 +891,7 @@ describe("CanvasOrchestrationService", () => {
       const { board } = yield* service.create({ projectId });
       const canvasId = board.id;
       const prompt = { ...card(canvasId, "tree", "An oak"), imageAspectRatio: "auto" as const };
-      yield* service.saveGraph({ canvasId, upsertNodes: [prompt] });
+      yield* service.saveGraph({ canvasId, createNodes: [prompt] });
       const markdown = "Image generation is unavailable on this account.";
       fixture.replies.push({ markdown });
       const started = yield* service.runPrompt({
@@ -917,7 +941,7 @@ describe("CanvasOrchestrationService", () => {
       const second = card(canvasId, "second", "Describe the mockup", 420);
       const saved = yield* service.saveGraph({
         canvasId,
-        upsertNodes: [image, note, first, second],
+        createNodes: [image, note, first, second],
         upsertEdges: [
           pull(canvasId, image.id, first.id),
           pull(canvasId, image.id, second.id),

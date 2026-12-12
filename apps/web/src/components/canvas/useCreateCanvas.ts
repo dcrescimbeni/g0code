@@ -46,7 +46,7 @@ export function useCreateCanvas() {
     const canvasId = result.value.board.id;
     const seeded = await save({
       environmentId,
-      input: { canvasId, upsertNodes: [makeCanvasNode(canvasId, "prompt", { x: 120, y: 180 })] },
+      input: { canvasId, createNodes: [makeCanvasNode(canvasId, "prompt", { x: 120, y: 180 })] },
     });
     if (seeded._tag === "Failure") {
       toastManager.add({ type: "error", title: gt`Could not add the first prompt` });
