@@ -14,6 +14,7 @@ import {
   EventId,
   MessageId,
   NodeId,
+  type OrchestrationGetTurnDiffInput,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2StoredEvent,
@@ -86,6 +87,7 @@ function makeFixture() {
     read?: string;
     images?: Array<{ path: string } | { data: string }>;
   }> = [];
+  const diffQueries: OrchestrationGetTurnDiffInput[] = [];
   const launches: ThreadLaunch.ThreadLaunchInput[] = [];
   const sends: ThreadManagement.ThreadManagementSendInput[] = [];
   const rollbacks: Array<{ threadId: ThreadId; checkpointId: CheckpointId }> = [];
@@ -292,12 +294,13 @@ function makeFixture() {
             }),
         }),
         Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({
-          getFullThreadDiff: ({ threadId, toTurnCount }) =>
-            Effect.succeed({
-              threadId,
-              fromTurnCount: 0,
-              toTurnCount,
-              diff: "diff --git a/src/main.ts b/src/main.ts\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n",
+          getTurnDiff: (input) =>
+            Effect.sync(() => {
+              diffQueries.push(input);
+              return {
+                ...input,
+                diff: "diff --git a/src/main.ts b/src/main.ts\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n",
+              };
             }),
         }),
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-canvas-test-" }),
@@ -305,7 +308,7 @@ function makeFixture() {
     ),
     Layer.provideMerge(NodeServices.layer),
   );
-  return { layer, replies, launches, sends, rollbacks };
+  return { layer, replies, launches, sends, rollbacks, diffQueries };
 }
 
 function card(canvasId: CanvasId, id: string, promptText: string, x = 0): CanvasNode {
@@ -612,6 +615,28 @@ describe("CanvasOrchestrationService", () => {
           activeDiffVersion: 2,
           diffVersions: [{ version: 1 }, { version: 2 }],
         });
+        const compare = card(canvasId, "compare", "Compare");
+        yield* service.saveGraph({
+          canvasId,
+          upsertNodes: [compare],
+          upsertEdges: [
+            pull(canvasId, first.targetNodeId, compare.id, {
+              kind: "diff_files",
+              filePaths: ["src/main.ts"],
+            }),
+            pull(canvasId, root.id, compare.id),
+          ],
+        });
+        const fresh = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: compare.id,
+          modelSelection,
+        });
+        yield* settle(service, fresh);
+        expect(fixture.diffQueries).toEqual([
+          { threadId: first.threadId, fromTurnCount: 1, toTurnCount: 2, ignoreWhitespace: false },
+        ]);
+        expect(fixture.launches.at(-1)?.initialMessage?.text).toContain("+new");
         const rolledBack = yield* service.rollbackDiff({
           canvasId,
           nodeId: first.targetNodeId,
@@ -646,8 +671,8 @@ describe("CanvasOrchestrationService", () => {
       const original = pull(canvasId, output.id, next.id, { kind: "whole_card" });
       yield* service.saveGraph({
         canvasId,
-        upsertNodes: [root, output, next],
-        upsertEdges: [original],
+        upsertNodes: [root, output, next, card(canvasId, "other", "Separate question")],
+        upsertEdges: [original, pull(canvasId, output.id, CanvasNodeId.make("other"))],
       });
       const collapsed = yield* service.collapseToZettel({
         canvasId,
@@ -667,13 +692,24 @@ describe("CanvasOrchestrationService", () => {
       expect(collapsed.edges).toContainEqual(
         expect.objectContaining({ sourceNodeId: zettel.id, targetNodeId: next.id }),
       );
+      const other = CanvasNodeId.make("other");
+      const proxy = collapsed.edges.find(
+        (edge) => edge.sourceNodeId === zettel.id && edge.targetNodeId === other,
+      );
+      if (!proxy) throw new Error("Expected group wire");
+      yield* service.saveGraph({ canvasId, deleteEdgeIds: [proxy.id] });
+      yield* settle(
+        service,
+        yield* service.runPrompt({ canvasId, promptNodeId: other, modelSelection }),
+      );
+      expect(fixture.launches[0]?.initialMessage?.text).not.toContain("Streaming");
       const expanded = yield* service.expandZettel({ canvasId, zettelNodeId: zettel.id });
       expect(expanded.nodes.find(({ id }) => id === output.id)).toMatchObject({
         collapsed: false,
         position: output.position,
       });
       expect(expanded.nodes.some(({ id }) => id === zettel.id)).toBe(false);
-      expect(expanded.edges).toEqual([original]);
+      expect(expanded.edges.filter((edge) => edge.edgeKind === "context")).toEqual([original]);
     }).pipe(Effect.provide(fixture.layer));
   });
 

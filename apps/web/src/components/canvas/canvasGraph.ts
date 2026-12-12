@@ -5,8 +5,6 @@ import {
   type CanvasId,
   type CanvasNode,
   type CanvasSliceSelector,
-  type OrchestrationV2ThreadProjection,
-  type ProjectId,
 } from "@t3tools/contracts";
 
 import { randomUUID } from "~/lib/utils";
@@ -96,44 +94,6 @@ export function bundleCanvasSlices(prompt: CanvasNode, slices: readonly CanvasSl
     if (filePaths.size > 0) scoped.unshift({ kind: "diff_files", filePaths: [...filePaths] });
     return scoped.map((selector) => makeContextEdge(prompt, nodeId, selector));
   });
-}
-
-export function hotResumeSource(
-  incoming: readonly CanvasEdge[],
-  nodes: ReadonlyMap<CanvasNodeId, CanvasNode>,
-) {
-  if (incoming.length !== 1) return undefined;
-  const edge = incoming[0];
-  if (!edge) return undefined;
-  const source = nodes.get(edge.sourceNodeId);
-  if (!source?.backingThreadId || source.runStatus === "running") return undefined;
-  const kind = edge.selector?.kind ?? "whole_card";
-  if (
-    (source.kind === "diff" &&
-      (kind === "whole_card" || kind === "diff_files" || kind === "diff_lines")) ||
-    (source.kind === "response" && kind === "whole_card" && !source.nativeRefConsumed)
-  ) {
-    return source;
-  }
-  return undefined;
-}
-
-export function canResumeCanvasThread(
-  source: CanvasNode | undefined,
-  projection: OrchestrationV2ThreadProjection | undefined,
-  projectId: ProjectId,
-) {
-  const thread = projection?.thread;
-  return Boolean(
-    source?.backingThreadId &&
-    thread &&
-    thread.projectId === projectId &&
-    thread.deletedAt === null &&
-    thread.archivedAt === null &&
-    (source.latestRunId === undefined ||
-      projection.runs.findLast(({ status }) => status !== "rolled_back")?.id ===
-        source.latestRunId),
-  );
 }
 
 export function placeCanvasCard(

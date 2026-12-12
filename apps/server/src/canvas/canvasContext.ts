@@ -1,9 +1,9 @@
+import { isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
 import type {
-  CanvasDiffVersionCheckpoint,
   CanvasEdge,
   CanvasNode,
   CanvasSnapshot,
-  OrchestrationGetFullThreadDiffResult,
+  OrchestrationGetTurnDiffResult,
 } from "@t3tools/contracts";
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 import { diffFileSection } from "@t3tools/source-control-core/server/diffFileRevisions";
@@ -14,32 +14,13 @@ export function incomingContext(snapshot: CanvasSnapshot, prompt: CanvasNode) {
     .flatMap((edge) => {
       if (edge.edgeKind !== "context" || edge.targetNodeId !== prompt.id) return [];
       const source = nodes.get(edge.sourceNodeId);
-      if (source === undefined) return [];
-      if (
-        source.tuckedIntoNodeId &&
-        snapshot.edges.some(
-          (candidate) => candidate.id === source.tuckedIntoNodeId + ":context:" + edge.id,
-        )
-      )
-        return [];
+      if (!source || !isCanvasNodeVisible(source)) return [];
       return [{ edge, source }];
     })
     .sort(
       (a, b) =>
         a.source.position.x - b.source.position.x || a.source.position.y - b.source.position.y,
     );
-}
-
-export function diffThreadId(
-  snapshot: CanvasSnapshot,
-  source: CanvasNode,
-  version: CanvasDiffVersionCheckpoint,
-) {
-  return (
-    snapshot.edges.find(
-      (edge) => edge.targetNodeId === source.id && edge.toolSummary?.runId === version.runId,
-    )?.toolSummary?.threadId ?? source.backingThreadId
-  );
 }
 
 function producer(snapshot: CanvasSnapshot, source: CanvasNode) {
@@ -101,10 +82,7 @@ function promptBreadcrumbTrail(
   });
 }
 
-export function focusedDiff(
-  result: OrchestrationGetFullThreadDiffResult,
-  paths?: ReadonlyArray<string>,
-) {
+export function focusedDiff(result: OrchestrationGetTurnDiffResult, paths?: ReadonlyArray<string>) {
   if (paths === undefined)
     return [result.diff, ...(result.repositories?.map((repo) => repo.diff) ?? [])]
       .filter(Boolean)
@@ -117,7 +95,7 @@ export function focusedDiff(
         if (path.startsWith(prefix)) {
           sections.push(diffFileSection(repo.diff, path.slice(prefix.length)));
         }
-        sections.push(diffFileSection(repo.diff, path));
+        if (!repo.relativePath) sections.push(diffFileSection(repo.diff, path));
       }
       return [...new Set(sections.filter((section) => section !== null))];
     })

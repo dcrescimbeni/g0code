@@ -1,3 +1,4 @@
+import { canvasDiffRange, diffThreadId } from "@t3tools/shared/canvasGraph";
 import type { CanvasDiffVersionCheckpoint, CanvasNode } from "@t3tools/contracts";
 import { diffChangeMarker } from "@t3tools/shared/diffExcerpt";
 import type { NodeProps } from "@xyflow/react";
@@ -147,16 +148,12 @@ function DiffVersion({
   const gt = useGT();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [showSummary, setShowSummary] = useState(false);
-  const threadId =
-    canvas.artifactEdgesById.get(card.id)?.find((edge) => edge.toolSummary?.runId === version.runId)
-      ?.toolSummary?.threadId ?? card.backingThreadId;
+  const threadId = diffThreadId(canvas.artifactEdgesById.get(card.id) ?? [], card, version);
   const checkpoint = useCheckpointDiff(
     {
       environmentId: canvas.environmentId,
       threadId: threadId ?? null,
-      fromTurnCount: Math.max(0, version.appRunOrdinal - 1),
-      toTurnCount: version.appRunOrdinal,
-      ignoreWhitespace: false,
+      ...canvasDiffRange(version),
       cacheScope: `turn:${version.runId}`,
     },
     { enabled: expanded.size > 0 },

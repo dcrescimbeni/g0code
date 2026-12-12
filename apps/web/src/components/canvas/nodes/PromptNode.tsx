@@ -43,7 +43,7 @@ import { cn } from "~/lib/utils";
 import { useEnvironmentThread } from "~/state/threads";
 
 import { useCanvas, useCanvasSelectorLabel, type FlowCanvasNode } from "../canvasContext";
-import { canResumeCanvasThread, hotResumeSource } from "../canvasGraph";
+import { canResumeCanvasThread, hotResumeSource } from "@t3tools/shared/canvasGraph";
 import { CanvasCard } from "./CanvasCard";
 import { CanvasPromptComposer } from "./CanvasPromptComposer";
 
@@ -132,7 +132,11 @@ export const PromptNode = memo(function PromptNode({
     ? resolveProviderSlashCommandsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
     : EMPTY_SLASH_COMMANDS;
   const hasHeight = height !== undefined;
-  const source = imagePrompt ? undefined : hotResumeSource(incoming, canvas.nodesById);
+  const source = imagePrompt
+    ? undefined
+    : hotResumeSource(
+        incoming.map((edge) => ({ edge, source: canvas.nodesById.get(edge.sourceNodeId) })),
+      );
   const backing = useEnvironmentThread(canvas.environmentId, source?.backingThreadId ?? null);
   const resume = canResumeCanvasThread(
     source,

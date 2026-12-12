@@ -1,3 +1,4 @@
+import { isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
 import { useAtomValue } from "@effect/atom-react";
 import {
   squashAtomCommandFailure,
@@ -311,7 +312,7 @@ function CanvasSurface({
   const actions = useCanvasBoardActions(environmentId, board);
 
   const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
-  const visibleCards = snapshot.nodes.filter((node) => !node.collapsed && !node.tuckedIntoNodeId);
+  const visibleCards = snapshot.nodes.filter(isCanvasNodeVisible);
   const visibleIds = new Set(visibleCards.map(({ id }) => id));
   const incomingById = new Map<CanvasNodeId, CanvasEdge[]>();
   const outgoingContextById = new Map<CanvasNodeId, CanvasEdge[]>();

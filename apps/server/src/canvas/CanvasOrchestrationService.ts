@@ -1,4 +1,10 @@
 import {
+  canResumeCanvasThread,
+  hotResumeSource,
+  diffThreadId,
+  canvasDiffRange,
+} from "@t3tools/shared/canvasGraph";
+import {
   CanvasEdgeId,
   CanvasError,
   CanvasId,
@@ -72,7 +78,7 @@ import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
-import { contextSlices, diffThreadId, focusedDiff, incomingContext } from "./canvasContext.ts";
+import { contextSlices, focusedDiff, incomingContext } from "./canvasContext.ts";
 import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 
 export class CanvasOrchestrationService extends Context.Service<
@@ -191,6 +197,10 @@ function targetCodeBlock(input: CanvasRunPromptInput, context: ReturnType<typeof
     return { responseNodeId: entry.source.id, blockId };
   }
   return undefined;
+}
+
+function boundaryEdgeId(zettelId: CanvasNodeId, edgeId: CanvasEdgeId) {
+  return CanvasEdgeId.make(zettelId + ":context:" + edgeId);
 }
 
 const make = Effect.gen(function* () {
@@ -718,7 +728,15 @@ const make = Effect.gen(function* () {
           };
         }),
       );
-      if (changedNotes.size === 0) return yield* save({ ...input, upsertNodes });
+      // A visible Zettel wire stands in for the original connection until expansion.
+      const deleteEdgeIds = new Set(input.deleteEdgeIds);
+      if (deleteEdgeIds.size) {
+        for (const edge of snapshot.edges) {
+          const group = previousNodes.get(edge.sourceNodeId)?.tuckedIntoNodeId;
+          if (group && deleteEdgeIds.has(boundaryEdgeId(group, edge.id)))
+            deleteEdgeIds.add(edge.id);
+        }
+      }
       // Block IDs are positional. A graph save must not reinsert stale slices after deleting them.
       const obsolete = ({ edgeKind, sourceNodeId, selector }: CanvasEdge) =>
         edgeKind === "context" &&
@@ -728,10 +746,7 @@ const make = Effect.gen(function* () {
         ...input,
         upsertNodes,
         upsertEdges: input.upsertEdges?.filter((edge) => !obsolete(edge)) ?? [],
-        deleteEdgeIds: [
-          ...(input.deleteEdgeIds ?? []),
-          ...snapshot.edges.filter(obsolete).map(({ id }) => id),
-        ],
+        deleteEdgeIds: [...deleteEdgeIds, ...snapshot.edges.filter(obsolete).map(({ id }) => id)],
       });
     }, locked),
     runPrompt: Effect.fn("CanvasOrchestrationService.runPrompt")(
@@ -779,22 +794,9 @@ const make = Effect.gen(function* () {
           return yield* new CanvasValidationError({ canvasId, reason: "run_in_progress" });
         }
 
-        const single = context.length === 1 ? context[0] : undefined;
-        const selector = single?.edge.selector ?? { kind: "whole_card" };
-        const source = single?.source;
-        const candidate =
-          !aspectRatio &&
-          source?.backingThreadId &&
-          source.runStatus !== "running" &&
-          ((source.kind === "diff" &&
-            (selector.kind === "whole_card" ||
-              selector.kind === "diff_files" ||
-              selector.kind === "diff_lines")) ||
-            (source.kind === "response" &&
-              selector.kind === "whole_card" &&
-              !source.nativeRefConsumed))
-            ? source.backingThreadId
-            : undefined;
+        const source = aspectRatio ? undefined : hotResumeSource(context);
+        const selector = context[0]?.edge.selector ?? { kind: "whole_card" };
+        const candidate = source?.backingThreadId;
         const thread = candidate
           ? yield* threads
               .getThreadRecords(candidate, ["runs"])
@@ -804,15 +806,9 @@ const make = Effect.gen(function* () {
                 ),
               )
           : undefined;
-        const latest = thread?.runs.findLast(({ status }) => status !== "rolled_back");
-        const hotThread =
-          candidate &&
-          thread?.thread.projectId === snapshot.board.projectId &&
-          thread.thread.deletedAt === null &&
-          thread.thread.archivedAt === null &&
-          (source?.latestRunId === undefined || latest?.id === source.latestRunId)
-            ? candidate
-            : undefined;
+        const hotThread = canResumeCanvasThread(source, thread, snapshot.board.projectId)
+          ? candidate
+          : undefined;
         const dispatchMode = hotThread
           ? ("RESUME_HOT_SESSION" as const)
           : ("FRESH_SCOPED_SESSION" as const);
@@ -908,11 +904,11 @@ const make = Effect.gen(function* () {
                 const version = source.diffVersions?.find(
                   ({ version }) => version === source.activeDiffVersion,
                 );
-                const owner = version && diffThreadId(snapshot, source, version);
+                const owner = version && diffThreadId(snapshot.edges, source, version);
                 if (!version || !owner)
                   return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
                 const diff = yield* diffs
-                  .getFullThreadDiff({ threadId: owner, toTurnCount: version.appRunOrdinal })
+                  .getTurnDiff({ threadId: owner, ...canvasDiffRange(version) })
                   .pipe(
                     Effect.mapError(
                       (cause) => new CanvasError({ operation: "readDiff", canvasId, cause }),
@@ -1050,7 +1046,7 @@ const make = Effect.gen(function* () {
       }
       if (node?.kind === "diff" && !codeBlockId) {
         const entry = node.diffVersions?.find((candidate) => candidate.version === version);
-        const threadId = entry && diffThreadId(snapshot, node, entry);
+        const threadId = entry && diffThreadId(snapshot.edges, node, entry);
         if (entry && threadId) {
           const commandId = CommandId.make(yield* randomUuidV4);
           const result = yield* threads
@@ -1189,7 +1185,7 @@ const make = Effect.gen(function* () {
         edge.edgeKind === "context" && ids.has(edge.sourceNodeId) && !ids.has(edge.targetNodeId)
           ? [
               {
-                id: CanvasEdgeId.make(zettelId + ":context:" + edge.id),
+                id: boundaryEdgeId(zettelId, edge.id),
                 canvasId,
                 sourceNodeId: zettelId,
                 targetNodeId: edge.targetNodeId,

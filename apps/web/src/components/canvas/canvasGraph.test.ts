@@ -1,9 +1,9 @@
+import { hotResumeSource } from "@t3tools/shared/canvasGraph";
 import { CanvasId, RunId, ThreadId, type CanvasNode } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   bundleCanvasSlices,
-  hotResumeSource,
   makeCanvasNode,
   makeContextEdge,
   placeCanvasCard,
@@ -86,7 +86,7 @@ describe("canvas context", () => {
     expect(edges.map(({ selector }) => selector)).toEqual([
       { kind: "diff_files", filePaths: ["src/a.ts", "src/b.ts"] },
     ]);
-    expect(hotResumeSource(edges, new Map([[diff.id, diff]]))).toBe(diff);
+    expect(hotResumeSource(edges.map((edge) => ({ edge, source: diff })))).toBe(diff);
   });
 
   it("offers a hot resume only for an unconsumed whole response with no other inputs", () => {
@@ -98,10 +98,6 @@ describe("canvas context", () => {
       latestRunId: RunId.make("run"),
       runStatus: "completed",
     };
-    const nodes = new Map([
-      [response.id, response],
-      [image.id, image],
-    ]);
     const whole = makeContextEdge(prompt, response.id, wholeCard);
     const sliced = makeContextEdge(prompt, response.id, {
       kind: "markdown_blocks",
@@ -109,11 +105,17 @@ describe("canvas context", () => {
     });
     const imageEdge = makeContextEdge(prompt, image.id, wholeCard);
 
-    expect(hotResumeSource([whole], nodes)).toBe(response);
-    expect(hotResumeSource([whole, imageEdge], nodes)).toBeUndefined();
-    expect(hotResumeSource([sliced], nodes)).toBeUndefined();
-    nodes.set(response.id, { ...response, nativeRefConsumed: true });
-    expect(hotResumeSource([whole], nodes)).toBeUndefined();
+    expect(hotResumeSource([{ edge: whole, source: response }])).toBe(response);
+    expect(
+      hotResumeSource([
+        { edge: whole, source: response },
+        { edge: imageEdge, source: image },
+      ]),
+    ).toBeUndefined();
+    expect(hotResumeSource([{ edge: sliced, source: response }])).toBeUndefined();
+    expect(
+      hotResumeSource([{ edge: whole, source: { ...response, nativeRefConsumed: true } }]),
+    ).toBeUndefined();
   });
 
   it("leaves clearance for pulled prompts without moving into an intervening card", () => {
