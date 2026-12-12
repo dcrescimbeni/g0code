@@ -1,0 +1,110 @@
+@import "@xyflow/react/dist/style.css";
+
+[data-canvas-surface] .react-flow {
+  isolation: isolate;
+  --xy-background-color: var(--background);
+  --xy-background-pattern-dots-color: var(--border);
+  --xy-edge-stroke: var(--muted-foreground);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-connectionline-stroke: var(--primary);
+  --xy-handle-background-color: var(--primary);
+  --xy-handle-border-color: var(--background);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--accent);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in oklab, var(--background) 75%, transparent);
+  --xy-minimap-mask-stroke-color: var(--border);
+  --xy-minimap-node-background-color: var(--muted-foreground);
+  --xy-selection-background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  --xy-selection-border: 1px solid var(--primary);
+}
+
+[data-canvas-surface] .react-flow__handle {
+  z-index: 10;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-width: 2px;
+}
+
+[data-canvas-surface] .react-flow__resize-control {
+  z-index: 5;
+}
+
+[data-canvas-surface] .react-flow__resize-control.line {
+  border-color: transparent;
+  transition: border-color 120ms ease;
+}
+
+[data-canvas-surface] .react-flow__resize-control.line.left,
+[data-canvas-surface] .react-flow__resize-control.line.right {
+  width: 8px;
+  border-width: 2px;
+}
+
+[data-canvas-surface] .react-flow__resize-control.line.top,
+[data-canvas-surface] .react-flow__resize-control.line.bottom {
+  height: 8px;
+  border-width: 2px;
+}
+
+[data-canvas-surface] .react-flow__resize-control.line:hover {
+  border-color: color-mix(in oklab, var(--primary) 65%, transparent);
+}
+
+[data-canvas-surface] .react-flow__resize-control.handle {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 2px solid var(--primary);
+  background: var(--card);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+[data-canvas-surface] .react-flow__node.selected .react-flow__resize-control.handle,
+[data-canvas-surface] .react-flow__resize-control.handle:hover {
+  opacity: 1;
+}
+
+[data-canvas-surface] .react-flow__controls,
+[data-canvas-surface] .react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+[data-canvas-surface] .react-flow__minimap {
+  width: 148px;
+  height: 92px;
+}
+
+[data-canvas-surface] .react-flow__edgelabel-renderer {
+  z-index: 1001;
+}
+
+[data-canvas-surface] .react-flow__edge-path[data-canvas-edge="context"] {
+  stroke: var(--muted-foreground);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+[data-canvas-surface] .react-flow__edge-path[data-canvas-edge="spawn"] {
+  stroke: color-mix(in oklab, var(--foreground) 80%, var(--background));
+  stroke-width: 2.75;
+}
+
+[data-canvas-surface] .react-flow__edge:is(:hover, .selected, :focus-visible) [data-canvas-edge] {
+  stroke: var(--primary);
+}
+
+[data-canvas-surface] .react-flow__edge-path[data-canvas-edge="changes"] {
+  stroke: var(--primary);
+  stroke-dasharray: 6 4;
+}
+
+[data-canvas-surface] .react-flow__handle[data-handleid^="changes-"] {
+  visibility: hidden;
+}

@@ -1,0 +1,1345 @@
+import {
+  canResumeCanvasThread,
+  hotResumeSource,
+  diffThreadId,
+  canvasDiffRange,
+} from "@t3tools/shared/canvasGraph";
+import {
+  CanvasEdgeId,
+  CanvasError,
+  CanvasId,
+  CanvasNodeId,
+  CanvasNotFoundError,
+  CanvasValidationError,
+  ChatAttachmentId,
+  ChatImageAttachment,
+  CommandId,
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  DEFAULT_RUNTIME_MODE,
+  MessageId,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  ThreadId,
+  type CanvasArrowToolSummary,
+  type CanvasBoard,
+  type CanvasDelta,
+  type CanvasCollapseToZettelInput,
+  type CanvasCreateInput,
+  type CanvasDeleteInput,
+  type CanvasDiffVersionCheckpoint,
+  type CanvasEdge,
+  type CanvasExpandZettelInput,
+  type CanvasGetInput,
+  type CanvasListInput,
+  type CanvasNode,
+  type CanvasRenameInput,
+  type CanvasRollbackDiffInput,
+  type CanvasRpcError,
+  type CanvasRunPromptInput,
+  type CanvasRunPromptResult,
+  type CanvasSaveGraphInput,
+  type CanvasSnapshot,
+  type CanvasStreamEvent,
+  type CanvasSubscribeInput,
+  type RunId,
+} from "@t3tools/contracts";
+import {
+  buildScopedContextPacket,
+  extractFirstFencedCodeBlock,
+  parsePerforatedMarkdown,
+  replaceCodeBlockInMarkdown,
+} from "@t3tools/shared/canvasMarkdown";
+import { removeGeneratedImageEmbeds } from "@t3tools/shared/generatedImageMarkdown";
+import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Mime from "effect/http/Mime";
+import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
+import * as RcMap from "effect/RcMap";
+import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+
+import {
+  createDeterministicAttachmentId,
+  parseThreadSegmentFromAttachmentId,
+  PENDING_ATTACHMENT_THREAD_SEGMENT,
+  resolveAttachmentPath,
+  resolveAttachmentPathById,
+} from "../attachmentStore.ts";
+import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
+import * as ServerConfig from "../config.ts";
+import { inferImageExtension } from "../imageMime.ts";
+import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as CanvasRepository from "../persistence/CanvasRepository.ts";
+import { diffSelectionEdges, isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
+import { contextSlices, focusedDiff, incomingContext } from "./canvasContext.ts";
+import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
+
+export class CanvasOrchestrationService extends Context.Service<
+  CanvasOrchestrationService,
+  {
+    readonly list: (
+      input: CanvasListInput,
+    ) => Effect.Effect<{ readonly boards: ReadonlyArray<CanvasBoard> }, CanvasRpcError>;
+    readonly get: (input: CanvasGetInput) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
+    readonly subscribe: (
+      input: CanvasSubscribeInput,
+    ) => Stream.Stream<CanvasStreamEvent, CanvasRpcError>;
+    readonly create: (input: CanvasCreateInput) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
+    readonly rename: (input: CanvasRenameInput) => Effect.Effect<CanvasBoard, CanvasRpcError>;
+    readonly remove: (
+      input: CanvasDeleteInput,
+    ) => Effect.Effect<{ readonly deleted: boolean }, CanvasRpcError>;
+    readonly saveGraph: (input: CanvasSaveGraphInput) => Effect.Effect<CanvasDelta, CanvasRpcError>;
+    readonly runPrompt: (
+      input: CanvasRunPromptInput,
+    ) => Effect.Effect<CanvasRunPromptResult, CanvasRpcError>;
+    readonly rollbackDiff: (
+      input: CanvasRollbackDiffInput,
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
+    readonly collapseToZettel: (
+      input: CanvasCollapseToZettelInput,
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
+    readonly expandZettel: (
+      input: CanvasExpandZettelInput,
+    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
+  }
+>()("t3/canvas/CanvasOrchestrationService") {}
+
+function sameStrings(a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+const decodeImageAttachment = Schema.decodeEffect(ChatImageAttachment);
+
+function estimatedNodeHeight(kind: CanvasNode["kind"]) {
+  switch (kind) {
+    case "response":
+      return 500;
+    case "diff":
+      return 460;
+    case "image":
+      return 408;
+    case "zettel":
+    case "note":
+      return 220;
+    case "prompt":
+      return 240;
+  }
+}
+
+function nextPosition(prompt: CanvasNode, nodes: ReadonlyArray<CanvasNode>) {
+  const x = prompt.position.x + (prompt.width ?? 384) + 176;
+  let y = prompt.position.y;
+  const height = 420;
+  for (const node of nodes.toSorted((a, b) => a.position.y - b.position.y)) {
+    const nodeHeight = node.height ?? estimatedNodeHeight(node.kind);
+    if (
+      !node.collapsed &&
+      !node.tuckedIntoNodeId &&
+      node.position.x < x + 384 &&
+      x < node.position.x + (node.width ?? 384) &&
+      node.position.y < y + height &&
+      y < node.position.y + nodeHeight
+    ) {
+      y = node.position.y + nodeHeight + 32;
+    }
+  }
+  return { x, y };
+}
+
+function editCode(
+  node: CanvasNode,
+  blockId: string,
+  markdown: string,
+  history: Pick<
+    NonNullable<CanvasNode["parsedBlocks"]>[number],
+    "codeVersions" | "activeCodeVersion"
+  >,
+) {
+  const original = node.markdown ?? "";
+  const blocks = node.parsedBlocks ?? parsePerforatedMarkdown(original);
+  const text = replaceCodeBlockInMarkdown(original, blocks, blockId, markdown);
+  const parsedBlocks = parsePerforatedMarkdown(text, blocks);
+  if (!parsedBlocks.some((block) => block.blockId === blockId && block.markdown === markdown)) {
+    return undefined;
+  }
+  return {
+    ...node,
+    markdown: text,
+    parsedBlocks: parsedBlocks.map((block) =>
+      block.blockId === blockId ? { ...block, ...history } : block,
+    ),
+  };
+}
+
+function targetCodeBlock(input: CanvasRunPromptInput, context: ReturnType<typeof incomingContext>) {
+  if (input.targetCodeBlock) return input.targetCodeBlock;
+  if (context.length !== 1) return undefined;
+  const entry = context[0];
+  if (entry?.source.kind !== "response" || entry.edge.selector?.kind !== "markdown_blocks")
+    return undefined;
+  const [blockId, extra] = entry.edge.selector.blockIds;
+  if (
+    blockId &&
+    extra === undefined &&
+    entry.source.parsedBlocks?.some((block) => block.type === "code" && block.blockId === blockId)
+  ) {
+    return { responseNodeId: entry.source.id, blockId };
+  }
+  return undefined;
+}
+
+const make = Effect.gen(function* () {
+  const repo = yield* CanvasRepository.CanvasRepository;
+  const launcher = yield* ThreadLaunchService.ThreadLaunchService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const diffs = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+  const fs = yield* FileSystem.FileSystem;
+  const config = yield* ServerConfig.ServerConfig;
+  const scope = yield* Scope.Scope;
+  const events = yield* PubSub.unbounded<CanvasStreamEvent>();
+  const writes = yield* RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
+  const locked = <A, E, R>(effect: Effect.Effect<A, E, R>, { canvasId }: CanvasGetInput) =>
+    RcMap.get(writes, canvasId).pipe(
+      Effect.flatMap((lock) => lock.withPermits(1)(effect)),
+      Effect.scoped,
+    );
+  const activeArtifacts = new Set<CanvasNodeId>();
+
+  const load = Effect.fn("CanvasOrchestrationService.load")(function* (
+    canvasId: CanvasId,
+    only?: CanvasRepository.CanvasSelection,
+  ) {
+    return yield* repo
+      .get(canvasId, only)
+      .pipe(Effect.mapError((cause) => new CanvasError({ operation: "get", canvasId, cause })));
+  });
+
+  const read = Effect.fn("CanvasOrchestrationService.read")(function* ({
+    canvasId,
+  }: CanvasGetInput) {
+    const snapshot = yield* load(canvasId);
+    return snapshot ?? (yield* new CanvasNotFoundError({ canvasId }));
+  });
+
+  const publish = Effect.fn("CanvasOrchestrationService.publish")(function* (canvasId: CanvasId) {
+    const snapshot = yield* read({ canvasId });
+    yield* PubSub.publish(events, { type: "snapshot", snapshot });
+    return snapshot;
+  });
+
+  const save = Effect.fn("CanvasOrchestrationService.persist")(function* (
+    input: CanvasRepository.CanvasGraphChanges,
+    layoutOnly = false,
+  ) {
+    const updatedAt = yield* nowIso;
+    const head = yield* repo
+      .saveGraph(input, updatedAt)
+      .pipe(
+        Effect.mapError(
+          (cause) => new CanvasError({ operation: "saveGraph", canvasId: input.canvasId, cause }),
+        ),
+      );
+    if (!head) return yield* new CanvasNotFoundError({ canvasId: input.canvasId });
+    const delta: CanvasDelta = {
+      ...head,
+      upsertNodes: layoutOnly ? [] : (input.upsertNodes ?? []),
+      ...(layoutOnly && {
+        layout: (input.upsertNodes ?? []).map(({ id, position, width, height, updatedAt }) => ({
+          id,
+          position,
+          ...(width !== undefined && { width }),
+          ...(height !== undefined && { height }),
+          updatedAt,
+        })),
+      }),
+      upsertEdges: input.upsertEdges ?? [],
+      deleteEdgeIds: input.deleteEdgeIds ?? [],
+      deleteNodeIds: input.deleteNodeIds ?? [],
+    };
+    yield* PubSub.publish(events, { type: "delta", delta });
+    return delta;
+  });
+
+  const copyImage = Effect.fn("CanvasOrchestrationService.copyImage")(function* (
+    node: CanvasNode,
+    owner: CanvasId | ThreadId,
+    key: string,
+  ) {
+    const canvasId = node.canvasId;
+    const id = node.imageAttachmentId;
+    const path =
+      id && resolveAttachmentPathById({ attachmentsDir: config.attachmentsDir, attachmentId: id });
+    if (!id || !path)
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    const copyId = createDeterministicAttachmentId(owner, key + ":" + id);
+    if (!copyId) return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    const imageError = (cause: unknown) =>
+      new CanvasError({ operation: "copyImage", canvasId, cause });
+    const info = yield* fs.stat(path).pipe(Effect.mapError(imageError));
+    const copy = yield* decodeImageAttachment({
+      type: "image",
+      id: ChatAttachmentId.make(copyId),
+      name: node.imageName?.trim() || "Image",
+      mimeType: Option.getOrElse(Mime.getType(path), () => node.imageMimeType ?? ""),
+      sizeBytes: Number(info.size),
+    }).pipe(
+      Effect.mapError(() => new CanvasValidationError({ canvasId, reason: "invalid_selector" })),
+    );
+    const destination = resolveAttachmentPath({
+      attachmentsDir: config.attachmentsDir,
+      attachment: copy,
+    });
+    if (!destination)
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    yield* fs.copyFile(path, destination).pipe(Effect.mapError(imageError));
+    return copy;
+  });
+
+  const storeGeneratedImage = Effect.fn("CanvasOrchestrationService.storeGeneratedImage")(
+    function* (canvasId: CanvasId, runId: RunId, source: CanvasGeneratedImage, index: number) {
+      if ("path" in source) {
+        const stat = yield* fs.stat(source.path);
+        if (stat.type !== "File" || stat.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) return;
+      }
+      const bytes =
+        "path" in source ? yield* fs.readFile(source.path) : Buffer.from(source.data, "base64");
+      const mimeType = imageMimeTypeFromBytes(bytes);
+      const id = createDeterministicAttachmentId(canvasId, runId + ":image:" + index);
+      if (!id || !mimeType || bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) return;
+      const name = "image-" + (index + 1) + inferImageExtension({ mimeType, fileName: "" });
+      const attachment: ChatImageAttachment = {
+        type: "image",
+        id: ChatAttachmentId.make(id),
+        name,
+        mimeType,
+        sizeBytes: bytes.byteLength,
+      };
+      const path = resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+      if (!path) return;
+      yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+      yield* fs.writeFile(path, bytes);
+      return { attachment, source };
+    },
+  );
+
+  type Observation = {
+    canvasId: CanvasId;
+    node: CanvasNode;
+    edge: CanvasEdge & { toolSummary: CanvasArrowToolSummary };
+    runId: RunId;
+    threadId: ThreadId;
+    afterSequence?: number;
+  };
+  const observe = Effect.fn("CanvasOrchestrationService.observe")(function* (input: Observation) {
+    const { canvasId, node, edge, threadId } = input;
+    const runId =
+      input.afterSequence === undefined
+        ? yield* threads.resolveRestartRunId(threadId, input.runId)
+        : input.runId;
+    const turn = makeCanvasTurn(runId);
+    let previousMarkdown: string | undefined;
+    let previousSummary: CanvasArrowToolSummary | undefined;
+
+    const saveProgress = Effect.fn("CanvasOrchestrationService.saveProgress")(function* () {
+      const markdown = turn.markdown();
+      const toolSummary = { ...turn.summary(edge.toolSummary), runId, status: "running" as const };
+      if (
+        markdown === previousMarkdown &&
+        previousSummary &&
+        toolSummary.turnId === previousSummary.turnId &&
+        toolSummary.totalCalls === previousSummary.totalCalls &&
+        sameStrings(toolSummary.filesRead, previousSummary.filesRead) &&
+        sameStrings(toolSummary.filesEdited, previousSummary.filesEdited) &&
+        sameStrings(toolSummary.commandsRun, previousSummary.commandsRun)
+      )
+        return true;
+      previousMarkdown = markdown;
+      previousSummary = toolSummary;
+      return yield* locked(
+        Effect.gen(function* () {
+          const snapshot = yield* load(canvasId, { nodeIds: [node.id], edgeId: edge.id });
+          const live = snapshot?.nodes.find(({ id }) => id === node.id);
+          const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
+          if (!live || !liveEdge) return false;
+          yield* save({
+            canvasId,
+            upsertNodes: [
+              {
+                ...live,
+                latestRunId: runId,
+                markdown,
+                parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
+                updatedAt: yield* nowIso,
+              },
+            ],
+            upsertEdges: [{ ...liveEdge, toolSummary }],
+          });
+          return true;
+        }),
+        { canvasId },
+      );
+    });
+
+    const consume = Effect.gen(function* () {
+      let afterSequence = input.afterSequence;
+      if (afterSequence === undefined) {
+        // Read the cursor first. Replaying an update already in the projection is idempotent.
+        afterSequence = yield* threads.getThreadEventSequence(threadId);
+        const records = yield* threads.getThreadRecords(
+          threadId,
+          ["runs", "messages", "turnItems", "providerThreads", "providerTurns"],
+          { runIds: [runId], messageRunIds: [runId], turnItemRunId: runId },
+        );
+        turn.restore(records);
+        if (!records.runs.some((run) => run.id === runId)) return;
+        if (!(yield* saveProgress()) || turn.finished) return;
+      }
+      yield* threads.streamStoredEventsFrom({ threadId, afterSequence }).pipe(
+        Stream.groupedWithin(64, "120 millis"),
+        Stream.runForEachWhile((batch) =>
+          Effect.gen(function* () {
+            let changed = false;
+            for (const { event } of batch) changed = turn.apply(event) || changed;
+            if (!changed) return true;
+            const present = yield* saveProgress();
+            return present && !turn.finished;
+          }),
+        ),
+      );
+    });
+    const watched = yield* Effect.result(consume);
+    const captured = turn.finished
+      ? yield* threads
+          .awaitRunCheckpoint(threadId, runId)
+          .pipe(
+            Effect.mapError(
+              (cause) => new CanvasError({ operation: "awaitRunCheckpoint", canvasId, cause }),
+            ),
+          )
+      : undefined;
+    if (captured?.run) turn.apply({ type: "run.updated", payload: captured.run });
+    const checkpoint = captured?.checkpoint;
+    // The bounded event stream omits inline image bytes.
+    if (turn.needsImageOutput) {
+      const { turnItems } = yield* threads
+        .getThreadRecords(threadId, ["turnItems"], {
+          turnItemRunId: runId,
+          turnItemTypes: ["dynamic_tool"],
+        })
+        .pipe(
+          Effect.mapError((cause) => new CanvasError({ operation: "readImages", canvasId, cause })),
+        );
+      for (const payload of turnItems) turn.apply({ type: "turn-item.updated", payload });
+    }
+    const generated = turn.generatedImages();
+    const images = (yield* Effect.forEach(generated, (source, index) =>
+      storeGeneratedImage(canvasId, runId, source, index).pipe(
+        Effect.orElseSucceed(() => undefined),
+      ),
+    )).filter((image) => image !== undefined);
+    const markdown = removeGeneratedImageEmbeds(
+      turn.markdown(),
+      images.flatMap(({ source }) => ("path" in source ? [source.path] : [])),
+    );
+    yield* locked(
+      Effect.gen(function* () {
+        const snapshot = yield* load(canvasId);
+        const live = snapshot?.nodes.find(({ id }) => id === node.id);
+        const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
+        if (
+          !snapshot ||
+          !live ||
+          !liveEdge ||
+          (live.latestRunId !== input.runId && live.latestRunId !== runId) ||
+          live.runStatus !== "running"
+        )
+          return;
+        const prompt = snapshot.nodes.find(({ id }) => id === edge.sourceNodeId);
+        const updatedAt = yield* nowIso;
+        const missingImage =
+          images.length < generated.length || (prompt?.imageAspectRatio && images.length === 0);
+        const status =
+          turn.status === "running" || (turn.status === "completed" && missingImage)
+            ? "failed"
+            : turn.status;
+        const { pendingTarget, ...settled } = live;
+        const outcome = {
+          ...settled,
+          latestRunId: runId,
+          runStatus: status,
+          updatedAt,
+          ...(turn.nativeThreadRef === undefined
+            ? {}
+            : { latestNativeThreadRef: turn.nativeThreadRef }),
+          ...(status === "failed"
+            ? { runError: missingImage ? "image_generation_failed" : "The canvas turn failed." }
+            : {}),
+        } satisfies CanvasNode;
+        const toolSummary = { ...turn.summary(edge.toolSummary, checkpoint), runId, status };
+        const finishedEdge = { ...liveEdge, toolSummary };
+        const diffOrdinal =
+          checkpoint?.status === "ready" && checkpoint.files.length
+            ? checkpoint.appRunOrdinal
+            : null;
+        const imageOnly =
+          images.length > 0 && !markdown.trim() && diffOrdinal === null && status === "completed";
+        const tuck =
+          imageOnly &&
+          images.length === 1 &&
+          prompt?.imageAspectRatio &&
+          !snapshot.edges.some(
+            (other) =>
+              other.id !== edge.id &&
+              (other.sourceNodeId === prompt.id || other.targetNodeId === prompt.id),
+          );
+        const imageNodes: CanvasNode[] = [];
+        const imageEdges: CanvasEdge[] = [];
+        for (const { attachment } of images) {
+          const reuse = imageOnly && imageNodes.length === 0;
+          const id = reuse ? live.id : CanvasNodeId.make(yield* randomUuidV4);
+          const image: CanvasNode = {
+            id,
+            canvasId,
+            kind: "image",
+            position: tuck
+              ? prompt.position
+              : reuse
+                ? live.position
+                : nextPosition(prompt ?? node, [
+                    ...snapshot.nodes.filter((entry) => !imageOnly || entry.id !== live.id),
+                    ...imageNodes,
+                  ]),
+            imageAttachmentId: attachment.id,
+            imageName: attachment.name,
+            imageMimeType: attachment.mimeType,
+            latestRunId: runId,
+            backingThreadId: threadId,
+            createdAt: updatedAt,
+            updatedAt,
+          };
+          imageNodes.push(image);
+          imageEdges.push(
+            reuse
+              ? finishedEdge
+              : {
+                  ...finishedEdge,
+                  id: CanvasEdgeId.make(yield* randomUuidV4),
+                  targetNodeId: id,
+                },
+          );
+        }
+        if (imageOnly) {
+          yield* save({
+            canvasId,
+            upsertNodes: tuck
+              ? [...imageNodes, { ...prompt, tuckedIntoNodeId: live.id, updatedAt }]
+              : imageNodes,
+            upsertEdges: imageEdges,
+          });
+          return;
+        }
+        if (checkpoint && diffOrdinal !== null) {
+          const existing = snapshot.nodes.find(
+            ({ id, kind }) => id === pendingTarget?.diffNodeId && kind === "diff",
+          );
+          const versions = existing?.diffVersions ?? [];
+          const version = Math.max(0, ...versions.map((candidate) => candidate.version)) + 1;
+          const entry: CanvasDiffVersionCheckpoint = {
+            ...(existing?.activeDiffVersion !== undefined && {
+              parentVersion: existing.activeDiffVersion,
+            }),
+            threadId,
+            version,
+            turnId: turn.turnId,
+            runId,
+            triggerPromptNodeId: edge.sourceNodeId,
+            checkpointId: checkpoint.id,
+            scopeId: checkpoint.scopeId,
+            appRunOrdinal: diffOrdinal,
+            gitCheckpointRef: checkpoint.ref,
+            filesChanged: checkpoint.files.map(({ path, additions, deletions }) => ({
+              path,
+              additions,
+              deletions,
+            })),
+            summaryMarkdown: markdown,
+            createdAt: DateTime.formatIso(checkpoint.capturedAt),
+          };
+          const diff: CanvasNode = {
+            ...(existing ?? outcome),
+            kind: "diff",
+            backingThreadId: threadId,
+            latestRunId: runId,
+            ...(turn.nativeThreadRef === undefined
+              ? {}
+              : { latestNativeThreadRef: turn.nativeThreadRef }),
+            runStatus: status,
+            diffVersions: [...versions, entry],
+            activeDiffVersion: version,
+            updatedAt,
+          };
+          yield* save({
+            canvasId,
+            upsertNodes: [diff, ...imageNodes],
+            upsertEdges: [
+              ...imageEdges,
+              {
+                ...finishedEdge,
+                targetNodeId: diff.id,
+                edgeKind: existing ? "changes" : "spawn",
+                producedDiffVersion: version,
+              },
+            ],
+            ...(existing
+              ? {
+                  deleteNodeIds: [live.id],
+                  deleteEdgeIds: [edge.id, ...diffSelectionEdges(snapshot, existing.id)],
+                }
+              : {}),
+          });
+          return;
+        }
+        const target = pendingTarget?.codeTarget;
+        const replacement =
+          status === "completed" && target ? extractFirstFencedCodeBlock(markdown) : null;
+        const source =
+          target &&
+          snapshot.nodes.find(
+            ({ id, kind }) => id === target.responseNodeId && kind === "response",
+          );
+        const block = source?.parsedBlocks?.find(
+          ({ blockId, type }) => blockId === target?.blockId && type === "code",
+        );
+        if (source && block && replacement) {
+          const originalEdge = snapshot.edges.find(
+            ({ targetNodeId, edgeKind }) => targetNodeId === source.id && edgeKind === "spawn",
+          );
+          const versions = block.codeVersions ?? [
+            {
+              version: 1,
+              turnId: originalEdge?.toolSummary?.turnId ?? source.latestRunId ?? runId,
+              triggerPromptNodeId: originalEdge?.sourceNodeId ?? edge.sourceNodeId,
+              markdown: block.markdown,
+              createdAt: source.createdAt,
+            },
+          ];
+          const version = Math.max(0, ...versions.map((candidate) => candidate.version)) + 1;
+          const updated = editCode(source, block.blockId, replacement.markdown, {
+            codeVersions: [
+              ...versions,
+              {
+                version,
+                turnId: turn.turnId,
+                triggerPromptNodeId: edge.sourceNodeId,
+                markdown: replacement.markdown,
+                createdAt: updatedAt,
+              },
+            ],
+            activeCodeVersion: version,
+          });
+          if (updated) {
+            yield* save({
+              canvasId,
+              upsertNodes: [{ ...updated, nativeRefConsumed: true, updatedAt }, ...imageNodes],
+              deleteNodeIds: [live.id],
+              deleteEdgeIds: [edge.id],
+              upsertEdges: [
+                ...imageEdges,
+                {
+                  ...finishedEdge,
+                  targetNodeId: source.id,
+                  edgeKind: "changes",
+                  producedCodeBlockId: block.blockId,
+                  producedCodeVersion: version,
+                },
+              ],
+            });
+            return;
+          }
+        }
+        yield* save({
+          canvasId,
+          upsertNodes: [
+            ...imageNodes,
+            {
+              ...outcome,
+              markdown,
+              parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
+            },
+          ],
+          upsertEdges: [finishedEdge, ...imageEdges],
+        });
+      }),
+      { canvasId },
+    );
+    if (watched._tag === "Failure") {
+      return yield* new CanvasError({ operation: "observe", canvasId, cause: watched.failure });
+    }
+  });
+
+  const watch = Effect.fn("CanvasOrchestrationService.watch")(function* (input: Observation) {
+    const { diffNodeId, codeTarget } = input.node.pendingTarget ?? {};
+    const ids = [
+      input.edge.sourceNodeId,
+      input.node.id,
+      ...(diffNodeId ? [diffNodeId] : []),
+      ...(codeTarget ? [codeTarget.responseNodeId] : []),
+    ];
+    for (const id of ids) activeArtifacts.add(id);
+    yield* observe(input).pipe(
+      Effect.interruptible,
+      Effect.ensuring(
+        Effect.sync(() => {
+          for (const id of ids) activeArtifacts.delete(id);
+        }),
+      ),
+      Effect.ignoreCause({ log: true }),
+      Effect.forkIn(scope),
+    );
+  });
+
+  const get = Effect.fn("CanvasOrchestrationService.get")(function* (input: CanvasGetInput) {
+    const snapshot = yield* read(input);
+    for (const node of snapshot.nodes) {
+      if (node.runStatus !== "running" || activeArtifacts.has(node.id)) continue;
+      const edge = snapshot.edges.find(
+        (entry) =>
+          entry.targetNodeId === node.id &&
+          entry.toolSummary?.runId === node.latestRunId &&
+          entry.toolSummary?.threadId === node.backingThreadId,
+      );
+      const summary = edge?.toolSummary;
+      if (!edge || !summary?.runId) continue;
+      yield* watch({
+        canvasId: input.canvasId,
+        node,
+        edge: { ...edge, toolSummary: summary },
+        runId: summary.runId,
+        threadId: summary.threadId,
+      });
+    }
+    return snapshot;
+  });
+
+  return CanvasOrchestrationService.of({
+    list: Effect.fn("CanvasOrchestrationService.list")(function* ({ projectId }) {
+      const boards = yield* repo
+        .list(projectId)
+        .pipe(Effect.mapError((cause) => new CanvasError({ operation: "list", cause })));
+      return { boards };
+    }),
+    get: Effect.fn("CanvasOrchestrationService.open")(get, locked),
+    subscribe: ({ canvasId }) =>
+      Stream.unwrap(
+        Effect.gen(function* () {
+          const subscription = yield* PubSub.subscribe(events);
+          const snapshot = yield* locked(get({ canvasId }), { canvasId });
+          const updates = Stream.fromSubscription(subscription).pipe(
+            Stream.filter((event) => {
+              if (event.type === "deleted") return event.canvasId === canvasId;
+              const change = event.type === "delta" ? event.delta : event.snapshot;
+              return change.board.id === canvasId && change.revision > snapshot.revision;
+            }),
+            Stream.takeUntil((event) => event.type === "deleted"),
+          );
+          return Stream.concat(
+            Stream.succeed<CanvasStreamEvent>({ type: "snapshot", snapshot }),
+            updates,
+          );
+        }),
+      ),
+    create: Effect.fn("CanvasOrchestrationService.create")(function* (input) {
+      const title = input.title?.trim() ?? "Untitled canvas";
+      const canvasId = CanvasId.make(yield* randomUuidV4);
+      if (!title) return yield* new CanvasValidationError({ canvasId, reason: "blank_title" });
+      const time = yield* nowIso;
+      yield* repo
+        .create({
+          id: canvasId,
+          title,
+          projectId: input.projectId,
+          nodeCount: 0,
+          createdAt: time,
+          updatedAt: time,
+        })
+        .pipe(
+          Effect.mapError((cause) => new CanvasError({ operation: "create", canvasId, cause })),
+        );
+      return yield* read({ canvasId });
+    }),
+    rename: Effect.fn("CanvasOrchestrationService.rename")(function* ({ canvasId, title }) {
+      yield* get({ canvasId });
+      const name = title.trim();
+      if (!name) return yield* new CanvasValidationError({ canvasId, reason: "blank_title" });
+      yield* repo
+        .rename(canvasId, name, yield* nowIso)
+        .pipe(
+          Effect.mapError((cause) => new CanvasError({ operation: "rename", canvasId, cause })),
+        );
+      return (yield* publish(canvasId)).board;
+    }, locked),
+    remove: Effect.fn("CanvasOrchestrationService.remove")(function* ({ canvasId }) {
+      const deleted = yield* repo
+        .remove(canvasId)
+        .pipe(
+          Effect.mapError((cause) => new CanvasError({ operation: "delete", canvasId, cause })),
+        );
+      if (deleted) yield* PubSub.publish(events, { type: "deleted", canvasId });
+      return { deleted };
+    }, locked),
+    saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
+      const { canvasId } = input;
+      if (
+        !input.createNodes?.length &&
+        !input.edit &&
+        !input.deleteNodeIds?.length &&
+        !input.upsertEdges?.length &&
+        !input.deleteEdgeIds?.length
+      ) {
+        if (!input.layout?.length) return yield* save(input);
+        const partial = yield* load(canvasId, { nodeIds: input.layout.map((patch) => patch.id) });
+        if (!partial) return yield* new CanvasNotFoundError({ canvasId });
+        const changes = resolveCanvasChanges(partial, input, yield* nowIso);
+        if (!changes)
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+        return yield* save(changes, true);
+      }
+      const snapshot = yield* get({ canvasId });
+      if (
+        input.deleteNodeIds?.some((id) => activeArtifacts.has(id)) ||
+        snapshot.edges.some(
+          (edge) =>
+            edge.toolSummary?.status === "running" && input.deleteEdgeIds?.includes(edge.id),
+        )
+      )
+        return yield* new CanvasValidationError({ canvasId, reason: "run_in_progress" });
+      const changes = resolveCanvasChanges(snapshot, input, yield* nowIso);
+      if (!changes) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+      const upsertNodes = yield* Effect.forEach(changes.upsertNodes, (node) =>
+        Effect.gen(function* () {
+          if (
+            node.kind !== "image" ||
+            !node.imageAttachmentId ||
+            parseThreadSegmentFromAttachmentId(node.imageAttachmentId) !==
+              PENDING_ATTACHMENT_THREAD_SEGMENT
+          )
+            return node;
+          const image = yield* copyImage(node, canvasId, node.id);
+          return {
+            ...node,
+            imageAttachmentId: image.id,
+            imageName: image.name,
+            imageMimeType: image.mimeType,
+          };
+        }),
+      );
+      return yield* save({ ...changes, upsertNodes });
+    }, locked),
+    runPrompt: Effect.fn("CanvasOrchestrationService.runPrompt")(
+      function* (input) {
+        const { canvasId, promptNodeId } = input;
+        const snapshot = yield* get({ canvasId });
+        const promptNode = snapshot.nodes.find(
+          ({ id, kind }) => id === promptNodeId && kind === "prompt",
+        );
+        const promptText = input.promptText ?? promptNode?.promptText;
+        if (
+          !promptNode ||
+          !promptText?.trim() ||
+          isProviderSignOutPrompt({ text: promptText, attachments: [] })
+        ) {
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
+        }
+        const context = incomingContext(snapshot, promptNode);
+        const aspectRatio = promptNode.imageAspectRatio;
+        const codeTarget = aspectRatio ? undefined : targetCodeBlock(input, context);
+        if (
+          codeTarget &&
+          !snapshot.nodes.some(
+            (node) =>
+              node.id === codeTarget.responseNodeId &&
+              node.kind === "response" &&
+              node.parsedBlocks?.some(
+                (block) => block.blockId === codeTarget.blockId && block.type === "code",
+              ),
+          )
+        )
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+
+        const diffSource = aspectRatio
+          ? undefined
+          : context.find(({ source }) => source.kind === "diff")?.source;
+        const targetArtifactIds = [
+          ...new Set([
+            promptNodeId,
+            ...(diffSource ? [diffSource.id] : []),
+            ...(codeTarget ? [codeTarget.responseNodeId] : []),
+          ]),
+        ];
+        if (targetArtifactIds.some((id) => activeArtifacts.has(id))) {
+          return yield* new CanvasValidationError({ canvasId, reason: "run_in_progress" });
+        }
+
+        const source = aspectRatio ? undefined : hotResumeSource(context);
+        const selector = context[0]?.edge.selector ?? { kind: "whole_card" };
+        const candidate = source?.backingThreadId;
+        const thread = candidate
+          ? yield* threads
+              .getThreadRecords(candidate, ["runs"])
+              .pipe(
+                Effect.mapError(
+                  (cause) => new CanvasError({ operation: "readBackingThread", canvasId, cause }),
+                ),
+              )
+          : undefined;
+        const hotThread = canResumeCanvasThread(source, thread, snapshot.board.projectId)
+          ? candidate
+          : undefined;
+        const dispatchMode = hotThread
+          ? ("RESUME_HOT_SESSION" as const)
+          : ("FRESH_SCOPED_SESSION" as const);
+        const images = [
+          ...new Map(
+            context.flatMap(({ source }) =>
+              source.kind === "image" ? [[source.imageAttachmentId, source] as const] : [],
+            ),
+          ).values(),
+        ];
+        const userPrompt = aspectRatio
+          ? [
+              "Use your image generation tool to create an image" +
+                (images.length ? " using the attached reference images" : "") +
+                (aspectRatio === "auto" ? "." : " with aspect ratio " + aspectRatio + "."),
+              "Return only the generated image. If generation is unavailable, explain why.",
+              promptText,
+            ].join("\n\n")
+          : promptText;
+        const projectId = snapshot.board.projectId;
+        const commandId = CommandId.make(yield* randomUuidV4);
+        const messageId = MessageId.make(yield* randomUuidV4);
+        const dispatchError = (cause: unknown) =>
+          new CanvasError({ operation: "runPrompt", canvasId, cause });
+        const threadId = hotThread ?? ThreadId.make(yield* randomUuidV4);
+        const attachments = Effect.forEach(images, (image) =>
+          copyImage(image, threadId, messageId),
+        );
+        let runId: RunId;
+        let afterSequence: number;
+        if (hotThread) {
+          afterSequence = yield* threads
+            .getThreadEventSequence(threadId)
+            .pipe(Effect.mapError(dispatchError));
+          if (input.runtimeMode && input.runtimeMode !== thread?.thread.runtimeMode) {
+            yield* threads
+              .dispatch({
+                type: "thread.runtime-mode.set",
+                commandId: CommandId.make(commandId + ":runtime"),
+                threadId,
+                runtimeMode: input.runtimeMode,
+              })
+              .pipe(Effect.mapError(dispatchError));
+          }
+          if (input.interactionMode && input.interactionMode !== thread?.thread.interactionMode) {
+            yield* threads
+              .dispatch({
+                type: "thread.interaction-mode.set",
+                commandId: CommandId.make(commandId + ":interaction"),
+                threadId,
+                interactionMode: input.interactionMode,
+              })
+              .pipe(Effect.mapError(dispatchError));
+          }
+          const focus =
+            selector.kind === "diff_files"
+              ? "Focus on files: " + selector.filePaths.join(", ")
+              : selector.kind === "diff_lines"
+                ? "Focus on " +
+                  selector.filePath +
+                  ":" +
+                  selector.startLine +
+                  "-" +
+                  selector.endLine +
+                  ":\n" +
+                  selector.patchExcerpt
+                : "";
+          const sent = yield* threads
+            .sendToThread({
+              projectId,
+              commandId,
+              threadId,
+              messageId,
+              text: focus ? focus + "\n\n" + promptText : promptText,
+              attachments: yield* attachments,
+              modelSelection: input.modelSelection,
+              mode: "queue",
+              createdBy: "user",
+              creationSource: "web",
+            })
+            .pipe(Effect.mapError(dispatchError));
+          runId = sent.run.id;
+        } else {
+          const slices = (yield* Effect.forEach(context, ({ source, edge }) =>
+            Effect.gen(function* () {
+              let patch: string | undefined;
+              if (
+                source.kind === "diff" &&
+                (edge.selector === undefined ||
+                  edge.selector.kind === "whole_card" ||
+                  edge.selector.kind === "diff_files")
+              ) {
+                const version = source.diffVersions?.find(
+                  ({ version }) => version === source.activeDiffVersion,
+                );
+                const owner = version && diffThreadId(snapshot.edges, source, version);
+                if (!version || !owner)
+                  return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+                const diff = yield* diffs
+                  .getTurnDiff({ threadId: owner, ...canvasDiffRange(version) })
+                  .pipe(
+                    Effect.mapError(
+                      (cause) => new CanvasError({ operation: "readDiff", canvasId, cause }),
+                    ),
+                  );
+                patch = focusedDiff(
+                  diff,
+                  edge.selector?.kind === "diff_files" ? edge.selector.filePaths : undefined,
+                );
+              }
+              const selected = contextSlices(snapshot, source, edge, patch);
+              if (!selected.length)
+                return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+              return selected;
+            }),
+          )).flat();
+          const launched = yield* launcher
+            .launch({
+              projectId,
+              commandId,
+              threadId,
+              title: promptText.replace(/\s+/g, " ").trim().slice(0, 100),
+              modelSelection: input.modelSelection,
+              runtimeMode: input.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+              interactionMode: input.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+              workspaceStrategy: { type: "root" },
+              initialMessage: {
+                messageId,
+                text: buildScopedContextPacket({ slices, userPrompt }),
+                attachments: yield* attachments,
+              },
+              createdBy: "user",
+              creationSource: "web",
+            })
+            .pipe(Effect.mapError(dispatchError));
+          const run = launched.projection.runs.find(
+            ({ userMessageId }) => userMessageId === messageId,
+          );
+          if (!run) return yield* dispatchError("The launched thread did not return a run.");
+          runId = run.id;
+          afterSequence = 0;
+        }
+
+        const updatedAt = yield* nowIso;
+        const response: CanvasNode = {
+          id: CanvasNodeId.make(yield* randomUuidV4),
+          canvasId,
+          kind: "response",
+          position: nextPosition(promptNode, snapshot.nodes),
+          backingThreadId: threadId,
+          latestRunId: runId,
+          runStatus: "running",
+          pendingTarget: {
+            ...(diffSource && { diffNodeId: diffSource.id }),
+            ...(codeTarget && { codeTarget }),
+          },
+          markdown: "",
+          parsedBlocks: [],
+          createdAt: updatedAt,
+          updatedAt,
+        };
+        const edge = {
+          id: CanvasEdgeId.make(yield* randomUuidV4),
+          canvasId,
+          sourceNodeId: promptNodeId,
+          targetNodeId: response.id,
+          edgeKind: "spawn",
+          toolSummary: {
+            totalCalls: 0,
+            filesRead: [],
+            filesEdited: [],
+            commandsRun: [],
+            status: "running",
+            threadId,
+            runId,
+            turnId: runId,
+          },
+        } satisfies CanvasEdge;
+        const started = yield* save({
+          canvasId,
+          ...(aspectRatio ? {} : { defaultModelSelection: input.modelSelection }),
+          upsertNodes: [
+            { ...promptNode, promptText, modelSelection: input.modelSelection, updatedAt },
+            response,
+            ...(hotThread && source?.kind === "response"
+              ? [{ ...source, nativeRefConsumed: true, updatedAt }]
+              : []),
+          ],
+          upsertEdges: [edge],
+        });
+        yield* watch({ canvasId, node: response, edge, threadId, runId, afterSequence });
+        return {
+          delta: started,
+          dispatchMode,
+          threadId,
+          runId,
+          targetNodeId: response.id,
+          edgeId: edge.id,
+        };
+      },
+      (effect, input) => locked(Effect.uninterruptible(effect), input),
+    ),
+    rollbackDiff: Effect.fn("CanvasOrchestrationService.rollbackDiff")(function* (input) {
+      const { canvasId, nodeId, version, codeBlockId } = input;
+      const snapshot = yield* get({ canvasId });
+      const node = snapshot.nodes.find(({ id }) => id === nodeId);
+      if (activeArtifacts.has(nodeId))
+        return yield* new CanvasValidationError({ canvasId, reason: "run_in_progress" });
+      const updatedAt = yield* nowIso;
+      if (node?.kind === "response" && codeBlockId) {
+        const block = node.parsedBlocks?.find(({ blockId }) => blockId === codeBlockId);
+        const entry = block?.codeVersions?.find((candidate) => candidate.version === version);
+        const restored =
+          entry &&
+          block?.codeVersions &&
+          editCode(node, codeBlockId, entry.markdown, {
+            codeVersions: block.codeVersions,
+            activeCodeVersion: version,
+          });
+        if (restored) return yield* save({ canvasId, upsertNodes: [{ ...restored, updatedAt }] });
+      }
+      if (node?.kind === "diff" && !codeBlockId) {
+        const entry = node.diffVersions?.find((candidate) => candidate.version === version);
+        const threadId = entry && diffThreadId(snapshot.edges, node, entry);
+        if (entry && threadId) {
+          const owner = yield* threads
+            .getThreadRecords(threadId, [])
+            .pipe(
+              Effect.mapError(
+                (cause) => new CanvasError({ operation: "rollbackDiff", canvasId, cause }),
+              ),
+            );
+          if (!owner.thread.worktreePath)
+            return yield* new CanvasValidationError({ canvasId, reason: "invalid_version" });
+          const commandId = CommandId.make(yield* randomUuidV4);
+          const result = yield* threads
+            .dispatch({
+              type: "checkpoint.rollback",
+              commandId,
+              threadId,
+              scopeId: entry.scopeId,
+              checkpointId: entry.checkpointId,
+              restoreFiles: true,
+            })
+            .pipe(
+              Effect.mapError(
+                (cause) => new CanvasError({ operation: "rollbackDiff", canvasId, cause }),
+              ),
+            );
+          const requested = result.storedEvents.some(
+            ({ event }) => event.type === "checkpoint.rollback-requested",
+          );
+          if (requested) {
+            const settled = yield* threads
+              .streamStoredEventsFrom({ threadId, afterSequence: result.sequence })
+              .pipe(
+                Stream.filter(
+                  ({ event }) =>
+                    (event.type === "provider-thread.updated" &&
+                      event.payload.lastRunOrdinal === entry.appRunOrdinal) ||
+                    (event.type === "thread.metadata-updated" &&
+                      (event.payload.rollbackFailure?.requestId === commandId ||
+                        event.payload.rollbackUnrestored?.requestId === commandId)),
+                ),
+                Stream.runHead,
+                Effect.timeoutOption("15 seconds"),
+                Effect.mapError(
+                  (cause) => new CanvasError({ operation: "rollbackDiff", canvasId, cause }),
+                ),
+              );
+            if (
+              settled._tag === "None" ||
+              settled.value._tag === "None" ||
+              settled.value.value.event.type === "thread.metadata-updated"
+            ) {
+              return yield* new CanvasError({
+                canvasId,
+                operation: "rollbackDiff",
+                cause: "The checkpoint restore did not complete.",
+              });
+            }
+          }
+          return yield* save({
+            canvasId,
+            deleteEdgeIds: diffSelectionEdges(snapshot, node.id),
+            upsertNodes: [
+              {
+                ...node,
+                activeDiffVersion: version,
+                backingThreadId: threadId,
+                latestRunId: entry.runId,
+                updatedAt,
+              },
+            ],
+          });
+        }
+      }
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_version" });
+    }, locked),
+    collapseToZettel: Effect.fn("CanvasOrchestrationService.collapseToZettel")(function* ({
+      canvasId,
+      nodeIds,
+      title,
+    }) {
+      const snapshot = yield* get({ canvasId });
+      const ids = new Set(nodeIds);
+      const members = snapshot.nodes.filter((node) => ids.has(node.id));
+      if (
+        members.length === 0 ||
+        members.length !== ids.size ||
+        members.some(
+          (node) =>
+            node.collapsed ||
+            node.kind === "zettel" ||
+            node.runStatus === "running" ||
+            activeArtifacts.has(node.id),
+        )
+      ) {
+        return yield* new CanvasValidationError({ canvasId, reason: "invalid_zettel" });
+      }
+      const time = yield* nowIso;
+      const zettelId = CanvasNodeId.make(yield* randomUuidV4);
+      const label =
+        title?.trim() ||
+        members
+          .find(({ kind }) => kind === "prompt")
+          ?.promptText?.trim()
+          .slice(0, 70) ||
+        "Zettel";
+      const summaries: string[] = [];
+      const files = new Set<string>();
+      for (const member of members) {
+        const blocks = member.parsedBlocks ?? parsePerforatedMarkdown(member.markdown ?? "");
+        const diff = member.diffVersions?.find(
+          ({ version }) => version === member.activeDiffVersion,
+        );
+        const headings = blocks
+          .filter(({ type }) => type === "heading")
+          .map(({ markdown }) => markdown)
+          .join("\n");
+        const summary =
+          member.promptText ||
+          diff?.summaryMarkdown ||
+          headings ||
+          blocks.find(({ type }) => type === "paragraph")?.markdown ||
+          "";
+        if (summary.trim()) summaries.push(summary.trim().slice(0, 350));
+        for (const block of blocks) for (const path of block.referencedFiles) files.add(path);
+        for (const { path } of diff?.filesChanged ?? []) files.add(path);
+      }
+      const zettel: CanvasNode = {
+        id: zettelId,
+        canvasId,
+        kind: "zettel",
+        title: label,
+        position: {
+          x: members.reduce((sum, node) => sum + node.position.x, 0) / members.length,
+          y: members.reduce((sum, node) => sum + node.position.y, 0) / members.length,
+        },
+        zettelChildNodeIds: [...ids],
+        zettelSummary: summaries.join("\n\n").slice(0, 2400),
+        zettelReferencedFiles: [...files],
+        zettelOriginalPositions: Object.fromEntries(
+          members.map(({ id, position }) => [id, position]),
+        ),
+        createdAt: time,
+        updatedAt: time,
+      };
+      const targets = new Set(
+        snapshot.edges.flatMap((edge) =>
+          edge.edgeKind === "context" && ids.has(edge.sourceNodeId) && !ids.has(edge.targetNodeId)
+            ? [edge.targetNodeId]
+            : [],
+        ),
+      );
+      const boundary = [...targets].map((targetNodeId): CanvasEdge => ({
+        id: CanvasEdgeId.make(zettelId + ":context:" + targetNodeId),
+        canvasId,
+        sourceNodeId: zettelId,
+        targetNodeId,
+        edgeKind: "context",
+        selector: { kind: "whole_card" },
+      }));
+      return yield* save({
+        canvasId,
+        upsertNodes: [
+          zettel,
+          ...members.map((node) => ({
+            ...node,
+            collapsed: true,
+            tuckedIntoNodeId: zettelId,
+            updatedAt: time,
+          })),
+        ],
+        upsertEdges: boundary,
+      });
+    }, locked),
+    expandZettel: Effect.fn("CanvasOrchestrationService.expandZettel")(function* ({
+      canvasId,
+      zettelNodeId,
+    }) {
+      const snapshot = yield* get({ canvasId });
+      const zettel = snapshot.nodes.find(
+        ({ id, kind }) => id === zettelNodeId && kind === "zettel",
+      );
+      if (!zettel) return yield* new CanvasValidationError({ canvasId, reason: "invalid_zettel" });
+      const time = yield* nowIso;
+      const children = snapshot.nodes.filter(({ id }) => zettel.zettelChildNodeIds?.includes(id));
+      const restored = children.map(({ tuckedIntoNodeId: _, ...node }) => ({
+        ...node,
+        collapsed: false,
+        position: zettel.zettelOriginalPositions?.[node.id] ?? node.position,
+        updatedAt: time,
+      }));
+      const representative =
+        children.findLast(({ kind }) => kind === "response" || kind === "diff") ?? children.at(-1);
+      const forwarded = representative
+        ? snapshot.edges.flatMap((edge) =>
+            edge.edgeKind === "context" &&
+            edge.sourceNodeId === zettel.id &&
+            !isGroupWire(edge) &&
+            edge.targetNodeId !== representative.id
+              ? [{ ...edge, sourceNodeId: representative.id }]
+              : [],
+          )
+        : [];
+      return yield* save({
+        canvasId,
+        deleteNodeIds: [zettel.id],
+        upsertNodes: restored,
+        upsertEdges: forwarded,
+      });
+    }, locked),
+  });
+});
+
+export const layer = Layer.effect(CanvasOrchestrationService, make);

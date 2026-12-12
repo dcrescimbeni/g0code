@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./canvasGraph": "./src/canvasGraph.ts",
+    "./canvasMarkdown": "./src/canvasMarkdown.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",

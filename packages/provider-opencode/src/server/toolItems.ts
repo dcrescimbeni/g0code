@@ -388,6 +388,9 @@ export function openCodeToolTurnItem(
             : base.title,
         type: "dynamic_tool",
         toolName: tool.name,
+        ...(tool.name === "experimental_image_generate"
+          ? { generatedImage: "output" as const }
+          : {}),
         input,
         ...(cleanedOutput === undefined && !tool.files?.length
           ? {}

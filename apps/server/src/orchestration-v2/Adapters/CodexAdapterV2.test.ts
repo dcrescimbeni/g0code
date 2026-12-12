@@ -6909,6 +6909,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         });
         const image = images[index]!;
         assert.deepEqual(
+          item.generatedImage,
+          image.savedPath && item.status === "completed" ? { path: image.savedPath } : undefined,
+        );
+        assert.deepEqual(
           item.output,
           Object.fromEntries(
             Object.entries({ status: "completed", ...image }).filter(([, value]) => value != null),

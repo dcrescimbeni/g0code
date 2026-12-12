@@ -3174,6 +3174,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
           ],
         );
         assert.include(JSON.stringify(items.at(-1)), "Image outcome retained");
+        assert.include(items.at(-1), { generatedImage: "output" });
         if (outcome === "completed") {
           const item = items.at(-1);
           assert.deepEqual(item?.type === "dynamic_tool" ? toolOutputImages(item.output) : [], [

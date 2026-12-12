@@ -546,6 +546,16 @@ export interface OrchestratorV2Shape {
   readonly hasUnsettledCheckpointCapture: (
     threadId: ThreadId,
   ) => Effect.Effect<boolean, OrchestratorProjectionError>;
+  readonly awaitRunCheckpoint: (
+    threadId: ThreadId,
+    runId: RunId,
+  ) => Effect.Effect<
+    {
+      readonly run: OrchestrationV2Run | undefined;
+      readonly checkpoint: OrchestrationV2ThreadProjection["checkpoints"][number] | undefined;
+    },
+    OrchestratorProjectionError
+  >;
   readonly awaitActiveSteerDelivery: (threadId: ThreadId) => Effect.Effect<void>;
   readonly listAppOwnedChildThreadIds: (
     threadId: ThreadId,
@@ -3804,6 +3814,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ? ("checkpoint-capture" as const)
       : null;
   });
+
+  const awaitRunCheckpoint = Effect.fn("Orchestrator.awaitRunCheckpoint")(
+    function* (threadId: ThreadId, runId: RunId) {
+      yield* effectOutbox.awaitSettled(`effect:checkpoint.capture:${runId}`);
+      const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
+        runIds: [runId],
+      });
+      const run = runs.find((entry) => entry.id === runId);
+      const id = run?.checkpointId;
+      if (!id) return { run, checkpoint: undefined };
+      const { checkpoints } = yield* projectionStore.getThreadRecords(threadId, ["checkpoints"], {
+        checkpointIds: [id],
+      });
+      return { run, checkpoint: checkpoints.find((checkpoint) => checkpoint.id === id) };
+    },
+    (effect, threadId) =>
+      Effect.mapError(effect, (cause) => new OrchestratorProjectionError({ threadId, cause })),
+  );
 
   const awaitLatestRunCapture = Effect.fn("Orchestrator.awaitLatestRunCapture")(
     function* (threadId: ThreadId) {
@@ -19307,6 +19335,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ),
     getWorkspaceMoveBlocker,
     hasUnsettledCheckpointCapture,
+    awaitRunCheckpoint,
     awaitActiveSteerDelivery,
     listAppOwnedChildThreadIds: Effect.fn("OrchestratorV2.listAppOwnedChildThreadIds")(
       function (threadId) {

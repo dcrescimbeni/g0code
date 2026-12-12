@@ -1,3 +1,5 @@
+import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
+import { useCanvasCreationEnvironments, useCreateCanvas } from "./canvas/useCreateCanvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -77,6 +79,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  LayoutGridIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -255,10 +258,7 @@ import {
   useProjectLookups,
   useSortedProjectGroups,
 } from "./CommandPaletteLookups";
-import {
-  buildNewThreadInProjectItems,
-  buildProjectSearchItems,
-} from "./CommandPaletteProjectItems";
+import { buildProjectTargetItems, buildProjectSearchItems } from "./CommandPaletteProjectItems";
 import {
   CommandPaletteSubmitButton,
   NewProjectPublishHostPicker,
@@ -313,6 +313,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
+const NEW_CANVAS_IN_GROUP = "canvas-projects";
 const NEW_THREAD_IN_GROUP = "projects";
 const latestProjectOpen = new Map<DraftId | null, symbol>();
 
@@ -326,6 +327,11 @@ function openIntentView(
       return {
         addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
         groups: [{ value: ADD_PROJECT_ENTRY_GROUP, label: "", items: [] }],
+      };
+    case "new-canvas-in":
+      return {
+        addonIcon: <LayoutGridIcon className={ADDON_ICON_CLASS} />,
+        groups: [{ value: NEW_CANVAS_IN_GROUP, label: resolve(msg("New canvas")), items: [] }],
       };
     case "new-thread-in":
       return {
@@ -564,6 +570,8 @@ function OpenCommandPaletteDialog(props: {
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
+  const activeCanvasProject = useActiveCanvasProject();
+  const { createCanvas, creating: creatingCanvas } = useCreateCanvas();
   const projects = useProjects();
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -727,12 +735,14 @@ function OpenCommandPaletteDialog(props: {
   const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
   const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
   const projectGroups = useSortedProjectGroups(environmentLabelById);
-  const contextualProjectRef = resolveThreadActionProjectRef({
-    activeDraftThread,
-    activeThread: activeThread ?? undefined,
-    defaultProjectRef,
-    handleNewThread,
-  });
+  const contextualProjectRef =
+    activeCanvasProject ??
+    resolveThreadActionProjectRef({
+      activeDraftThread,
+      activeThread: activeThread ?? undefined,
+      defaultProjectRef,
+      handleNewThread,
+    });
   const projectPickerEntries = buildSidebarProjectPickerEntries({
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
@@ -1060,21 +1070,23 @@ function OpenCommandPaletteDialog(props: {
     true,
   );
 
+  const isScratch = (project: CommandPaletteProject) =>
+    isScratchProject(project, scratchWorkspaceRootFor(project.environmentId));
+  const currentEntry =
+    currentProjectId === null ? undefined : projectPickerEntries.find((entry) => entry.isPreferred);
+  const projectTargets = {
+    projects: pickerProjects.filter((project) => !isScratch(project)),
+    currentProjectKey: currentEntry
+      ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
+      : null,
+    projectGroupByTargetKey,
+    locationByEnvironmentId: projectEnvironmentLocationById,
+  };
   const openingOrderThreadItems = useOrderWhileOpen(
     (() => {
-      const isScratch = (project: CommandPaletteProject) =>
-        isScratchProject(project, scratchWorkspaceRootFor(project.environmentId));
-      const currentEntry =
-        currentProjectId === null
-          ? undefined
-          : projectPickerEntries.find((entry) => entry.isPreferred);
-      const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
-        currentProjectKey: currentEntry
-          ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
-          : null,
-        projectGroupByTargetKey,
-        locationByEnvironmentId: projectEnvironmentLocationById,
+      const projectItems = buildProjectTargetItems({
+        ...projectTargets,
+        valuePrefix: "new-thread-in",
         pin: projectPin,
         runProject: async (project) => {
           const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
@@ -1532,6 +1544,32 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+
+  const canvasEnvironmentIds = useCanvasCreationEnvironments();
+  const canvasProjects = projectTargets.projects.filter((project) =>
+    canvasEnvironmentIds.includes(project.environmentId),
+  );
+  const canvasGroup = {
+    value: NEW_CANVAS_IN_GROUP,
+    label: gt`New canvas`,
+    items: buildProjectTargetItems({
+      ...projectTargets,
+      projects: canvasProjects,
+      valuePrefix: "new-canvas-in",
+      runProject: (project) => createCanvas(scopeProjectRef(project.environmentId, project.id)),
+    }),
+  };
+  if (canvasProjects.length > 0 && !creatingCanvas) {
+    actionItems.push({
+      kind: "submenu",
+      value: "action:new-canvas",
+      searchTerms: ["canvas", "board", "create"],
+      title: gt`New canvas`,
+      icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
+      addonIcon: <LayoutGridIcon className={ADDON_ICON_CLASS} />,
+      groups: [canvasGroup],
+    });
+  }
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -2131,22 +2169,25 @@ function OpenCommandPaletteDialog(props: {
         ? addProjectEntryGroups()
         : currentView?.groups[0]?.value === "environments"
           ? addProjectEnvironmentGroups
-          : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
-            ? [
-                {
-                  value: NEW_THREAD_IN_GROUP,
-                  label: gt`Projects`,
-                  // Every project archived and no "No project" home leaves only adding one.
-                  items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
-                },
-              ]
-            : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
-              ? portForwardItem.groups
-              : currentView?.groups[0]?.value === "themes"
-                ? changeThemeItem.groups
-                : currentView?.groups[0]?.value === "appearance"
-                  ? changeAppearanceItem.groups
-                  : (currentView?.groups ?? rootGroups);
+          : currentView?.groups[0]?.value === NEW_CANVAS_IN_GROUP
+            ? [canvasGroup]
+            : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
+              ? [
+                  {
+                    value: NEW_THREAD_IN_GROUP,
+                    label: gt`Projects`,
+                    // Every project archived and no "No project" home leaves only adding one.
+                    items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
+                  },
+                ]
+              : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) &&
+                  portForwardItem
+                ? portForwardItem.groups
+                : currentView?.groups[0]?.value === "themes"
+                  ? changeThemeItem.groups
+                  : currentView?.groups[0]?.value === "appearance"
+                    ? changeAppearanceItem.groups
+                    : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;

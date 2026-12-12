@@ -1,0 +1,178 @@
+import type { CanvasNode, CanvasNodeId } from "@t3tools/contracts";
+import { Handle, NodeResizeControl, Position, ResizeControlVariant } from "@xyflow/react";
+import { useGT } from "gt-react";
+import { XIcon } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
+
+import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
+
+import { useCanvas, type CanvasResizeDirection } from "../canvasContext";
+import { CARD_SIZE_LIMITS } from "../canvasGraph";
+
+const EDGE_CONTROLS = [
+  { position: "left", direction: "horizontal" },
+  { position: "right", direction: "horizontal" },
+  { position: "top", direction: "vertical" },
+  { position: "bottom", direction: "vertical" },
+] as const;
+
+const CORNER_CONTROLS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+
+export function CanvasCard({
+  children,
+  label,
+  actions,
+  nodeId,
+  kind,
+  selected,
+  explicitHeight = false,
+  input = false,
+  contextSource = false,
+  output = true,
+  changesInput = false,
+  changesOutput = false,
+}: {
+  children: ReactNode;
+  label: ReactNode;
+  actions?: ReactNode;
+  nodeId: CanvasNodeId;
+  kind: CanvasNode["kind"];
+  selected: boolean;
+  explicitHeight?: boolean;
+  input?: boolean;
+  contextSource?: boolean;
+  output?: boolean;
+  changesInput?: boolean;
+  changesOutput?: boolean;
+}) {
+  const gt = useGT();
+  const {
+    canEdit,
+    deleteNode,
+    nodesById,
+    runningNodes,
+    tuckedPromptsById,
+    onNodeResizeStart,
+    onNodeResize,
+    onNodeResizeEnd,
+    resetNodeHeight,
+  } = useCanvas();
+  const hasHiddenCards =
+    nodesById.get(nodeId)?.zettelChildNodeIds?.length || tuckedPromptsById.has(nodeId);
+  const canResize = canEdit && !runningNodes.has(nodeId);
+  const limits = CARD_SIZE_LIMITS[kind];
+
+  const handleDoubleClick = (event: MouseEvent) => {
+    if (!canResize || !explicitHeight) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(".react-flow__resize-control.top, .react-flow__resize-control.bottom")
+    ) {
+      event.stopPropagation();
+      void resetNodeHeight(nodeId);
+    }
+  };
+
+  return (
+    <article
+      data-selected={selected || undefined}
+      onDoubleClick={handleDoubleClick}
+      className={cn(
+        "rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
+        explicitHeight && "flex h-full flex-col",
+      )}
+    >
+      {canResize && (
+        <>
+          {EDGE_CONTROLS.map(({ position, direction }) => (
+            <NodeResizeControl
+              key={position}
+              nodeId={nodeId}
+              position={position}
+              variant={ResizeControlVariant.Line}
+              resizeDirection={direction}
+              minWidth={limits.minWidth}
+              minHeight={limits.minHeight}
+              onResizeStart={() => onNodeResizeStart(nodeId)}
+              onResize={() => onNodeResize(nodeId)}
+              onResizeEnd={(_event, params) =>
+                onNodeResizeEnd(
+                  nodeId,
+                  direction,
+                  params,
+                  position === "left" || position === "top",
+                )
+              }
+            />
+          ))}
+          {CORNER_CONTROLS.map((position) => (
+            <NodeResizeControl
+              key={position}
+              nodeId={nodeId}
+              position={position}
+              variant={ResizeControlVariant.Handle}
+              minWidth={limits.minWidth}
+              minHeight={limits.minHeight}
+              onResizeStart={() => onNodeResizeStart(nodeId)}
+              onResize={() => onNodeResize(nodeId)}
+              onResizeEnd={(_event, params) =>
+                onNodeResizeEnd(
+                  nodeId,
+                  "both" satisfies CanvasResizeDirection,
+                  params,
+                  position !== "bottom-right",
+                )
+              }
+            />
+          ))}
+        </>
+      )}
+      {input && (
+        <Handle
+          type="target"
+          position={Position.Left}
+          isConnectable={canEdit}
+          style={{ top: 68 }}
+        />
+      )}
+      {output && (
+        <Handle
+          type="source"
+          position={Position.Right}
+          isConnectable={canEdit && contextSource}
+          style={{ top: 68 }}
+        />
+      )}
+      {changesInput && (
+        <Handle id="changes-in" type="target" position={Position.Bottom} isConnectable={false} />
+      )}
+      {changesOutput && (
+        <Handle id="changes-out" type="source" position={Position.Bottom} isConnectable={false} />
+      )}
+      <header
+        data-canvas-card-header
+        className="flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b border-border bg-muted/35 px-3 py-1"
+      >
+        <div className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</div>
+        <div
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow must ignore pointer gestures on header actions.
+          className="nodrag flex shrink-0 items-center gap-1"
+        >
+          {actions}
+          {canEdit && !hasHiddenCards && !runningNodes.has(nodeId) && (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              aria-label={gt`Delete card`}
+              onClick={() => deleteNode(nodeId)}
+            >
+              <XIcon />
+            </Button>
+          )}
+        </div>
+      </header>
+      {children}
+    </article>
+  );
+}

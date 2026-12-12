@@ -1,4 +1,25 @@
 import {
+  CanvasBoard,
+  CanvasCollapseToZettelInput,
+  CanvasCreateInput,
+  CanvasDeleteInput,
+  CanvasDeleteResult,
+  CanvasExpandZettelInput,
+  CanvasGetInput,
+  CanvasListInput,
+  CanvasListResult,
+  CanvasRenameInput,
+  CanvasRollbackDiffInput,
+  CanvasRpcError,
+  CanvasRunPromptInput,
+  CanvasRunPromptResult,
+  CanvasSaveGraphInput,
+  CanvasDelta,
+  CanvasSnapshot,
+  CanvasStreamEvent,
+  CanvasSubscribeInput,
+} from "./canvas.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -681,6 +702,17 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  canvasList: "canvas.list",
+  canvasGet: "canvas.get",
+  canvasSubscribe: "canvas.v2.subscribe",
+  canvasCreate: "canvas.create",
+  canvasRename: "canvas.rename",
+  canvasDelete: "canvas.delete",
+  canvasSaveGraph: "canvas.v2.editGraph",
+  canvasRunPrompt: "canvas.v2.runPrompt",
+  canvasRollbackDiff: "canvas.v2.rollbackDiff",
+  canvasCollapseToZettel: "canvas.v2.collapseToZettel",
+  canvasExpandZettel: "canvas.v2.expandZettel",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2695,7 +2727,85 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
   { error: EnvironmentAuthorizationError },
 ) {}
 
+const WsCanvasListRpc = Rpc.make(WS_METHODS.canvasList, {
+  payload: CanvasListInput,
+  success: CanvasListResult,
+  error: CanvasRpcError,
+});
+
+const WsCanvasGetRpc = Rpc.make(WS_METHODS.canvasGet, {
+  payload: CanvasGetInput,
+  success: CanvasSnapshot,
+  error: CanvasRpcError,
+});
+
+const WsCanvasSubscribeRpc = Rpc.make(WS_METHODS.canvasSubscribe, {
+  payload: CanvasSubscribeInput,
+  success: CanvasStreamEvent,
+  error: CanvasRpcError,
+  stream: true,
+});
+
+const WsCanvasCreateRpc = Rpc.make(WS_METHODS.canvasCreate, {
+  payload: CanvasCreateInput,
+  success: CanvasSnapshot,
+  error: CanvasRpcError,
+});
+
+const WsCanvasRenameRpc = Rpc.make(WS_METHODS.canvasRename, {
+  payload: CanvasRenameInput,
+  success: CanvasBoard,
+  error: CanvasRpcError,
+});
+
+const WsCanvasDeleteRpc = Rpc.make(WS_METHODS.canvasDelete, {
+  payload: CanvasDeleteInput,
+  success: CanvasDeleteResult,
+  error: CanvasRpcError,
+});
+
+const WsCanvasSaveGraphRpc = Rpc.make(WS_METHODS.canvasSaveGraph, {
+  payload: CanvasSaveGraphInput,
+  success: CanvasDelta,
+  error: CanvasRpcError,
+});
+
+const WsCanvasRunPromptRpc = Rpc.make(WS_METHODS.canvasRunPrompt, {
+  payload: CanvasRunPromptInput,
+  success: CanvasRunPromptResult,
+  error: CanvasRpcError,
+});
+
+const WsCanvasRollbackDiffRpc = Rpc.make(WS_METHODS.canvasRollbackDiff, {
+  payload: CanvasRollbackDiffInput,
+  success: CanvasDelta,
+  error: CanvasRpcError,
+});
+
+const WsCanvasCollapseToZettelRpc = Rpc.make(WS_METHODS.canvasCollapseToZettel, {
+  payload: CanvasCollapseToZettelInput,
+  success: CanvasDelta,
+  error: CanvasRpcError,
+});
+
+const WsCanvasExpandZettelRpc = Rpc.make(WS_METHODS.canvasExpandZettel, {
+  payload: CanvasExpandZettelInput,
+  success: CanvasDelta,
+  error: CanvasRpcError,
+});
+
 export const WsRpcGroup = RpcGroup.make(
+  WsCanvasListRpc,
+  WsCanvasGetRpc,
+  WsCanvasSubscribeRpc,
+  WsCanvasCreateRpc,
+  WsCanvasRenameRpc,
+  WsCanvasDeleteRpc,
+  WsCanvasSaveGraphRpc,
+  WsCanvasRunPromptRpc,
+  WsCanvasRollbackDiffRpc,
+  WsCanvasCollapseToZettelRpc,
+  WsCanvasExpandZettelRpc,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,

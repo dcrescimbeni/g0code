@@ -525,6 +525,7 @@ export const makePendingOpenCodeProvider = Effect.fn(
 });
 
 export interface OpenCode2Model extends OpenCodeRelease {
+  readonly imageGeneration?: "prompt";
   readonly name: string;
   readonly providerName?: string;
   readonly variants: ReadonlyArray<{ readonly id: string }>;
@@ -549,6 +550,7 @@ const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) =>
         model.id,
         model.name,
         model.providerName,
+        model.imageGeneration,
         model.variants.map((variant) => variant.id).toSorted(),
         model.family,
         model.released,
@@ -929,6 +931,7 @@ export function openCode2ProviderModels(
             name: model.name,
             ...(subProvider ? { subProvider } : {}),
             isCustom: false,
+            ...(model.imageGeneration ? { imageGeneration: model.imageGeneration } : {}),
             capabilities: openCode2ModelCapabilities(model),
           },
           release: model,
