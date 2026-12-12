@@ -1,7 +1,10 @@
+import * as Effect from "effect/Effect";
+import { AtomRegistry } from "effect/reactivity";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react";
 import {
+  buildCheckpointDiffTargets,
   type CheckpointDiffTarget,
   type ComposerPathSearchTarget,
 } from "@t3tools/client-runtime/state/threads";
@@ -557,46 +560,23 @@ export function useProjectContentSearch(
   };
 }
 
+function checkpointDiffAtom(target: CheckpointDiffTarget) {
+  const { fullThread, turn } = buildCheckpointDiffTargets(target);
+  if (fullThread) return orchestrationEnvironment.fullThreadDiff(fullThread);
+  return turn ? orchestrationEnvironment.turnDiff(turn) : null;
+}
+
 export function useCheckpointDiff(
   target: CheckpointDiffTarget,
   options?: { readonly enabled?: boolean },
 ) {
-  const enabled =
-    options?.enabled !== false &&
-    target.environmentId !== null &&
-    target.threadId !== null &&
-    target.fromTurnCount !== null &&
-    target.toTurnCount !== null;
-  const fullThreadTarget =
-    enabled && target.fromTurnCount === 0
-      ? {
-          environmentId: target.environmentId!,
-          input: {
-            threadId: target.threadId!,
-            toTurnCount: target.toTurnCount!,
-            ignoreWhitespace: target.ignoreWhitespace,
-          },
-        }
-      : null;
-  const turnTarget =
-    enabled && target.fromTurnCount !== 0
-      ? {
-          environmentId: target.environmentId!,
-          input: {
-            threadId: target.threadId!,
-            fromTurnCount: target.fromTurnCount!,
-            toTurnCount: target.toTurnCount!,
-            ignoreWhitespace: target.ignoreWhitespace,
-          },
-        }
-      : null;
-  const fullThread = useEnvironmentQuery(
-    fullThreadTarget === null ? null : orchestrationEnvironment.fullThreadDiff(fullThreadTarget),
-  );
-  const turn = useEnvironmentQuery(
-    turnTarget === null ? null : orchestrationEnvironment.turnDiff(turnTarget),
-  );
-  return fullThreadTarget === null ? turn : fullThread;
+  return useEnvironmentQuery(options?.enabled === false ? null : checkpointDiffAtom(target));
+}
+
+export async function readCheckpointDiff(target: CheckpointDiffTarget) {
+  const atom = checkpointDiffAtom(target);
+  if (!atom) throw new Error("Missing checkpoint target");
+  return Effect.runPromise(AtomRegistry.getResult(appAtomRegistry, atom));
 }
 
 /** Reads one item's detail from somewhere other than the environment, as the guest page does. */

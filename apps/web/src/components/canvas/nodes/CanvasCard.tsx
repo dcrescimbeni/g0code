@@ -4,6 +4,7 @@ import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 
+import { MessageCopyButton } from "~/components/chat/MessageCopyButton";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
@@ -23,6 +24,7 @@ export function CanvasCard({
   children,
   label,
   actions,
+  copyText,
   nodeId,
   kind,
   selected,
@@ -36,6 +38,7 @@ export function CanvasCard({
   children: ReactNode;
   label: ReactNode;
   actions?: ReactNode;
+  copyText?: string | (() => Promise<string>) | undefined;
   nodeId: CanvasNodeId;
   kind: CanvasNode["kind"];
   selected: boolean;
@@ -128,21 +131,9 @@ export function CanvasCard({
           ))}
         </>
       )}
-      {input && (
-        <Handle
-          type="target"
-          position={Position.Left}
-          isConnectable={canEdit}
-          style={{ top: 68 }}
-        />
-      )}
+      {input && <Handle type="target" position={Position.Top} isConnectable={canEdit} />}
       {output && (
-        <Handle
-          type="source"
-          position={Position.Right}
-          isConnectable={canEdit && contextSource}
-          style={{ top: 68 }}
-        />
+        <Handle type="source" position={Position.Bottom} isConnectable={canEdit && contextSource} />
       )}
       {changesInput && (
         <Handle id="changes-in" type="target" position={Position.Bottom} isConnectable={false} />
@@ -160,6 +151,9 @@ export function CanvasCard({
           className="nodrag flex shrink-0 items-center gap-1"
         >
           {actions}
+          {copyText && (
+            <MessageCopyButton size="icon-xs" variant="ghost" label={gt`Copy`} text={copyText} />
+          )}
           {canEdit && !hasHiddenCards && !runningNodes.has(nodeId) && (
             <Button
               size="icon-xs"

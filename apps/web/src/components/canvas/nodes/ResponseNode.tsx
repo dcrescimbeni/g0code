@@ -12,18 +12,17 @@ import { CanvasMarkdown } from "./CanvasMarkdown";
 import { TuckedPromptChips } from "./TuckedPromptChips";
 
 export const ResponseNode = memo(function ResponseNode({
-  data: { card },
+  data: { card, hasHeight },
   selected,
-  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
-  const hasHeight = height !== undefined;
   const running = card.runStatus === "running";
   const hasSelection = canvas.selectedSlices.some(({ nodeId }) => nodeId === card.id);
 
   return (
     <CanvasCard
+      copyText={card.markdown}
       label={card.title ?? <T>Response</T>}
       nodeId={card.id}
       kind="response"

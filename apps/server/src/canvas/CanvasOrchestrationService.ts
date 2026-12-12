@@ -1,4 +1,8 @@
 import {
+  CARD_WIDTH,
+  placeCanvasCard,
+  placeCanvasChild,
+  isCanvasNodeVisible,
   canResumeCanvasThread,
   hotResumeSource,
   diffThreadId,
@@ -137,24 +141,12 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
   }
 }
 
-function nextPosition(prompt: CanvasNode, nodes: ReadonlyArray<CanvasNode>) {
-  const x = prompt.position.x + (prompt.width ?? 384) + 176;
-  let y = prompt.position.y;
-  const height = 420;
-  for (const node of nodes.toSorted((a, b) => a.position.y - b.position.y)) {
-    const nodeHeight = node.height ?? estimatedNodeHeight(node.kind);
-    if (
-      !node.collapsed &&
-      !node.tuckedIntoNodeId &&
-      node.position.x < x + 384 &&
-      x < node.position.x + (node.width ?? 384) &&
-      node.position.y < y + height &&
-      y < node.position.y + nodeHeight
-    ) {
-      y = node.position.y + nodeHeight + 32;
-    }
-  }
-  return { x, y };
+function cardBox(node: CanvasNode) {
+  return {
+    ...node.position,
+    width: node.width ?? CARD_WIDTH,
+    height: node.height ?? estimatedNodeHeight(node.kind),
+  };
 }
 
 function editCode(
@@ -516,10 +508,17 @@ const make = Effect.gen(function* () {
               ? prompt.position
               : reuse
                 ? live.position
-                : nextPosition(prompt ?? node, [
-                    ...snapshot.nodes.filter((entry) => !imageOnly || entry.id !== live.id),
-                    ...imageNodes,
-                  ]),
+                : placeCanvasCard(
+                    live.position,
+                    [
+                      ...snapshot.nodes.filter(
+                        (entry) =>
+                          isCanvasNodeVisible(entry) && (!imageOnly || entry.id !== live.id),
+                      ),
+                      ...imageNodes,
+                    ].map(cardBox),
+                    estimatedNodeHeight("image"),
+                  ),
             imageAttachmentId: attachment.id,
             imageName: attachment.name,
             imageMimeType: attachment.mimeType,
@@ -1054,7 +1053,12 @@ const make = Effect.gen(function* () {
           id: CanvasNodeId.make(yield* randomUuidV4),
           canvasId,
           kind: "response",
-          position: nextPosition(promptNode, snapshot.nodes),
+          position:
+            input.responsePosition ??
+            placeCanvasChild(
+              [cardBox(promptNode)],
+              snapshot.nodes.filter(isCanvasNodeVisible).map(cardBox),
+            ),
           backingThreadId: threadId,
           latestRunId: runId,
           runStatus: "running",

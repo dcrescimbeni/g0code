@@ -16,7 +16,6 @@ export type CanvasSlice = {
 };
 
 export const wholeCard = { kind: "whole_card" } as const;
-export const CARD_WIDTH = 384;
 export const CARD_SIZE_LIMITS: Record<
   CanvasNode["kind"],
   { readonly minWidth: number; readonly minHeight: number }
@@ -94,20 +93,4 @@ export function bundleCanvasSlices(prompt: CanvasNode, slices: readonly CanvasSl
     if (filePaths.size > 0) scoped.unshift({ kind: "diff_files", filePaths: [...filePaths] });
     return scoped.map((selector) => makeContextEdge(prompt, nodeId, selector));
   });
-}
-
-export function placeCanvasCard(
-  start: CanvasNode["position"],
-  occupied: readonly { x: number; y: number; width: number; height: number }[],
-  direction: "right" | "down" = "right",
-) {
-  const gap = 48;
-  let { x, y } = start;
-  for (const box of occupied.toSorted((a, b) => (direction === "right" ? a.x - b.x : a.y - b.y))) {
-    if (y >= box.y + box.height + gap || y + 360 + gap <= box.y) continue;
-    if (x >= box.x + box.width + gap || x + CARD_WIDTH + gap <= box.x) continue;
-    if (direction === "right") x = box.x + box.width + gap;
-    else y = box.y + box.height + gap;
-  }
-  return { x, y };
 }

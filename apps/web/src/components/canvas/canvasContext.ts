@@ -21,7 +21,10 @@ import type { providerInstanceEntriesFor } from "~/providerInstances";
 
 import type { CanvasSlice } from "./canvasGraph";
 
-export type FlowCanvasNode = Node<{ card: CanvasNode; autoEdit?: boolean }, CanvasNode["kind"]>;
+export type FlowCanvasNode = Node<
+  { card: CanvasNode; hasHeight: boolean; autoEdit?: boolean },
+  CanvasNode["kind"]
+>;
 export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
 
 export type CanvasResizeDirection = "horizontal" | "vertical" | "both";

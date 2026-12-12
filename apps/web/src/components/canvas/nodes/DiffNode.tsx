@@ -12,13 +12,16 @@ import {
 } from "lucide-react";
 import { memo, useState } from "react";
 
-import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
+import {
+  rewindFileRestore,
+  turnDiffSections,
+} from "@t3tools/client-runtime/state/thread-repositories";
 import { useEnvironmentThread } from "~/state/threads";
 import { requestConfirmDialog } from "~/confirmDialog";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
-import { useCheckpointDiff } from "~/state/queries";
+import { readCheckpointDiff, useCheckpointDiff } from "~/state/queries";
 
 import {
   canvasSliceKey,
@@ -287,24 +290,24 @@ function DiffVersion({
 }
 
 export const DiffNode = memo(function DiffNode({
-  data: { card },
+  data: { card, hasHeight },
   selected,
-  height,
 }: NodeProps<FlowCanvasNode>) {
   const canvas = useCanvas();
   const gt = useGT();
-  const hasHeight = height !== undefined;
   const [inspected, setInspected] = useState<number>();
   const [restoring, setRestoring] = useState(false);
   const versions = card.diffVersions ?? [];
   const active = card.activeDiffVersion ?? versions.at(-1)?.version;
   const version = versions.find((entry) => entry.version === (inspected ?? active));
   const historical = version !== undefined && version.version !== active;
-  const owner =
-    historical && canvas.canRollback
-      ? diffThreadId(canvas.artifactEdgesById.get(card.id) ?? [], card, version)
-      : undefined;
-  const backing = useEnvironmentThread(canvas.environmentId, owner ?? null);
+  const owner = version
+    ? diffThreadId(canvas.artifactEdgesById.get(card.id) ?? [], card, version)
+    : undefined;
+  const backing = useEnvironmentThread(
+    canvas.environmentId,
+    historical && canvas.canRollback ? (owner ?? null) : null,
+  );
   const projection = backing.data._tag === "Some" ? backing.data.value : undefined;
   const canRestore =
     projection?.thread.worktreePath &&
@@ -320,6 +323,20 @@ export const DiffNode = memo(function DiffNode({
       label={card.title ?? <T>Diff</T>}
       nodeId={card.id}
       kind="diff"
+      copyText={
+        version && owner
+          ? async () => {
+              const data = await readCheckpointDiff({
+                environmentId: canvas.environmentId,
+                threadId: owner,
+                ...canvasDiffRange(version),
+              });
+              return turnDiffSections(data, "")
+                .map((section) => section.diff)
+                .join("\n");
+            }
+          : undefined
+      }
       selected={selected || canvas.selectedSlices.some(({ nodeId }) => nodeId === card.id)}
       explicitHeight={hasHeight}
       input

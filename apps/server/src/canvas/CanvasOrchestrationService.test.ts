@@ -936,7 +936,9 @@ describe("CanvasOrchestrationService", () => {
       expect(result.nodes.find(({ kind }) => kind === "response")?.markdown).toBe(text);
       const images = result.nodes.filter(({ kind }) => kind === "image");
       expect(images).toHaveLength(2);
-      expect(new Set(images.map((image) => image.position.y)).size).toBe(2);
+      expect(new Set(images.map((image) => image.position.x)).size).toBe(2);
+      expect(images[0]?.position.y).toBeGreaterThan(prompt.position.y);
+      expect(images[1]?.position.y).toBe(images[0]?.position.y);
       expect(result.edges.map(({ sourceNodeId }) => sourceNodeId)).toEqual([
         prompt.id,
         prompt.id,

@@ -66,3 +66,32 @@ export function canResumeCanvasThread(
         source.latestRunId),
   );
 }
+
+export const CARD_WIDTH = 384;
+type CardBox = CanvasNode["position"] & { width: number; height: number };
+
+export function placeCanvasCard(
+  start: CanvasNode["position"],
+  occupied: readonly CardBox[],
+  height = 360,
+) {
+  const gap = 48;
+  let { x, y } = start;
+  for (const box of [...occupied].sort((a, b) => a.x - b.x)) {
+    if (y >= box.y + box.height + gap || y + height + gap <= box.y) continue;
+    if (x >= box.x + box.width + gap || x + CARD_WIDTH + gap <= box.x) continue;
+    x = box.x + box.width + gap;
+  }
+  return { x, y };
+}
+
+export function placeCanvasChild(parents: readonly CardBox[], occupied: readonly CardBox[]) {
+  return placeCanvasCard(
+    {
+      x: Math.min(...parents.map((box) => box.x)),
+      y: Math.max(...parents.map((box) => box.y + box.height)) + 112,
+    },
+    occupied,
+    420,
+  );
+}

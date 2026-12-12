@@ -18,7 +18,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   variant = "outline",
   className,
 }: {
-  text: string;
+  text: string | (() => Promise<string>);
   label?: string;
   icon?: LucideIcon;
   extraFlavors?: Readonly<Record<string, string>>;
@@ -41,7 +41,13 @@ export const MessageCopyButton = memo(function MessageCopyButton({
         <Button
           aria-label={label}
           disabled={isCopied}
-          onClick={() => copyToClipboard(text)}
+          onClick={() => {
+            if (typeof text === "string") return copyToClipboard(text);
+            void text().then(
+              (value) => copyToClipboard(value),
+              (error) => showAnchoredCopyErrorToast(ref, error),
+            );
+          }}
           ref={ref}
           type="button"
           size={size}

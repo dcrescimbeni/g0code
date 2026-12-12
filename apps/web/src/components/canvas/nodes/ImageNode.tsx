@@ -17,14 +17,12 @@ import { CanvasCard } from "./CanvasCard";
 import { TuckedPromptChips } from "./TuckedPromptChips";
 
 export const ImageNode = memo(function ImageNode({
-  data: { card },
+  data: { card, hasHeight },
   selected,
-  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
   const fileInput = useRef<HTMLInputElement>(null);
-  const hasHeight = height !== undefined;
   const asset = useAssetUrlState(
     canvas.environmentId,
     card.imageAttachmentId ? { _tag: "attachment", attachmentId: card.imageAttachmentId } : null,

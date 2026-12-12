@@ -444,6 +444,7 @@ export const CanvasRunPromptResult = Schema.Struct({
 export type CanvasRunPromptResult = typeof CanvasRunPromptResult.Type;
 
 export const CanvasRunPromptInput = Schema.Struct({
+  responsePosition: Schema.optionalKey(CanvasPosition),
   canvasId: CanvasId,
   promptNodeId: CanvasNodeId,
   promptText: Schema.optionalKey(Schema.String),

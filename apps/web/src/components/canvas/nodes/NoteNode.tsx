@@ -15,9 +15,8 @@ import { CanvasCard } from "./CanvasCard";
 import { CanvasMarkdown } from "./CanvasMarkdown";
 
 export const NoteNode = memo(function NoteNode({
-  data: { card, autoEdit },
+  data: { card, autoEdit, hasHeight },
   selected,
-  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
@@ -47,6 +46,9 @@ export const NoteNode = memo(function NoteNode({
 
   return (
     <CanvasCard
+      copyText={[draft?.title ?? card.title, draft?.markdown ?? card.markdown]
+        .filter(Boolean)
+        .join("\n\n")}
       label={
         <span className="flex items-center gap-1.5">
           <StickyNoteIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -58,7 +60,7 @@ export const NoteNode = memo(function NoteNode({
       nodeId={card.id}
       kind="note"
       selected={selected || hasSelection}
-      explicitHeight={height !== undefined}
+      explicitHeight={hasHeight}
       contextSource
       actions={
         editing ? (
@@ -111,7 +113,7 @@ export const NoteNode = memo(function NoteNode({
           className={cn(
             // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves editing and scrolling to the note.
             "nodrag nopan nowheel space-y-2 overflow-auto p-3",
-            height !== undefined && "min-h-0 flex-1",
+            hasHeight && "min-h-0 flex-1",
           )}
         >
           <Input
@@ -141,7 +143,7 @@ export const NoteNode = memo(function NoteNode({
           )}
         </div>
       ) : (
-        <CanvasMarkdown card={card} hasHeight={height !== undefined} />
+        <CanvasMarkdown card={card} hasHeight={hasHeight} />
       )}
     </CanvasCard>
   );

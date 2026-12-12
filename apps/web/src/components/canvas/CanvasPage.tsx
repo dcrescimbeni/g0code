@@ -1,5 +1,10 @@
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
-import { isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
+import {
+  CARD_WIDTH,
+  isCanvasNodeVisible,
+  placeCanvasCard,
+  placeCanvasChild,
+} from "@t3tools/shared/canvasGraph";
 import { useAtomValue } from "@effect/atom-react";
 import {
   squashAtomCommandFailure,
@@ -87,10 +92,8 @@ import {
 import {
   bundleCanvasSlices,
   CANVAS_SLICE_DRAG_TYPE,
-  CARD_WIDTH,
   makeCanvasNode,
   makeContextEdge,
-  placeCanvasCard,
   wholeCard,
   type CanvasSlice,
 } from "./canvasGraph";
@@ -355,7 +358,12 @@ function CanvasSurface({
     id: card.id,
     type: card.kind,
     // React Flow hides unmeasured cards, so their editors cannot take focus yet.
-    data: { card, autoEdit: card.id === newEditorId && !!nodeViews.get(card.id)?.measured },
+    data: {
+      card,
+      // React Flow also passes measured heights to node components, even on auto-sized cards.
+      hasHeight: (nodeViews.get(card.id)?.height ?? card.height) !== undefined,
+      autoEdit: card.id === newEditorId && !!nodeViews.get(card.id)?.measured,
+    },
     position: card.position,
     width: card.width ?? CARD_WIDTH,
     ...(card.height !== undefined ? { height: card.height } : {}),
@@ -526,6 +534,7 @@ function CanvasSurface({
   const occupied = () =>
     flow.getNodes().map(({ id, position, measured, width, height }) => ({
       ...position,
+      id,
       width: measured?.width ?? width ?? CARD_WIDTH,
       height: measured?.height ?? height ?? flow.getInternalNode(id)?.measured.height ?? 360,
     }));
@@ -772,24 +781,11 @@ function CanvasSurface({
 
   const pullSlices = useStableCallback(
     async (context: readonly CanvasSlice[], generate = false) => {
-      const sources = context.flatMap(({ nodeId }) => {
-        const node = flow.getNode(nodeId);
-        return node ? [node] : [];
-      });
-      if (sources.length === 0) return false;
-      const position = placeCanvasCard(
-        {
-          x:
-            Math.max(
-              ...sources.map(
-                (node) => node.position.x + (node.measured?.width ?? node.width ?? CARD_WIDTH),
-              ),
-            ) + 176,
-          y: Math.min(...sources.map((node) => node.position.y)),
-        },
-        occupied(),
-        generate ? "down" : "right",
-      );
+      const boxes = occupied();
+      const ids = new Set<string>(context.map((slice) => slice.nodeId));
+      const sources = boxes.filter((box) => ids.has(box.id));
+      if (!sources.length) return false;
+      const position = placeCanvasChild(sources, boxes);
       const saved = await addPrompt(position, context, generate);
       if (saved)
         setSlices((current) =>
@@ -910,11 +906,14 @@ function CanvasSurface({
     async (promptNodeId: CanvasNodeId, promptText: string, modelSelection: ModelSelection) => {
       await promptSaves.current.get(promptNodeId);
       await flushLayout();
+      const boxes = occupied();
+      const prompt = boxes.find((box) => box.id === promptNodeId);
       const result = await dispatch({
         environmentId,
         input: {
           canvasId: board.id,
           promptNodeId,
+          ...(prompt && { responsePosition: placeCanvasChild([prompt], boxes) }),
           promptText,
           modelSelection,
           ...(projectSettings.defaultRuntimeMode
@@ -978,7 +977,7 @@ function CanvasSurface({
               target && imageNodes.length === 0
                 ? target
                 : makeCanvasNode(board.id, "image", placeCanvasCard(position, boxes));
-            boxes.push({ ...base.position, width: CARD_WIDTH, height: 408 });
+            boxes.push({ id: base.id, ...base.position, width: CARD_WIDTH, height: 408 });
             imageNodes.push({
               ...base,
               updatedAt: new Date().toISOString(),

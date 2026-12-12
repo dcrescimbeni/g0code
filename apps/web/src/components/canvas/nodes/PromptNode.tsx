@@ -94,9 +94,8 @@ function imagePicker(
 }
 
 export const PromptNode = memo(function PromptNode({
-  data: { card, autoEdit },
+  data: { card, autoEdit, hasHeight },
   selected,
-  height,
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const messages = useMessages();
@@ -131,7 +130,6 @@ export const PromptNode = memo(function PromptNode({
   const slashCommands = activeEntry?.snapshot
     ? resolveProviderSlashCommandsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
     : EMPTY_SLASH_COMMANDS;
-  const hasHeight = height !== undefined;
   const source = imagePrompt
     ? undefined
     : hotResumeSource(
@@ -212,6 +210,7 @@ export const PromptNode = memo(function PromptNode({
 
   return (
     <CanvasCard
+      copyText={prompt}
       label={<Badge variant="outline">{imagePrompt ? <T>Image prompt</T> : <T>Prompt</T>}</Badge>}
       actions={
         card.imageAspectRatio ? (

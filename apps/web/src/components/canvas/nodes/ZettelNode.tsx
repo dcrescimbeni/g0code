@@ -14,13 +14,11 @@ import { wholeCard } from "../canvasGraph";
 import { CanvasCard } from "./CanvasCard";
 
 export const ZettelNode = memo(function ZettelNode({
-  data: { card },
+  data: { card, hasHeight },
   selected,
-  height,
 }: NodeProps<FlowCanvasNode>) {
   const canvas = useCanvas();
   const gt = useGT();
-  const hasHeight = height !== undefined;
   const [draft, setDraft] = useState<string>();
   const [expanding, setExpanding] = useState(false);
   const count = card.zettelChildNodeIds?.length ?? 0;
@@ -45,6 +43,9 @@ export const ZettelNode = memo(function ZettelNode({
   return (
     <div className={cn(hasHeight && "h-full")} onDoubleClick={expandOnDoubleClick}>
       <CanvasCard
+        copyText={[draft ?? title, card.zettelSummary, card.zettelReferencedFiles?.join("\n")]
+          .filter(Boolean)
+          .join("\n\n")}
         label={
           canvas.canEdit ? (
             <div className="flex items-center gap-1">

@@ -1,14 +1,8 @@
-import { hotResumeSource } from "@t3tools/shared/canvasGraph";
+import { hotResumeSource, placeCanvasCard, placeCanvasChild } from "@t3tools/shared/canvasGraph";
 import { CanvasId, RunId, ThreadId, type CanvasNode } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  bundleCanvasSlices,
-  makeCanvasNode,
-  makeContextEdge,
-  placeCanvasCard,
-  wholeCard,
-} from "./canvasGraph";
+import { bundleCanvasSlices, makeCanvasNode, makeContextEdge, wholeCard } from "./canvasGraph";
 
 const canvasId = CanvasId.make("test-canvas");
 const position = { x: 0, y: 0 };
@@ -126,5 +120,12 @@ describe("canvas context", () => {
         { x: 1_100, y: 200, width: 384, height: 300 },
       ]),
     ).toEqual({ x: 1_532, y: 45 });
+    const parent = { x: 30, y: 20, width: 500, height: 640 };
+    const child = placeCanvasChild([parent], [parent]);
+    expect(child.x).toBe(parent.x);
+    expect(child.y).toBeGreaterThan(parent.y + parent.height);
+    const sibling = placeCanvasChild([parent], [{ ...child, width: 510, height: 260 }, parent]);
+    expect(sibling.y).toBe(child.y);
+    expect(sibling.x).toBeGreaterThan(child.x + 510);
   });
 });
