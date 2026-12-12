@@ -261,26 +261,36 @@ export const PromptNode = memo(function PromptNode({
       >
         {incoming.length > 0 && (
           <ul className="flex shrink-0 flex-wrap gap-1">
-            {incoming.map((edge) => (
-              <li
-                key={edge.id}
-                className="flex max-w-full items-center gap-1 rounded-md bg-muted px-2 text-xs"
-              >
-                <span className="truncate">
-                  {selectorLabel(edge.selector, canvas.nodesById.get(edge.sourceNodeId))}
-                </span>
-                {canvas.canEdit && (
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    aria-label={gt`Remove context wire`}
-                    onClick={() => canvas.deleteEdge(edge)}
-                  >
-                    <XIcon />
-                  </Button>
-                )}
-              </li>
-            ))}
+            {incoming.map((edge) => {
+              const source = canvas.nodesById.get(edge.sourceNodeId);
+              const slicedNote =
+                source?.kind === "note" &&
+                (edge.selector?.kind === "markdown_blocks" ||
+                  edge.selector?.kind === "markdown_span");
+              return (
+                <li
+                  key={edge.id}
+                  className="flex max-w-full items-center gap-1 rounded-md bg-muted px-2 text-xs"
+                >
+                  <span className="truncate">{selectorLabel(edge.selector, source)}</span>
+                  {slicedNote && (
+                    <span className="max-w-1/2 truncate border-l border-border pl-1 text-muted-foreground">
+                      {source.title || gt`Untitled note`}
+                    </span>
+                  )}
+                  {canvas.canEdit && (
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={gt`Remove context wire`}
+                      onClick={() => canvas.deleteEdge(edge)}
+                    >
+                      <XIcon />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
         {showEditor ? (

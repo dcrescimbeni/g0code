@@ -23300,6 +23300,7 @@
   "cd952471dc434651": ["Seleccionar la imagen ", ["name"]],
   "0fb7d77d920191f9": "Subir",
   "5ed8dee5d0dc0a58": "Generar",
+  "f3daf6414f27aed7": "Pasar a una instrucción",
   "912412d8a780bc38": "Comprobando el contexto…",
   "3177a863dfa6c81b": "Reanudar la sesión",
   "fc3b7d0c33293d22": "Nueva sesión con contexto seleccionado",
@@ -23355,5 +23356,14 @@
   "92b36a319b8bbd15": "Prompt de imagen",
   "1faae21610fd7618": "Generando…",
   "f1b20923096a555b": "Volver a generar",
+  "16062ac4bcd9ab9e": "Nota",
+  "6702f7aab5b10522": "Nota sin título",
+  "4efa358c5fd6b9c5": ["Nota: ", ["title"]],
+  "ccf19e7ca15853d9": "Nota vacía",
+  "cce49a6819116ac9": "Editar nota",
+  "6eef8b0f32d6e512": "Título de la nota",
+  "1de3e8864439227d": "Texto de la nota",
+  "79d5b51d30e1b7ba": "Escribe o pega Markdown…",
+  "36672c24a3c73f24": "Al guardar se eliminan los fragmentos de esta nota. Vuelve a seleccionarlos después de guardar. Las conexiones a la nota completa se conservan.",
   "f908931cadd4872c": "Relación de aspecto"
 }

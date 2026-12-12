@@ -24947,6 +24947,7 @@
   "cd952471dc434651": ["Wybierz obraz ", ["name"]],
   "0fb7d77d920191f9": "Prześlij",
   "5ed8dee5d0dc0a58": "Generuj",
+  "f3daf6414f27aed7": "Dodaj do polecenia",
   "912412d8a780bc38": "Sprawdzanie kontekstu…",
   "3177a863dfa6c81b": "Wznów sesję",
   "fc3b7d0c33293d22": "Nowa sesja z wybranym kontekstem",
@@ -25003,5 +25004,14 @@
   "92b36a319b8bbd15": "Prompt obrazu",
   "1faae21610fd7618": "Generowanie…",
   "f1b20923096a555b": "Wygeneruj ponownie",
+  "16062ac4bcd9ab9e": "Notatka",
+  "6702f7aab5b10522": "Notatka bez tytułu",
+  "4efa358c5fd6b9c5": ["Notatka: ", ["title"]],
+  "ccf19e7ca15853d9": "Pusta notatka",
+  "cce49a6819116ac9": "Edytuj notatkę",
+  "6eef8b0f32d6e512": "Tytuł notatki",
+  "1de3e8864439227d": "Treść notatki",
+  "79d5b51d30e1b7ba": "Napisz lub wklej tekst w formacie Markdown…",
+  "36672c24a3c73f24": "Zapisanie usunie wybrane fragmenty tej notatki. Wybierz je ponownie po zapisaniu. Połączenia z całą notatką pozostaną bez zmian.",
   "f908931cadd4872c": "Proporcje"
 }

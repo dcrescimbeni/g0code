@@ -677,6 +677,73 @@ describe("CanvasOrchestrationService", () => {
     }).pipe(Effect.provide(fixture.layer));
   });
 
+  it.effect("scopes note slices until the body changes and keeps whole-note wires current", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const note = {
+        ...card(canvasId, "note", ""),
+        kind: "note",
+        title: "Draft",
+        markdown: "## Start\n\nFirst paragraph.\n\n## End\n\nOnly the selected words here.",
+      } satisfies CanvasNode;
+      const scoped = card(canvasId, "scoped", "Compare these passages");
+      const whole = card(canvasId, "whole", "Read it all");
+      const section = pull(canvasId, note.id, scoped.id, {
+        kind: "markdown_blocks",
+        blockIds: ["h2-0", "p-1"],
+      });
+      const span = {
+        ...pull(canvasId, note.id, scoped.id, {
+          kind: "markdown_span",
+          blockId: "p-3",
+          selectedText: "selected words",
+          headingTrail: ["End"],
+        }),
+        id: CanvasEdgeId.make("span"),
+      };
+      const full = pull(canvasId, note.id, whole.id, { kind: "whole_card" });
+      yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [note, scoped, whole],
+        upsertEdges: [section, span, full],
+      });
+      const renamed = {
+        ...note,
+        title: "Notes",
+        position: { x: 80, y: 20 },
+        width: 432,
+        height: 260,
+      };
+      yield* service.saveGraph({ canvasId, upsertNodes: [renamed] });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: scoped.id, modelSelection });
+      yield* settle(service, run);
+      const packet = fixture.launches[0]?.initialMessage?.text;
+      expect(packet).toContain("## Start");
+      expect(packet).toContain("First paragraph.");
+      expect(packet).not.toContain("## End");
+      expect(packet).toContain("<breadcrumb>Notes &gt; End</breadcrumb>");
+      expect(packet).toContain("selected words");
+      expect(packet).not.toContain("Only the selected words here.");
+
+      const edited = yield* service.saveGraph({
+        canvasId,
+        upsertNodes: [{ ...renamed, markdown: "New opening.\n\n" + note.markdown }],
+        upsertEdges: [section],
+      });
+      expect(edited.edges.filter(({ sourceNodeId }) => sourceNodeId === note.id)).toEqual([full]);
+      expect(edited.nodes.find(({ id }) => id === note.id)?.parsedBlocks?.[0]?.markdown).toBe(
+        "New opening.",
+      );
+      const next = yield* service.runPrompt({ canvasId, promptNodeId: whole.id, modelSelection });
+      yield* settle(service, next);
+      expect(fixture.launches[1]?.initialMessage?.text).toContain("New opening.");
+      expect(fixture.launches[1]?.initialMessage?.text).toContain("Only the selected words here.");
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect("keeps generated images on the board and sends them as independent references", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {
@@ -784,7 +851,7 @@ describe("CanvasOrchestrationService", () => {
     }).pipe(Effect.provide(fixture.layer));
   });
 
-  it.effect("preserves uploaded cards and sends a separate image attachment on each turn", () => {
+  it.effect("sends note context with an independent image attachment per turn", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {
       const service = yield* Canvas.CanvasOrchestrationService;
@@ -804,19 +871,33 @@ describe("CanvasOrchestrationService", () => {
         imageAttachmentId: uploadedId,
         imageName: "mockup.png",
       } satisfies CanvasNode;
+      const note = {
+        ...card(canvasId, "note", "", -420),
+        kind: "note",
+        title: "Design brief",
+        markdown: "Keep the **green** header.",
+      } satisfies CanvasNode;
       const first = card(canvasId, "first", "Compare the mockup", 420);
       const second = card(canvasId, "second", "Describe the mockup", 420);
       const saved = yield* service.saveGraph({
         canvasId,
-        upsertNodes: [image, first, second],
-        upsertEdges: [pull(canvasId, image.id, first.id), pull(canvasId, image.id, second.id)],
+        upsertNodes: [image, note, first, second],
+        upsertEdges: [
+          pull(canvasId, image.id, first.id),
+          pull(canvasId, image.id, second.id),
+          pull(canvasId, note.id, first.id),
+        ],
       });
       const savedImageId = saved.nodes.find(({ id }) => id === image.id)?.imageAttachmentId;
       expect(savedImageId).toBeDefined();
       expect(savedImageId).not.toBe(uploadedId);
       yield* fs.remove(uploadedPath);
       for (const prompt of [first, second]) {
-        const run = yield* service.runPrompt({ canvasId, promptNodeId: prompt.id, modelSelection });
+        const run = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
         expect(run.dispatchMode).toBe("FRESH_SCOPED_SESSION");
         yield* settle(service, run);
       }
@@ -829,9 +910,15 @@ describe("CanvasOrchestrationService", () => {
       ]);
       expect(attachments[0]?.id).not.toBe(attachments[1]?.id);
       expect(attachments[0]?.id).not.toBe(savedImageId);
-      expect(fixture.launches[0]?.initialMessage?.text).toContain(
-        "<caption_or_filename>mockup.png</caption_or_filename>",
+      const packet = fixture.launches[0]?.initialMessage?.text;
+      expect(packet).toContain(
+        '<canvas_context>\n  <slice index="1" source_card="note" scope="whole_card">',
       );
+      expect(packet).toContain("<breadcrumb>Design brief</breadcrumb>");
+      expect(packet).toContain(note.markdown);
+      expect(packet).toContain('<slice index="2" source_card="image" scope="image">');
+      expect(packet).toContain("<caption_or_filename>mockup.png</caption_or_filename>");
+      expect(packet).toContain("User Prompt: Compare the mockup");
     }).pipe(Effect.provide(fixture.layer));
   });
 });

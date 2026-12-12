@@ -23149,6 +23149,7 @@
   "cd952471dc434651": ["Välj bilden ", ["name"]],
   "0fb7d77d920191f9": "Ladda upp",
   "5ed8dee5d0dc0a58": "Generera",
+  "f3daf6414f27aed7": "Lägg till i en prompt",
   "912412d8a780bc38": "Kontrollerar kontexten…",
   "3177a863dfa6c81b": "Återuppta sessionen",
   "fc3b7d0c33293d22": "Ny session med vald kontext",
@@ -23204,5 +23205,14 @@
   "92b36a319b8bbd15": "Bildprompt",
   "1faae21610fd7618": "Genererar…",
   "f1b20923096a555b": "Generera igen",
+  "16062ac4bcd9ab9e": "Anteckning",
+  "6702f7aab5b10522": "Namnlös anteckning",
+  "4efa358c5fd6b9c5": ["Anteckning: ", ["title"]],
+  "ccf19e7ca15853d9": "Tom anteckning",
+  "cce49a6819116ac9": "Redigera anteckning",
+  "6eef8b0f32d6e512": "Anteckningens rubrik",
+  "1de3e8864439227d": "Anteckningens text",
+  "79d5b51d30e1b7ba": "Skriv eller klistra in Markdown…",
+  "36672c24a3c73f24": "När du sparar tas utdragen ur anteckningen bort. Välj dem igen när du har sparat. Kopplingar till hela anteckningen finns kvar.",
   "f908931cadd4872c": "Bildförhållande"
 }

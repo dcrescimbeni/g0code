@@ -23419,6 +23419,7 @@
   "cd952471dc434651": ["Sélectionner l’image ", ["name"]],
   "0fb7d77d920191f9": "Importer",
   "5ed8dee5d0dc0a58": "Générer",
+  "f3daf6414f27aed7": "Insérer dans une instruction",
   "912412d8a780bc38": "Vérification du contexte…",
   "3177a863dfa6c81b": "Reprendre la session",
   "fc3b7d0c33293d22": "Nouvelle session avec contexte sélectionné",
@@ -23474,5 +23475,14 @@
   "92b36a319b8bbd15": "Prompt d’image",
   "1faae21610fd7618": "Génération…",
   "f1b20923096a555b": "Regénérer",
+  "16062ac4bcd9ab9e": "Note",
+  "6702f7aab5b10522": "Note sans titre",
+  "4efa358c5fd6b9c5": ["Note : ", ["title"]],
+  "ccf19e7ca15853d9": "Note vide",
+  "cce49a6819116ac9": "Modifier la note",
+  "6eef8b0f32d6e512": "Titre de la note",
+  "1de3e8864439227d": "Texte de la note",
+  "79d5b51d30e1b7ba": "Écrire ou coller du Markdown…",
+  "36672c24a3c73f24": "L’enregistrement supprime les extraits de cette note. Sélectionnez-les à nouveau après avoir enregistré. Les liens vers la note entière sont conservés.",
   "f908931cadd4872c": "Format d’image"
 }

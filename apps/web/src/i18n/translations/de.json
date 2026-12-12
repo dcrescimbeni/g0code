@@ -23379,6 +23379,7 @@
   "cd952471dc434651": ["Bild ", ["name"], " auswählen"],
   "0fb7d77d920191f9": "Hochladen",
   "5ed8dee5d0dc0a58": "Generieren",
+  "f3daf6414f27aed7": "In Prompt übernehmen",
   "912412d8a780bc38": "Kontext wird geprüft…",
   "3177a863dfa6c81b": "Sitzung fortsetzen",
   "fc3b7d0c33293d22": "Neue Sitzung mit gewähltem Kontext",
@@ -23434,5 +23435,14 @@
   "92b36a319b8bbd15": "Bildprompt",
   "1faae21610fd7618": "Wird generiert…",
   "f1b20923096a555b": "Erneut generieren",
+  "16062ac4bcd9ab9e": "Notiz",
+  "6702f7aab5b10522": "Unbenannte Notiz",
+  "4efa358c5fd6b9c5": ["Notiz: ", ["title"]],
+  "ccf19e7ca15853d9": "Leere Notiz",
+  "cce49a6819116ac9": "Notiz bearbeiten",
+  "6eef8b0f32d6e512": "Notiztitel",
+  "1de3e8864439227d": "Notiztext",
+  "79d5b51d30e1b7ba": "Markdown schreiben oder einfügen…",
+  "36672c24a3c73f24": "Beim Speichern werden die Ausschnitte dieser Notiz entfernt. Wähle sie danach erneut aus. Verbindungen zur gesamten Notiz bleiben erhalten.",
   "f908931cadd4872c": "Seitenverhältnis"
 }

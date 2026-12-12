@@ -131,10 +131,7 @@ export function contextSlices(
   patch?: string,
 ) {
   const selector = edge.selector ?? { kind: "whole_card" };
-  const prompts =
-    source.kind === "note"
-      ? [source.title, source.sourceUrl]
-      : promptBreadcrumbTrail(snapshot, source);
+  const prompts = source.kind === "note" ? [source.title] : promptBreadcrumbTrail(snapshot, source);
   const activeVersion = source.diffVersions?.find(
     ({ version }) => version === source.activeDiffVersion,
   );

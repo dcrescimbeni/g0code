@@ -44,6 +44,7 @@ import {
   ImagePlusIcon,
   MaximizeIcon,
   PlusIcon,
+  StickyNoteIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -91,6 +92,7 @@ import {
 import { CanvasArrowEdge } from "./edges/CanvasArrowEdge";
 import { DiffNode } from "./nodes/DiffNode";
 import { ImageNode } from "./nodes/ImageNode";
+import { NoteNode } from "./nodes/NoteNode";
 import { PromptNode } from "./nodes/PromptNode";
 import { ResponseNode } from "./nodes/ResponseNode";
 import { ZettelNode } from "./nodes/ZettelNode";
@@ -99,6 +101,7 @@ import "./canvas.css";
 
 const NODE_TYPES = {
   prompt: PromptNode,
+  note: NoteNode,
   image: ImageNode,
   response: ResponseNode,
   diff: DiffNode,
@@ -106,7 +109,13 @@ const NODE_TYPES = {
 } satisfies NodeTypes;
 const EDGE_TYPES = { canvasArrow: CanvasArrowEdge } satisfies EdgeTypes;
 const DELETE_KEYS = ["Backspace", "Delete"];
-const ARROW_MARKER = { type: MarkerType.ArrowClosed, width: 16, height: 16 };
+const CONTEXT_MARKER = { type: MarkerType.Arrow, width: 28, height: 28, color: "context-stroke" };
+const OUTPUT_MARKER = {
+  type: MarkerType.ArrowClosed,
+  width: 18,
+  height: 18,
+  color: "context-stroke",
+};
 const HIDDEN_ATTRIBUTION = { hideAttribution: true };
 const LAYOUT_SAVE_DELAY = 160;
 
@@ -370,7 +379,7 @@ function CanvasSurface({
       target: edge.targetNodeId,
       sourceHandle: edge.edgeKind === "changes" ? "changes-out" : (edge.sourceHandle ?? null),
       targetHandle: edge.edgeKind === "changes" ? "changes-in" : (edge.targetHandle ?? null),
-      markerEnd: ARROW_MARKER,
+      markerEnd: edge.edgeKind === "context" ? CONTEXT_MARKER : OUTPUT_MARKER,
       data: { edge },
       selected: selectedEdges.has(edge.id),
     }));
@@ -727,14 +736,31 @@ function CanvasSurface({
       : { x: 120, y: 180 };
   });
 
-  const addImage = useStableCallback(async () => {
+  const addCard = useStableCallback(async (kind: "note" | "image", markdown: string = "") => {
     if (!canEdit) return;
     const center = viewportCenter();
     const position = placeCanvasCard(
       { x: center.x - CARD_WIDTH / 2, y: center.y - 110 },
       occupied(),
     );
-    await saveVisibleCard(makeCanvasNode(board.id, "image", position));
+    const card = makeCanvasNode(board.id, kind, position);
+    if (!markdown) setNewEditorId(card.id);
+    await saveVisibleCard(kind === "note" ? { ...card, markdown } : card);
+  });
+
+  const saveNote = useStableCallback(async (id: CanvasNodeId, title: string, markdown: string) => {
+    const node = nodesById.get(id);
+    if (!canEdit || node?.kind !== "note") return false;
+    const saved = await flushLayout({
+      ...node,
+      title: title.trim(),
+      markdown,
+      updatedAt: new Date().toISOString(),
+    });
+    if (saved && node.markdown !== markdown) {
+      setSlices((current) => current.filter(({ nodeId }) => nodeId !== id));
+    }
+    return saved;
   });
 
   const addPrompt = useStableCallback(
@@ -984,26 +1010,35 @@ function CanvasSurface({
     },
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receives image paste events anywhere in the active canvas window unless an editor owns the paste
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receive board paste events unless an editor or dialog owns the paste
   useEffect(() => {
     const owner = surface.current?.ownerDocument;
     if (!owner) return;
     const paste = (event: ClipboardEvent) => {
-      if (!canEdit || !canUpload || event.defaultPrevented) return;
+      if (!canEdit || event.defaultPrevented || !event.clipboardData) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
-        target.closest("textarea, input, [contenteditable=true], [role=dialog]")
+        (target.isContentEditable ||
+          target.closest("textarea, input, dialog, [role=dialog], [role=alertdialog]"))
       )
         return;
-      const files = [...(event.clipboardData?.files ?? [])].filter(isImage);
-      if (files.length === 0) return;
+      const files = [...event.clipboardData.files].filter(isImage);
+      if (files.length > 0) {
+        if (!canUpload) return;
+        event.preventDefault();
+        void uploadImages(files, viewportCenter());
+        return;
+      }
+      const markdown =
+        event.clipboardData.getData("text/markdown") || event.clipboardData.getData("text/plain");
+      if (!markdown.trim()) return;
       event.preventDefault();
-      void uploadImages(files, viewportCenter());
+      void addCard("note", markdown);
     };
     owner.addEventListener("paste", paste);
     return () => owner.removeEventListener("paste", paste);
-  }, [canEdit, canUpload, uploadImages, viewportCenter]);
+  }, [canEdit, canUpload, uploadImages, viewportCenter, addCard]);
 
   const onDrop = useStableCallback((event: DragEvent) => {
     if (!canEdit) return;
@@ -1097,6 +1132,7 @@ function CanvasSurface({
         pullSlices,
         deleteNode,
         deleteEdge,
+        saveNote,
         savePrompt,
         runPrompt,
         pinTrace,
@@ -1143,8 +1179,17 @@ function CanvasSurface({
           <Button
             size="sm"
             variant="outline"
+            disabled={!canEdit}
+            onClick={() => void addCard("note")}
+          >
+            <StickyNoteIcon />
+            <T>Note</T>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             disabled={!canEdit || (!canUpload && !canRun)}
-            onClick={() => void addImage()}
+            onClick={() => void addCard("image")}
           >
             <ImagePlusIcon />
             <T>Image</T>

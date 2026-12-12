@@ -135,7 +135,6 @@ export const CanvasNode = Schema.Struct({
   collapsed: Schema.optionalKey(Schema.Boolean),
   tuckedIntoNodeId: Schema.optionalKey(CanvasNodeId),
   title: Schema.optionalKey(Schema.String),
-  sourceUrl: Schema.optionalKey(Schema.String),
   backingThreadId: Schema.optionalKey(ThreadId),
   latestRunId: Schema.optionalKey(RunId),
   latestNativeThreadRef: Schema.optionalKey(Schema.String),

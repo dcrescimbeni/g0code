@@ -74,6 +74,7 @@ export const CanvasContext = createContext<{
   pullSlices: (slices: readonly CanvasSlice[], generate?: boolean) => Promise<boolean>;
   deleteNode: (nodeId: CanvasNodeId) => void;
   deleteEdge: (edge: CanvasEdge) => void;
+  saveNote: (nodeId: CanvasNodeId, title: string, markdown: string) => Promise<boolean>;
   savePrompt: (
     nodeId: CanvasNodeId,
     changes: Pick<CanvasNode, "promptText" | "modelSelection" | "imageAspectRatio">,
@@ -107,19 +108,20 @@ export function useCanvasSelectorLabel() {
       case "markdown_blocks": {
         const count = selector.blockIds.length;
         const blocks = source?.parsedBlocks ?? parsePerforatedMarkdown(source?.markdown ?? "");
-        const first = blocks.find((block) => block.blockId === selector.blockIds[0]);
+        const index = blocks.findIndex((block) => block.blockId === selector.blockIds[0]);
+        const first = blocks[index];
         const sectionIds =
-          count > 1 && first?.type === "heading"
-            ? expandSectionBlockIds(blocks, first.blockId)
-            : [];
+          first?.type === "heading" ? expandSectionBlockIds(blocks, first.blockId) : [];
         if (
           first &&
-          count > 1 &&
           sectionIds.length === count &&
           sectionIds.every((id) => selector.blockIds.includes(id))
         ) {
           const heading = first.markdown.replace(/^#+\s+/, "").trim();
-          return gt`§ ${{ heading }} (${{ count }} blocks)`;
+          return count === 1 ? `§ ${heading}` : gt`§ ${{ heading }} (${{ count }} blocks)`;
+        }
+        if (source?.kind === "note" && count === 1 && first) {
+          return gt`Block ${{ number: index + 1 }}`;
         }
         return count === 1 ? gt`1 block` : gt`${{ count }} blocks`;
       }
@@ -132,6 +134,10 @@ export function useCanvasSelectorLabel() {
       case "diff_lines":
         return `${selector.filePath}:${selector.startLine}-${selector.endLine}`;
       default:
+        if (source?.kind === "note") {
+          const title = source.title || gt`Untitled note`;
+          return gt`Note: ${{ title }}`;
+        }
         return source?.kind === "image" && source.imageName
           ? gt`Image: ${{ name: source.imageName }}`
           : gt`Whole card`;

@@ -86,7 +86,18 @@
 }
 
 [data-canvas-surface] .react-flow__edge-path[data-canvas-edge="context"] {
-  stroke-dasharray: 5 4;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+[data-canvas-surface] .react-flow__edge-path[data-canvas-edge="spawn"] {
+  stroke: color-mix(in oklab, var(--foreground) 80%, var(--background));
+  stroke-width: 2.75;
+}
+
+[data-canvas-surface] .react-flow__edge:is(:hover, .selected, :focus-visible) [data-canvas-edge] {
+  stroke: var(--primary);
 }
 
 [data-canvas-surface] .react-flow__edge-path[data-canvas-edge="changes"] {

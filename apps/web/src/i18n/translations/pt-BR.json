@@ -23316,6 +23316,7 @@
   "cd952471dc434651": ["Selecionar imagem ", ["name"]],
   "0fb7d77d920191f9": "Enviar",
   "5ed8dee5d0dc0a58": "Gerar",
+  "f3daf6414f27aed7": "Levar para um prompt",
   "912412d8a780bc38": "Verificando contexto…",
   "3177a863dfa6c81b": "Retomar sessão",
   "fc3b7d0c33293d22": "Nova sessão com contexto selecionado",
@@ -23371,5 +23372,14 @@
   "92b36a319b8bbd15": "Prompt de imagem",
   "1faae21610fd7618": "Gerando…",
   "f1b20923096a555b": "Gerar novamente",
+  "16062ac4bcd9ab9e": "Nota",
+  "6702f7aab5b10522": "Nota sem título",
+  "4efa358c5fd6b9c5": ["Nota: ", ["title"]],
+  "ccf19e7ca15853d9": "Nota vazia",
+  "cce49a6819116ac9": "Editar nota",
+  "6eef8b0f32d6e512": "Título da nota",
+  "1de3e8864439227d": "Texto da nota",
+  "79d5b51d30e1b7ba": "Escreva ou cole Markdown…",
+  "36672c24a3c73f24": "Ao salvar, os trechos desta nota serão removidos. Selecione-os novamente depois de salvar. As conexões com a nota inteira serão mantidas.",
   "f908931cadd4872c": "Proporção"
 }

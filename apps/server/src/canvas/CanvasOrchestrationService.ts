@@ -689,17 +689,12 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           if (node.kind === "note") {
             const previous = previousNodes.get(node.id);
-            if (previous?.kind === "note" && previous.markdown !== node.markdown)
-              changedNotes.add(node.id);
-            return {
-              ...node,
-              parsedBlocks:
-                previous?.kind === "note" &&
-                previous.markdown === node.markdown &&
-                previous.parsedBlocks
-                  ? previous.parsedBlocks
-                  : parsePerforatedMarkdown(node.markdown ?? ""),
-            };
+            if (previous?.kind === "note") {
+              if (previous.markdown !== node.markdown) changedNotes.add(node.id);
+              else if (previous.parsedBlocks)
+                return { ...node, parsedBlocks: previous.parsedBlocks };
+            }
+            return { ...node, parsedBlocks: parsePerforatedMarkdown(node.markdown ?? "") };
           }
           if (node.kind === "response" && node.markdown !== undefined) {
             return {
@@ -723,24 +718,20 @@ const make = Effect.gen(function* () {
           };
         }),
       );
-      // Block IDs are positional. Editing a note can make a slice point at different text.
-      const obsoleteSlices = snapshot.edges.filter(
-        ({ edgeKind, sourceNodeId, selector }) =>
-          edgeKind === "context" &&
-          changedNotes.has(sourceNodeId) &&
-          (selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span"),
-      );
+      if (changedNotes.size === 0) return yield* save({ ...input, upsertNodes });
+      // Block IDs are positional. A graph save must not reinsert stale slices after deleting them.
+      const obsolete = ({ edgeKind, sourceNodeId, selector }: CanvasEdge) =>
+        edgeKind === "context" &&
+        changedNotes.has(sourceNodeId) &&
+        (selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span");
       return yield* save({
         ...input,
         upsertNodes,
-        ...(obsoleteSlices.length > 0
-          ? {
-              deleteEdgeIds: [
-                ...(input.deleteEdgeIds ?? []),
-                ...obsoleteSlices.map(({ id }) => id),
-              ],
-            }
-          : {}),
+        upsertEdges: input.upsertEdges?.filter((edge) => !obsolete(edge)) ?? [],
+        deleteEdgeIds: [
+          ...(input.deleteEdgeIds ?? []),
+          ...snapshot.edges.filter(obsolete).map(({ id }) => id),
+        ],
       });
     }, locked),
     runPrompt: Effect.fn("CanvasOrchestrationService.runPrompt")(

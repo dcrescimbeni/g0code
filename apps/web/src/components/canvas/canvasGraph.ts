@@ -32,12 +32,6 @@ export const CARD_SIZE_LIMITS: Record<
 };
 export const CANVAS_SLICE_DRAG_TYPE = "application/x-t3-canvas-slice";
 
-export function canvasNoteSourceUrl(value: string | undefined) {
-  if (!value || !URL.canParse(value)) return undefined;
-  const url = new URL(value);
-  return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
-}
-
 export function makeCanvasNode(
   canvasId: CanvasId,
   kind: CanvasNode["kind"],

@@ -23000,6 +23000,7 @@
   "cd952471dc434651": ["Select image ", ["name"]],
   "0fb7d77d920191f9": "Upload",
   "5ed8dee5d0dc0a58": "Generate",
+  "f3daf6414f27aed7": "Pull into Prompt",
   "912412d8a780bc38": "Checking context…",
   "3177a863dfa6c81b": "Resume Hot",
   "fc3b7d0c33293d22": "Fresh Scoped",
@@ -23055,5 +23056,14 @@
   "92b36a319b8bbd15": "Image prompt",
   "1faae21610fd7618": "Generating…",
   "f1b20923096a555b": "Regenerate",
+  "16062ac4bcd9ab9e": "Note",
+  "6702f7aab5b10522": "Untitled note",
+  "4efa358c5fd6b9c5": ["Note: ", ["title"]],
+  "ccf19e7ca15853d9": "Empty note",
+  "cce49a6819116ac9": "Edit note",
+  "6eef8b0f32d6e512": "Note title",
+  "1de3e8864439227d": "Note text",
+  "79d5b51d30e1b7ba": "Write or paste Markdown…",
+  "36672c24a3c73f24": "Saving removes this note’s slices. Select them again after saving. Whole-note wires stay connected.",
   "f908931cadd4872c": "Aspect ratio"
 }
