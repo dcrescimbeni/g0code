@@ -52,7 +52,6 @@ import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -219,13 +218,15 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError((cause) => new CanvasError({ operation: "get", canvasId, cause })));
   });
 
-  const get = Effect.fn("CanvasOrchestrationService.get")(function* ({ canvasId }: CanvasGetInput) {
+  const read = Effect.fn("CanvasOrchestrationService.read")(function* ({
+    canvasId,
+  }: CanvasGetInput) {
     const snapshot = yield* load(canvasId);
     return snapshot ?? (yield* new CanvasNotFoundError({ canvasId }));
   });
 
   const publish = Effect.fn("CanvasOrchestrationService.publish")(function* (canvasId: CanvasId) {
-    const snapshot = yield* get({ canvasId });
+    const snapshot = yield* read({ canvasId });
     yield* PubSub.publish(events, { type: "snapshot", snapshot });
     return snapshot;
   });
@@ -306,78 +307,113 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const observe = Effect.fn("CanvasOrchestrationService.observe")(function* (input: {
+  type Observation = {
     canvasId: CanvasId;
     node: CanvasNode;
     edge: CanvasEdge & { toolSummary: CanvasArrowToolSummary };
-    threadId: ThreadId;
     runId: RunId;
-    afterSequence: number;
-    diffNodeId?: CanvasNodeId;
-    codeTarget?: CanvasRunPromptInput["targetCodeBlock"];
-  }) {
-    const { canvasId, node, edge, runId, threadId } = input;
+    threadId: ThreadId;
+    afterSequence?: number;
+  };
+  const observe = Effect.fn("CanvasOrchestrationService.observe")(function* (input: Observation) {
+    const { canvasId, node, edge, threadId } = input;
+    const runId =
+      input.afterSequence === undefined
+        ? yield* threads.resolveRestartRunId(threadId, input.runId)
+        : input.runId;
     const turn = makeCanvasTurn(runId);
-    const terminal = yield* Deferred.make<void>();
-    const checkpointWait = Deferred.await(terminal).pipe(Effect.andThen(Effect.sleep("3 seconds")));
     let previousMarkdown: string | undefined;
     let previousSummary: CanvasArrowToolSummary | undefined;
 
-    const consume = threads
-      .streamStoredEventsFrom({ threadId, afterSequence: input.afterSequence })
-      .pipe(
+    const saveProgress = Effect.fn("CanvasOrchestrationService.saveProgress")(function* () {
+      const markdown = turn.markdown();
+      const toolSummary = { ...turn.summary(edge.toolSummary), status: "running" as const };
+      if (
+        markdown === previousMarkdown &&
+        previousSummary &&
+        toolSummary.turnId === previousSummary.turnId &&
+        toolSummary.totalCalls === previousSummary.totalCalls &&
+        sameStrings(toolSummary.filesRead, previousSummary.filesRead) &&
+        sameStrings(toolSummary.filesEdited, previousSummary.filesEdited) &&
+        sameStrings(toolSummary.commandsRun, previousSummary.commandsRun)
+      )
+        return true;
+      previousMarkdown = markdown;
+      previousSummary = toolSummary;
+      return yield* locked(
+        Effect.gen(function* () {
+          const snapshot = yield* load(canvasId);
+          const live = snapshot?.nodes.find(({ id }) => id === node.id);
+          const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
+          if (!live || !liveEdge) return false;
+          yield* save({
+            canvasId,
+            upsertNodes: [
+              {
+                ...live,
+                markdown,
+                parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
+                updatedAt: yield* nowIso,
+              },
+            ],
+            upsertEdges: [{ ...liveEdge, toolSummary }],
+          });
+          return true;
+        }),
+      );
+    });
+
+    const consume = Effect.gen(function* () {
+      let afterSequence = input.afterSequence;
+      if (afterSequence === undefined) {
+        // Read the cursor first. Replaying an update already in the projection is idempotent.
+        afterSequence = yield* threads.getThreadEventSequence(threadId);
+        const records = yield* threads.getThreadRecords(
+          threadId,
+          ["runs", "messages", "turnItems", "providerThreads", "providerTurns"],
+          { runIds: [runId], messageRunIds: [runId], turnItemRunId: runId },
+        );
+        turn.restore(records);
+        if (!records.runs.some((run) => run.id === runId)) return;
+        if (!(yield* saveProgress()) || turn.finished) return;
+      }
+      yield* threads.streamStoredEventsFrom({ threadId, afterSequence }).pipe(
         Stream.groupedWithin(64, "120 millis"),
         Stream.runForEachWhile((batch) =>
           Effect.gen(function* () {
             let changed = false;
             for (const { event } of batch) changed = turn.apply(event) || changed;
-            // OpenCode can finish the agent turn before the background image job reports.
-            if (turn.status === "completed" && turn.generatingImages) return true;
-            if (turn.status !== "running") {
-              yield* Deferred.succeed(terminal, undefined);
-              return turn.checkpoint === undefined;
-            }
             if (!changed) return true;
-            const markdown = turn.markdown();
-            const toolSummary = turn.summary(edge.toolSummary);
-            if (
-              markdown === previousMarkdown &&
-              previousSummary &&
-              toolSummary.turnId === previousSummary.turnId &&
-              toolSummary.totalCalls === previousSummary.totalCalls &&
-              sameStrings(toolSummary.filesRead, previousSummary.filesRead) &&
-              sameStrings(toolSummary.filesEdited, previousSummary.filesEdited) &&
-              sameStrings(toolSummary.commandsRun, previousSummary.commandsRun)
-            )
-              return true;
-            previousMarkdown = markdown;
-            previousSummary = toolSummary;
-            return yield* locked(
-              Effect.gen(function* () {
-                const snapshot = yield* load(canvasId);
-                const live = snapshot?.nodes.find(({ id }) => id === node.id);
-                const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
-                if (!live || !liveEdge) return false;
-                yield* save({
-                  canvasId,
-                  upsertNodes: [
-                    {
-                      ...live,
-                      markdown,
-                      parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
-                      updatedAt: yield* nowIso,
-                    },
-                  ],
-                  upsertEdges: [{ ...liveEdge, toolSummary }],
-                });
-                return true;
-              }),
-            );
+            const present = yield* saveProgress();
+            return present && !turn.finished;
           }),
         ),
       );
-
-    const watched = yield* Effect.result(Effect.raceFirst(consume, checkpointWait));
+    });
+    const watched = yield* Effect.result(consume);
+    const captured = turn.finished
+      ? yield* threads
+          .awaitRunCheckpoint(threadId, runId)
+          .pipe(
+            Effect.mapError(
+              (cause) => new CanvasError({ operation: "awaitRunCheckpoint", canvasId, cause }),
+            ),
+          )
+      : undefined;
+    if (captured?.run) turn.apply({ type: "run.updated", payload: captured.run });
+    const checkpoint = captured?.checkpoint;
+    // The bounded event stream omits inline image bytes.
+    if (turn.needsImageOutput) {
+      const { turnItems } = yield* threads
+        .getThreadRecords(threadId, ["turnItems"], {
+          turnItemRunId: runId,
+          turnItemTypes: ["dynamic_tool"],
+        })
+        .pipe(
+          Effect.mapError((cause) => new CanvasError({ operation: "readImages", canvasId, cause })),
+        );
+      for (const payload of turnItems) turn.apply({ type: "turn-item.updated", payload });
+    }
     const generated = turn.generatedImages();
     const images = (yield* Effect.forEach(generated, (source, index) =>
       storeGeneratedImage(canvasId, runId, source, index).pipe(
@@ -393,7 +429,14 @@ const make = Effect.gen(function* () {
         const snapshot = yield* load(canvasId);
         const live = snapshot?.nodes.find(({ id }) => id === node.id);
         const liveEdge = snapshot?.edges.find(({ id }) => id === edge.id);
-        if (!snapshot || !live || !liveEdge) return;
+        if (
+          !snapshot ||
+          !live ||
+          !liveEdge ||
+          live.latestRunId !== input.runId ||
+          live.runStatus !== "running"
+        )
+          return;
         const prompt = snapshot.nodes.find(({ id }) => id === edge.sourceNodeId);
         const updatedAt = yield* nowIso;
         const missingImage =
@@ -402,8 +445,10 @@ const make = Effect.gen(function* () {
           turn.status === "running" || (turn.status === "completed" && missingImage)
             ? "failed"
             : turn.status;
+        const { pendingTarget, ...settled } = live;
         const outcome = {
-          ...live,
+          ...settled,
+          latestRunId: runId,
           runStatus: status,
           updatedAt,
           ...(turn.nativeThreadRef === undefined
@@ -413,9 +458,8 @@ const make = Effect.gen(function* () {
             ? { runError: missingImage ? "image_generation_failed" : "The canvas turn failed." }
             : {}),
         } satisfies CanvasNode;
-        const toolSummary = { ...turn.summary(edge.toolSummary), status };
+        const toolSummary = { ...turn.summary(edge.toolSummary, checkpoint), runId, status };
         const finishedEdge = { ...liveEdge, toolSummary };
-        const checkpoint = turn.checkpoint;
         const diffOrdinal =
           checkpoint?.status === "ready" && checkpoint.files.length
             ? checkpoint.appRunOrdinal
@@ -479,7 +523,7 @@ const make = Effect.gen(function* () {
         }
         if (checkpoint && diffOrdinal !== null) {
           const existing = snapshot.nodes.find(
-            ({ id, kind }) => id === input.diffNodeId && kind === "diff",
+            ({ id, kind }) => id === pendingTarget?.diffNodeId && kind === "diff",
           );
           const versions = existing?.diffVersions ?? [];
           const version = Math.max(0, ...versions.map((candidate) => candidate.version)) + 1;
@@ -530,7 +574,7 @@ const make = Effect.gen(function* () {
           });
           return;
         }
-        const target = input.codeTarget;
+        const target = pendingTarget?.codeTarget;
         const replacement =
           status === "completed" && target ? extractFirstFencedCodeBlock(markdown) : null;
         const source =
@@ -607,6 +651,50 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const watch = Effect.fn("CanvasOrchestrationService.watch")(function* (input: Observation) {
+    const { diffNodeId, codeTarget } = input.node.pendingTarget ?? {};
+    const ids = [
+      input.edge.sourceNodeId,
+      input.node.id,
+      ...(diffNodeId ? [diffNodeId] : []),
+      ...(codeTarget ? [codeTarget.responseNodeId] : []),
+    ];
+    for (const id of ids) activeArtifacts.add(id);
+    yield* observe(input).pipe(
+      Effect.interruptible,
+      Effect.ensuring(
+        Effect.sync(() => {
+          for (const id of ids) activeArtifacts.delete(id);
+        }),
+      ),
+      Effect.ignoreCause({ log: true }),
+      Effect.forkIn(scope),
+    );
+  });
+
+  const get = Effect.fn("CanvasOrchestrationService.get")(function* (input: CanvasGetInput) {
+    const snapshot = yield* read(input);
+    for (const node of snapshot.nodes) {
+      if (node.runStatus !== "running" || activeArtifacts.has(node.id)) continue;
+      const edge = snapshot.edges.find(
+        (entry) =>
+          entry.targetNodeId === node.id &&
+          entry.toolSummary?.runId === node.latestRunId &&
+          entry.toolSummary?.threadId === node.backingThreadId,
+      );
+      const summary = edge?.toolSummary;
+      if (!edge || !summary?.runId) continue;
+      yield* watch({
+        canvasId: input.canvasId,
+        node,
+        edge: { ...edge, toolSummary: summary },
+        runId: summary.runId,
+        threadId: summary.threadId,
+      });
+    }
+    return snapshot;
+  });
+
   return CanvasOrchestrationService.of({
     list: Effect.fn("CanvasOrchestrationService.list")(function* ({ projectId }) {
       const boards = yield* repo
@@ -614,12 +702,12 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError((cause) => new CanvasError({ operation: "list", cause })));
       return { boards };
     }),
-    get,
+    get: Effect.fn("CanvasOrchestrationService.open")(get, locked),
     subscribe: ({ canvasId }) =>
       Stream.unwrap(
         Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(events);
-          const snapshot = yield* get({ canvasId });
+          const snapshot = yield* locked(get({ canvasId }));
           const updates = Stream.fromSubscription(subscription).pipe(
             Stream.filter((event) =>
               event.type === "deleted"
@@ -911,6 +999,10 @@ const make = Effect.gen(function* () {
           backingThreadId: threadId,
           latestRunId: runId,
           runStatus: "running",
+          pendingTarget: {
+            ...(diffSource && { diffNodeId: diffSource.id }),
+            ...(codeTarget && { codeTarget }),
+          },
           markdown: "",
           parsedBlocks: [],
           createdAt: updatedAt,
@@ -945,25 +1037,7 @@ const make = Effect.gen(function* () {
           ],
           upsertEdges: [edge],
         });
-        for (const id of targetArtifactIds) activeArtifacts.add(id);
-        yield* observe({
-          canvasId,
-          node: response,
-          edge,
-          threadId,
-          runId,
-          afterSequence,
-          ...(diffSource ? { diffNodeId: diffSource.id } : {}),
-          ...(codeTarget ? { codeTarget } : {}),
-        }).pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              for (const id of targetArtifactIds) activeArtifacts.delete(id);
-            }),
-          ),
-          Effect.ignoreCause({ log: true }),
-          Effect.forkIn(scope),
-        );
+        yield* watch({ canvasId, node: response, edge, threadId, runId, afterSequence });
         return {
           snapshot: started,
           dispatchMode,
@@ -998,6 +1072,15 @@ const make = Effect.gen(function* () {
         const entry = node.diffVersions?.find((candidate) => candidate.version === version);
         const threadId = entry && diffThreadId(snapshot.edges, node, entry);
         if (entry && threadId) {
+          const owner = yield* threads
+            .getThreadRecords(threadId, [])
+            .pipe(
+              Effect.mapError(
+                (cause) => new CanvasError({ operation: "rollbackDiff", canvasId, cause }),
+              ),
+            );
+          if (!owner.thread.worktreePath)
+            return yield* new CanvasValidationError({ canvasId, reason: "invalid_version" });
           const commandId = CommandId.make(yield* randomUuidV4);
           const result = yield* threads
             .dispatch({

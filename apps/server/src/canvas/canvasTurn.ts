@@ -2,6 +2,7 @@ import type {
   CanvasArrowToolSummary,
   OrchestrationV2Checkpoint,
   OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadProjection,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
   RunId,
@@ -41,13 +42,16 @@ function extractShellReadFiles(command: string): ReadonlyArray<string> {
   return paths;
 }
 
+type TurnEvent = {
+  [E in OrchestrationV2DomainEvent as E["type"]]: Pick<E, "type" | "payload" | "runId">;
+}[OrchestrationV2DomainEvent["type"]];
+
 export function makeCanvasTurn(runId: RunId) {
   const assistant = new Map<string, { text: string; ordinal: number }>();
   const messageText = new Map<string, string>();
   const tools = new Map<string, OrchestrationV2TurnItem>();
   let status: TurnStatus = "running";
   let turnId: string = runId;
-  let checkpoint: OrchestrationV2Checkpoint | undefined;
   let nativeThreadRef: string | undefined;
   let providerThreadId: string | null = null;
   let rootNodeId: string | null = null;
@@ -56,8 +60,9 @@ export function makeCanvasTurn(runId: RunId) {
     get status() {
       return status;
     },
-    get checkpoint() {
-      return checkpoint;
+    get finished() {
+      // OpenCode may complete a turn before its background image job reports.
+      return status !== "running" && !(status === "completed" && this.generatingImages);
     },
     get nativeThreadRef() {
       return nativeThreadRef;
@@ -68,6 +73,12 @@ export function makeCanvasTurn(runId: RunId) {
     get generatingImages() {
       return [...tools.values()].some(
         (item) => item.type === "dynamic_tool" && item.generatedImage && item.status === "running",
+      );
+    },
+    get needsImageOutput() {
+      return [...tools.values()].some(
+        (item) =>
+          item.type === "dynamic_tool" && item.generatedImage === "output" && item.outputOmitted,
       );
     },
     generatedImages() {
@@ -94,7 +105,28 @@ export function makeCanvasTurn(runId: RunId) {
             .map(({ text }) => text)
             .join("\n\n")
         : [...messageText.values()].join("\n\n"),
-    apply(event: OrchestrationV2DomainEvent): boolean {
+    restore(
+      records: Pick<
+        OrchestrationV2ThreadProjection,
+        "runs" | "messages" | "turnItems" | "providerThreads" | "providerTurns"
+      >,
+    ) {
+      const run = records.runs.find((entry) => entry.id === runId);
+      if (!run) {
+        status = "interrupted";
+        return;
+      }
+      this.apply({ type: "run.updated", payload: run });
+      for (const payload of records.providerThreads)
+        this.apply({ type: "provider-thread.updated", payload });
+      for (const payload of records.providerTurns) {
+        if (payload.nodeId === run.rootNodeId)
+          this.apply({ type: "provider-turn.updated", payload, runId });
+      }
+      for (const payload of records.messages) this.apply({ type: "message.updated", payload });
+      for (const payload of records.turnItems) this.apply({ type: "turn-item.updated", payload });
+    },
+    apply(event: TurnEvent): boolean {
       switch (event.type) {
         case "run.updated":
           if (event.payload.id !== runId) return false;
@@ -121,10 +153,6 @@ export function makeCanvasTurn(runId: RunId) {
           if (item) assistant.set(message.id, { ...item, text: message.text });
           return true;
         }
-        case "checkpoint.captured":
-          if (event.payload.runId !== runId || event.payload.appRunOrdinal === null) return false;
-          if (!checkpoint || event.payload.files.length > 0) checkpoint = event.payload;
-          return true;
         case "turn-item.updated": {
           const item = event.payload;
           if (item.runId !== runId) return false;
@@ -152,7 +180,10 @@ export function makeCanvasTurn(runId: RunId) {
           return false;
       }
     },
-    summary(initial: CanvasArrowToolSummary): CanvasArrowToolSummary {
+    summary(
+      initial: CanvasArrowToolSummary,
+      checkpoint?: OrchestrationV2Checkpoint,
+    ): CanvasArrowToolSummary {
       const filesRead = new Set<string>();
       const filesEdited = new Set(checkpoint?.files.map(({ path }) => path));
       const commands = new Set<string>();

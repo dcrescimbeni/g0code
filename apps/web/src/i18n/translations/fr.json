@@ -23401,6 +23401,7 @@
   "5621fd6abe361db2": ["v", ["number"], " est active"],
   "06c340c646474785": ["Consulter v", ["number"]],
   "69708020bc58b0f8": ["v", ["number"]],
+  "1424e599d35ec98f": "Restaurer cette version ? Le fil reviendra aussi à cet état et vos propres modifications de fichiers seront annulées.",
   "0deeaa8357175067": "Restauration en cours…",
   "477595d60e870dd7": ["Restaurer v", ["number"]],
   "1e8263019859c06d": "Ajouter les lignes",

@@ -22982,6 +22982,7 @@
   "5621fd6abe361db2": ["v", ["number"], " is active"],
   "06c340c646474785": ["Inspect v", ["number"]],
   "69708020bc58b0f8": ["v", ["number"]],
+  "1424e599d35ec98f": "Restore this version? This also rewinds the thread and undoes your own file edits.",
   "0deeaa8357175067": "Restoring…",
   "477595d60e870dd7": ["Restore v", ["number"]],
   "1e8263019859c06d": "Add lines",

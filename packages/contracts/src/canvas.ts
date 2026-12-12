@@ -126,6 +126,11 @@ export type CanvasDiffVersionCheckpoint = typeof CanvasDiffVersionCheckpoint.Typ
 
 export const CANVAS_IMAGE_ASPECT_RATIOS = ["auto", "1:1", "3:2", "2:3", "16:9", "9:16"] as const;
 
+const CanvasCodeTarget = Schema.Struct({
+  responseNodeId: CanvasNodeId,
+  blockId: Schema.String,
+});
+
 export const CanvasNode = Schema.Struct({
   id: CanvasNodeId,
   canvasId: CanvasId,
@@ -144,6 +149,12 @@ export const CanvasNode = Schema.Struct({
     Schema.Literals(["idle", "running", "completed", "failed", "interrupted"]),
   ),
   runError: Schema.optionalKey(Schema.String),
+  pendingTarget: Schema.optionalKey(
+    Schema.Struct({
+      diffNodeId: Schema.optionalKey(CanvasNodeId),
+      codeTarget: Schema.optionalKey(CanvasCodeTarget),
+    }),
+  ),
   promptText: Schema.optionalKey(Schema.String),
   modelSelection: Schema.optionalKey(ModelSelection),
   imageAspectRatio: Schema.optionalKey(Schema.Literals(CANVAS_IMAGE_ASPECT_RATIOS)),
@@ -283,11 +294,6 @@ export const CanvasRpcError = Schema.Union([
   CanvasValidationError,
 ]);
 export type CanvasRpcError = typeof CanvasRpcError.Type;
-
-const CanvasCodeTarget = Schema.Struct({
-  responseNodeId: CanvasNodeId,
-  blockId: Schema.String,
-});
 
 export const CanvasListResult = Schema.Struct({
   boards: Schema.Array(CanvasBoard),

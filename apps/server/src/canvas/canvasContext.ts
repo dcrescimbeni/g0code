@@ -63,6 +63,7 @@ function promptBreadcrumbTrail(
     if (node.kind === "diff" && node.diffVersions?.length) {
       const sorted = node.diffVersions.toSorted((a, b) => a.version - b.version);
       for (const version of sorted) {
+        if (node.activeDiffVersion !== undefined && version.version > node.activeDiffVersion) break;
         const trigger = nodes.get(version.triggerPromptNodeId);
         if (trigger) visit(trigger);
       }

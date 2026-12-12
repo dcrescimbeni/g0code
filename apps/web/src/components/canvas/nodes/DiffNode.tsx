@@ -12,6 +12,9 @@ import {
 } from "lucide-react";
 import { memo, useState } from "react";
 
+import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
+import { useEnvironmentThread } from "~/state/threads";
+import { requestConfirmDialog } from "~/confirmDialog";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -297,6 +300,20 @@ export const DiffNode = memo(function DiffNode({
   const active = card.activeDiffVersion ?? versions.at(-1)?.version;
   const version = versions.find((entry) => entry.version === (inspected ?? active));
   const historical = version !== undefined && version.version !== active;
+  const owner =
+    historical && canvas.canRollback
+      ? diffThreadId(canvas.artifactEdgesById.get(card.id) ?? [], card, version)
+      : undefined;
+  const backing = useEnvironmentThread(canvas.environmentId, owner ?? null);
+  const projection = backing.data._tag === "Some" ? backing.data.value : undefined;
+  const canRestore =
+    projection?.thread.worktreePath &&
+    projection.runs.some((run) => run.id === version?.runId && run.status !== "rolled_back") &&
+    rewindFileRestore({
+      projection,
+      checkpoint: projection.checkpoints.find((entry) => entry.id === version?.checkpointId),
+      taskFolder: undefined,
+    }) === "files";
   const canPull = canvas.canEdit && !historical && !restoring && !canvas.runningNodes.has(card.id);
   return (
     <CanvasCard
@@ -349,12 +366,19 @@ export const DiffNode = memo(function DiffNode({
               {gt`v${{ number }}`}
             </Button>
           ))}
-          {historical && canvas.canRollback && (
+          {historical && canRestore && (
             <Button
               size="xs"
               variant="ghost-muted"
               disabled={restoring || canvas.runningNodes.has(card.id)}
               onClick={async () => {
+                if (
+                  !(await requestConfirmDialog(
+                    gt`Restore this version? This also rewinds the thread and undoes your own file edits.`,
+                    { variant: "destructive", initialFocus: "cancel" },
+                  ))
+                )
+                  return;
                 setRestoring(true);
                 const restored = await canvas.rollbackDiff({
                   nodeId: card.id,

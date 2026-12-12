@@ -24929,6 +24929,7 @@
   "5621fd6abe361db2": ["v", ["number"], " jest aktywna"],
   "06c340c646474785": ["Sprawdź v", ["number"]],
   "69708020bc58b0f8": ["v", ["number"]],
+  "1424e599d35ec98f": "Przywrócić tę wersję? Spowoduje to też cofnięcie wątku i wycofanie własnych zmian w plikach.",
   "0deeaa8357175067": "Przywracanie…",
   "477595d60e870dd7": ["Przywróć v", ["number"]],
   "1e8263019859c06d": "Dodaj wiersze",

@@ -26,6 +26,8 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as TestClock from "effect/testing/TestClock";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
@@ -35,6 +37,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { createPendingAttachmentId } from "../attachmentStore.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "../config.ts";
+import { projectStoredEventForWire } from "../orchestration-v2/WireProjection.ts";
 import { emptyProjection } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -80,13 +83,14 @@ function projection(threadId: ThreadId) {
   });
 }
 
-function makeFixture() {
+function makeFixture(capture: Effect.Effect<void> = Effect.void) {
   const replies: Array<{
     markdown: string;
     file?: string;
     read?: string;
     images?: Array<{ path: string } | { data: string }>;
   }> = [];
+  const workspace: { worktreePath: string | null } = { worktreePath: null };
   const diffQueries: OrchestrationGetTurnDiffInput[] = [];
   const launches: ThreadLaunch.ThreadLaunchInput[] = [];
   const sends: ThreadManagement.ThreadManagementSendInput[] = [];
@@ -249,8 +253,39 @@ function makeFixture() {
           getThreadRecords: (threadId) =>
             Effect.sync(() => ({
               ...projection(threadId),
+              thread: { ...projection(threadId).thread, ...workspace },
               runs: runs.get(threadId) ?? [],
+              messages: stored.flatMap(({ event }) =>
+                event.type === "message.updated" && event.threadId === threadId
+                  ? [event.payload]
+                  : [],
+              ),
+              turnItems: stored.flatMap(({ event }) =>
+                event.type === "turn-item.updated" && event.threadId === threadId
+                  ? [event.payload]
+                  : [],
+              ),
+              checkpoints: stored.flatMap(({ event }) =>
+                event.type === "checkpoint.captured" && event.threadId === threadId
+                  ? [event.payload]
+                  : [],
+              ),
             })),
+          resolveRestartRunId: (_threadId, runId) => Effect.succeed(runId),
+          awaitRunCheckpoint: (threadId, runId) =>
+            Effect.gen(function* () {
+              yield* capture;
+              const event = stored.find(
+                ({ event }) =>
+                  event.type === "checkpoint.captured" &&
+                  event.threadId === threadId &&
+                  event.payload.runId === runId,
+              )?.event;
+              return {
+                run: runs.get(threadId)?.find((entry) => entry.id === runId),
+                checkpoint: event?.type === "checkpoint.captured" ? event.payload : undefined,
+              };
+            }),
           getThreadEventSequence: () => Effect.sync(() => stored.length),
           sendToThread: (input) =>
             Effect.sync(() => {
@@ -280,11 +315,13 @@ function makeFixture() {
           streamStoredEventsFrom: (inlet) =>
             Stream.suspend(() =>
               Stream.fromIterable(
-                stored.filter(
-                  ({ sequence, event }) =>
-                    sequence > (inlet?.afterSequence ?? 0) &&
-                    (inlet?.threadId === undefined || event.threadId === inlet.threadId),
-                ),
+                stored
+                  .filter(
+                    ({ sequence, event }) =>
+                      sequence > (inlet?.afterSequence ?? 0) &&
+                      (inlet?.threadId === undefined || event.threadId === inlet.threadId),
+                  )
+                  .map(projectStoredEventForWire),
               ),
             ),
           dispatch: (command) =>
@@ -308,7 +345,7 @@ function makeFixture() {
     ),
     Layer.provideMerge(NodeServices.layer),
   );
-  return { layer, replies, launches, sends, rollbacks, diffQueries };
+  return { layer, replies, launches, sends, rollbacks, diffQueries, workspace };
 }
 
 function card(canvasId: CanvasId, id: string, promptText: string, x = 0): CanvasNode {
@@ -639,6 +676,13 @@ describe("CanvasOrchestrationService", () => {
           { threadId: first.threadId, fromTurnCount: 1, toTurnCount: 2, ignoreWhitespace: false },
         ]);
         expect(fixture.launches.at(-1)?.initialMessage?.text).toContain("+new");
+        expect(
+          yield* Effect.flip(
+            service.rollbackDiff({ canvasId, nodeId: first.targetNodeId, version: 1 }),
+          ),
+        ).toMatchObject({ reason: "invalid_version" });
+        expect(fixture.rollbacks).toHaveLength(0);
+        fixture.workspace.worktreePath = "/isolated";
         const rolledBack = yield* service.rollbackDiff({
           canvasId,
           nodeId: first.targetNodeId,
@@ -653,6 +697,49 @@ describe("CanvasOrchestrationService", () => {
           restoreFiles: true,
           checkpointId: first.runId + ":checkpoint",
         });
+      }).pipe(Effect.provide(fixture.layer));
+    },
+  );
+
+  it.effect(
+    "recovers a pending turn after server restart and waits for its late checkpoint exactly once",
+    () => {
+      const hold = Deferred.makeUnsafe<void>();
+      const fixture = makeFixture(Deferred.await(hold));
+      return Effect.gen(function* () {
+        const { canvasId, started } = yield* Effect.gen(function* () {
+          const service = yield* Canvas.CanvasOrchestrationService;
+          const {
+            board: { id: canvasId },
+          } = yield* service.create({ projectId });
+          const prompt = card(canvasId, "change", "Change a file");
+          yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+          fixture.replies.push({ markdown: "Made a change.", file: "src/main.ts" });
+          const started = yield* service.runPrompt({
+            canvasId,
+            promptNodeId: prompt.id,
+            modelSelection,
+          });
+          yield* TestClock.adjust("5 seconds");
+          expect(
+            (yield* service.get({ canvasId })).nodes.find(
+              (node) => node.id === started.targetNodeId,
+            ),
+          ).toMatchObject({ runStatus: "running", markdown: "Made a change." });
+          return { canvasId, started };
+        }).pipe(Effect.provide(Layer.fresh(Canvas.layer)), Effect.scoped);
+        const service = yield* Canvas.CanvasOrchestrationService;
+        yield* service.get({ canvasId });
+        yield* TestClock.adjust("5 seconds");
+        yield* Deferred.succeed(hold, undefined);
+        const done = yield* settle(service, started);
+        expect(done.nodes.find((node) => node.id === started.targetNodeId)).toMatchObject({
+          kind: "diff",
+          runStatus: "completed",
+          diffVersions: [{ version: 1, summaryMarkdown: "Made a change." }],
+        });
+        expect(fixture.launches).toHaveLength(1);
+        expect(fixture.sends).toHaveLength(0);
       }).pipe(Effect.provide(fixture.layer));
     },
   );

@@ -455,6 +455,11 @@ export interface ThreadManagementServiceShape {
   }) => Effect.Effect<OrchestrationV2GetTurnItemResult, Orchestrator.OrchestratorV2Error>;
   readonly getThreadRecords: Orchestrator.OrchestratorV2["Service"]["getThreadRecords"];
   readonly getWorkspaceMoveBlocker: Orchestrator.OrchestratorV2["Service"]["getWorkspaceMoveBlocker"];
+  readonly resolveRestartRunId: (
+    threadId: ThreadId,
+    runId: RunId,
+  ) => Effect.Effect<RunId, Orchestrator.OrchestratorV2Error>;
+  readonly awaitRunCheckpoint: Orchestrator.OrchestratorV2["Service"]["awaitRunCheckpoint"];
   readonly hasUnsettledCheckpointCapture: Orchestrator.OrchestratorV2["Service"]["hasUnsettledCheckpointCapture"];
   readonly awaitActiveSteerDelivery: Orchestrator.OrchestratorV2["Service"]["awaitActiveSteerDelivery"];
   readonly getThreadProjection: (
@@ -2175,6 +2180,26 @@ const make = Effect.gen(function* () {
       },
     ),
     getWorkspaceMoveBlocker: orchestrator.getWorkspaceMoveBlocker,
+    resolveRestartRunId: Effect.fn("ThreadManagementService.resolveRestartRunId")(
+      function* (threadId, runId) {
+        const read = orchestrator.getThreadRecords(threadId, ["runs"], {
+          runIds: [runId],
+          includeRestartContinuations: true,
+        });
+        const { runs } = yield* read;
+        const source = runs.find((run) => run.id === runId);
+        if (!source) return runId;
+        const latest = latestRestartContinuation(runs, source);
+        if (
+          !isTerminalRunStatus(latest.status) ||
+          !(yield* orchestrator.restartContinuationPending(latest))
+        )
+          return latest.id;
+        yield* orchestrator.awaitRestartContinuation(latest);
+        return latestRestartContinuation((yield* read).runs, latest).id;
+      },
+    ),
+    awaitRunCheckpoint: orchestrator.awaitRunCheckpoint,
     hasUnsettledCheckpointCapture: orchestrator.hasUnsettledCheckpointCapture,
     awaitActiveSteerDelivery: orchestrator.awaitActiveSteerDelivery,
     getThreadProjection,
