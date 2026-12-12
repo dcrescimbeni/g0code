@@ -61,9 +61,15 @@ function promptBreadcrumbTrail(
     }
 
     if (node.kind === "diff" && node.diffVersions?.length) {
-      const sorted = node.diffVersions.toSorted((a, b) => a.version - b.version);
-      for (const version of sorted) {
-        if (node.activeDiffVersion !== undefined && version.version > node.activeDiffVersion) break;
+      // A new edit after restore branches from the restored version.
+      const lineage = [];
+      let active = node.activeDiffVersion ?? node.diffVersions.at(-1)?.version;
+      for (const version of node.diffVersions.toReversed()) {
+        if (version.version !== active) continue;
+        lineage.push(version);
+        active = version.parentVersion ?? version.version - 1;
+      }
+      for (const version of lineage.reverse()) {
         const trigger = nodes.get(version.triggerPromptNodeId);
         if (trigger) visit(trigger);
       }

@@ -74,7 +74,10 @@ export const CanvasContext = createContext<{
   pullSlices: (slices: readonly CanvasSlice[], generate?: boolean) => Promise<boolean>;
   deleteNode: (nodeId: CanvasNodeId) => void;
   deleteEdge: (edge: CanvasEdge) => void;
-  saveNote: (nodeId: CanvasNodeId, title: string, markdown: string) => Promise<boolean>;
+  saveNote: (
+    nodeId: CanvasNodeId,
+    changes: Pick<CanvasNode, "title" | "markdown">,
+  ) => Promise<boolean>;
   savePrompt: (
     nodeId: CanvasNodeId,
     changes: Pick<CanvasNode, "promptText" | "modelSelection" | "imageAspectRatio">,
@@ -91,6 +94,7 @@ export const CanvasContext = createContext<{
     nodeId: CanvasNodeId,
     direction: CanvasResizeDirection,
     params: ResizeParams,
+    movesOrigin: boolean,
   ) => void;
   resetNodeHeight: (nodeId: CanvasNodeId) => Promise<boolean>;
 } | null>(null);

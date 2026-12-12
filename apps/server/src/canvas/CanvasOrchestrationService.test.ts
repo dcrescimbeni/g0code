@@ -870,6 +870,7 @@ describe("CanvasOrchestrationService", () => {
       expect(edited.nodes.find(({ id }) => id === note.id)?.parsedBlocks?.[0]?.markdown).toBe(
         "New opening.",
       );
+      yield* service.saveGraph({ canvasId, edit: { type: "note", id: note.id, title: "Renamed" } });
       const moved = yield* service.saveGraph({
         canvasId,
         layout: [{ id: note.id, position: { x: 500, y: 0 }, height: null }],

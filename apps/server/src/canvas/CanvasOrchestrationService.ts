@@ -528,6 +528,9 @@ const make = Effect.gen(function* () {
           const versions = existing?.diffVersions ?? [];
           const version = Math.max(0, ...versions.map((candidate) => candidate.version)) + 1;
           const entry: CanvasDiffVersionCheckpoint = {
+            ...(existing?.activeDiffVersion !== undefined && {
+              parentVersion: existing.activeDiffVersion,
+            }),
             threadId,
             version,
             turnId: turn.turnId,
@@ -765,6 +768,14 @@ const make = Effect.gen(function* () {
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
       const snapshot = yield* get({ canvasId });
+      if (
+        input.deleteNodeIds?.some((id) => activeArtifacts.has(id)) ||
+        snapshot.edges.some(
+          (edge) =>
+            edge.toolSummary?.status === "running" && input.deleteEdgeIds?.includes(edge.id),
+        )
+      )
+        return yield* new CanvasValidationError({ canvasId, reason: "run_in_progress" });
       const changes = resolveCanvasChanges(snapshot, input, yield* nowIso);
       if (!changes) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
       const upsertNodes = yield* Effect.forEach(changes.upsertNodes, (node) =>

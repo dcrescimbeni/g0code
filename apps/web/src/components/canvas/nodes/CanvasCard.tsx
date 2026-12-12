@@ -96,7 +96,14 @@ export function CanvasCard({
               minHeight={limits.minHeight}
               onResizeStart={() => onNodeResizeStart(nodeId)}
               onResize={() => onNodeResize(nodeId)}
-              onResizeEnd={(_event, params) => onNodeResizeEnd(nodeId, direction, params)}
+              onResizeEnd={(_event, params) =>
+                onNodeResizeEnd(
+                  nodeId,
+                  direction,
+                  params,
+                  position === "left" || position === "top",
+                )
+              }
             />
           ))}
           {CORNER_CONTROLS.map((position) => (
@@ -110,7 +117,12 @@ export function CanvasCard({
               onResizeStart={() => onNodeResizeStart(nodeId)}
               onResize={() => onNodeResize(nodeId)}
               onResizeEnd={(_event, params) =>
-                onNodeResizeEnd(nodeId, "both" satisfies CanvasResizeDirection, params)
+                onNodeResizeEnd(
+                  nodeId,
+                  "both" satisfies CanvasResizeDirection,
+                  params,
+                  position !== "bottom-right",
+                )
               }
             />
           ))}

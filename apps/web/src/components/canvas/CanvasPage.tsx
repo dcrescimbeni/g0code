@@ -218,7 +218,7 @@ function CanvasSurface({
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
-  const [slices, setSlices] = useState<readonly CanvasSlice[]>([]);
+  const [slices, setSlices] = useState<readonly (CanvasSlice & { noteBody?: string })[]>([]);
   const [newEditorId, setNewEditorId] = useState<CanvasNodeId>();
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState<string>();
@@ -332,7 +332,11 @@ function CanvasSurface({
       if (edge.edgeKind === "changes") addEdge(changesBySource, edge.sourceNodeId, edge);
     }
   }
-  const selectedSlices = slices.filter(({ nodeId }) => visibleIds.has(nodeId));
+  const selectedSlices = slices.filter(
+    ({ nodeId, noteBody }) =>
+      visibleIds.has(nodeId) &&
+      (noteBody === undefined || noteBody === nodesById.get(nodeId)?.markdown),
+  );
   const selectedCards = visibleCards.filter(
     ({ id, kind }) => kind !== "zettel" && nodeViews.get(id)?.selected,
   );
@@ -568,7 +572,12 @@ function CanvasSurface({
   });
 
   const onNodeResizeEnd = useStableCallback(
-    (nodeId: CanvasNodeId, direction: CanvasResizeDirection, params: ResizeParams) => {
+    (
+      nodeId: CanvasNodeId,
+      direction: CanvasResizeDirection,
+      params: ResizeParams,
+      movesOrigin: boolean,
+    ) => {
       const didResize = resizingNodes.current.get(nodeId) === true;
       resizingNodes.current.delete(nodeId);
       if (!didResize || !canEdit || runningNodes.has(nodeId)) return;
@@ -581,7 +590,7 @@ function CanvasSurface({
         const view = next.get(nodeId) ?? {};
         next.set(nodeId, {
           ...view,
-          position,
+          ...(movesOrigin && { position }),
           ...(width !== undefined ? { width } : {}),
           ...(height !== undefined ? { height } : {}),
           resizing: false,
@@ -591,7 +600,7 @@ function CanvasSurface({
       const existing = queuedLayout.current.get(nodeId);
       queuedLayout.current.set(nodeId, {
         ...existing,
-        position,
+        ...(movesOrigin && { position }),
         ...(width !== undefined ? { width } : {}),
         ...(height !== undefined ? { height } : {}),
       });
@@ -719,15 +728,22 @@ function CanvasSurface({
     await saveVisibleCard(kind === "note" ? { ...card, markdown } : card);
   });
 
-  const saveNote = useStableCallback(async (id: CanvasNodeId, title: string, markdown: string) => {
-    const node = nodesById.get(id);
-    if (!canEdit || node?.kind !== "note") return false;
-    const saved = await flushLayout({ type: "note", id, title: title.trim(), markdown });
-    if (saved && node.markdown !== markdown) {
-      setSlices((current) => current.filter(({ nodeId }) => nodeId !== id));
-    }
-    return saved;
-  });
+  const saveNote = useStableCallback(
+    async (id: CanvasNodeId, { title, markdown }: Pick<CanvasNode, "title" | "markdown">) => {
+      const node = nodesById.get(id);
+      if (!canEdit || node?.kind !== "note") return false;
+      const saved = await flushLayout({
+        type: "note",
+        id,
+        ...(title !== undefined && { title: title.trim() }),
+        ...(markdown !== undefined && { markdown }),
+      });
+      if (saved && markdown !== undefined && node.markdown !== markdown) {
+        setSlices((current) => current.filter(({ nodeId }) => nodeId !== id));
+      }
+      return saved;
+    },
+  );
 
   const addPrompt = useStableCallback(
     async (position: Position, context: readonly CanvasSlice[] = [], generate = false) => {
@@ -778,13 +794,19 @@ function CanvasSurface({
   );
 
   const selectSlice = useStableCallback((slice: CanvasSlice, toggle: boolean) => {
-    setSlices((current) => {
-      if (!toggle) return [slice];
-      const key = canvasSliceKey(slice);
-      return current.some((entry) => canvasSliceKey(entry) === key)
-        ? current.filter((entry) => canvasSliceKey(entry) !== key)
-        : [...current, slice];
-    });
+    const node = nodesById.get(slice.nodeId);
+    const entry =
+      node?.kind === "note" && slice.selector.kind !== "whole_card"
+        ? { ...slice, noteBody: node.markdown ?? "" }
+        : slice;
+    const key = canvasSliceKey(slice);
+    setSlices(
+      !toggle
+        ? [entry]
+        : selectedSlices.some((current) => canvasSliceKey(current) === key)
+          ? selectedSlices.filter((current) => canvasSliceKey(current) !== key)
+          : [...selectedSlices, entry],
+    );
   });
 
   const canDeleteNode = (id: CanvasNodeId) => {

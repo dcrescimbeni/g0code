@@ -29,6 +29,7 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
   const [activeSpan, setActiveSpan] = useState<{
     blockId: string;
     selectedText: string;
+    body: string | undefined;
   } | null>(null);
   const running = card.kind === "response" && card.runStatus === "running";
   const blocks = card.parsedBlocks ?? parsePerforatedMarkdown(card.markdown ?? "");
@@ -62,7 +63,7 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
       setActiveSpan(null);
       return;
     }
-    setActiveSpan({ blockId, selectedText });
+    setActiveSpan({ blockId, selectedText, body: card.markdown });
   };
 
   return (
@@ -112,7 +113,7 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
               (selector.kind === "markdown_span" && selector.blockId === block.blockId),
           );
           const span: CanvasSliceSelector | null =
-            activeSpan?.blockId === block.blockId
+            activeSpan?.blockId === block.blockId && activeSpan.body === card.markdown
               ? {
                   kind: "markdown_span",
                   blockId: block.blockId,

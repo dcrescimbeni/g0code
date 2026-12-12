@@ -109,6 +109,7 @@ export const CanvasArrowToolSummary = Schema.Struct({
 export type CanvasArrowToolSummary = typeof CanvasArrowToolSummary.Type;
 
 export const CanvasDiffVersionCheckpoint = Schema.Struct({
+  parentVersion: Schema.optionalKey(Schema.Int),
   threadId: Schema.optionalKey(ThreadId),
   version: Schema.Int,
   turnId: Schema.String,
@@ -347,8 +348,8 @@ const CanvasNodeEdit = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("note"),
     id: CanvasNodeId,
-    title: Schema.String,
-    markdown: Schema.String,
+    title: CanvasNode.fields.title,
+    markdown: CanvasNode.fields.markdown,
   }),
   Schema.Struct({
     type: Schema.Literal("prompt"),

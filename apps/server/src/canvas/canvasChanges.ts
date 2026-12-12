@@ -22,11 +22,12 @@ function editNode(
       if (node.kind !== "note") return;
       return {
         ...node,
-        title: edit.title,
-        markdown: edit.markdown,
-        ...(node.markdown !== edit.markdown && {
-          parsedBlocks: parsePerforatedMarkdown(edit.markdown),
-        }),
+        ...(edit.title !== undefined && { title: edit.title }),
+        ...(edit.markdown !== undefined &&
+          node.markdown !== edit.markdown && {
+            markdown: edit.markdown,
+            parsedBlocks: parsePerforatedMarkdown(edit.markdown),
+          }),
       };
     case "prompt": {
       if (node.kind !== "prompt") return;
@@ -48,7 +49,7 @@ function editNode(
         ? { ...node, kind: "prompt", imageAspectRatio: "auto" }
         : undefined;
     case "attachImage": {
-      if (node.kind !== "image") return;
+      if (node.kind !== "image" || node.imageAttachmentId) return;
       const { type: _, ...fields } = edit;
       return { ...node, ...fields };
     }
@@ -81,6 +82,15 @@ export function resolveCanvasChanges(
         : node,
     );
   }
+  if (
+    removed.size &&
+    snapshot.nodes.some(
+      (node) =>
+        (node.tuckedIntoNodeId && removed.has(node.tuckedIntoNodeId) && !removed.has(node.id)) ||
+        (removed.has(node.id) && node.collapsed),
+    )
+  )
+    return;
   for (const id of removed) nodes.delete(id);
   for (const patch of layout ?? []) {
     const node = modified.get(patch.id) ?? nodes.get(patch.id);

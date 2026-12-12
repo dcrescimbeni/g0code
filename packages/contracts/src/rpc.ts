@@ -707,7 +707,7 @@ export const WS_METHODS = {
   canvasCreate: "canvas.create",
   canvasRename: "canvas.rename",
   canvasDelete: "canvas.delete",
-  canvasSaveGraph: "canvas.saveGraph",
+  canvasSaveGraph: "canvas.editGraph",
   canvasRunPrompt: "canvas.runPrompt",
   canvasRollbackDiff: "canvas.rollbackDiff",
   canvasCollapseToZettel: "canvas.collapseToZettel",

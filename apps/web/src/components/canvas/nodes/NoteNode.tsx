@@ -21,11 +21,9 @@ export const NoteNode = memo(function NoteNode({
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
-  const [localDraft, setDraft] = useState<{ title: string; markdown: string } | null>();
+  const [localDraft, setDraft] = useState<{ title?: string; markdown?: string } | null>();
   const draft =
-    localDraft === undefined && autoEdit && !card.markdown && !card.title
-      ? { title: "", markdown: "" }
-      : localDraft;
+    localDraft === undefined && autoEdit && !card.markdown && !card.title ? {} : localDraft;
   const [saving, setSaving] = useState(false);
   const title = card.title || gt`Untitled note`;
   const editing = canvas.canEdit && draft != null;
@@ -42,7 +40,7 @@ export const NoteNode = memo(function NoteNode({
   const save = async () => {
     if (!draft || saving) return;
     setSaving(true);
-    const saved = await canvas.saveNote(card.id, draft.title, draft.markdown);
+    const saved = await canvas.saveNote(card.id, draft);
     setSaving(false);
     if (saved) setDraft(null);
   };
@@ -87,9 +85,7 @@ export const NoteNode = memo(function NoteNode({
                     size="icon-xs"
                     variant="ghost-muted"
                     aria-label={gt`Edit note`}
-                    onClick={() =>
-                      setDraft({ title: card.title ?? "", markdown: card.markdown ?? "" })
-                    }
+                    onClick={() => setDraft({})}
                   />
                 }
               >
@@ -122,7 +118,7 @@ export const NoteNode = memo(function NoteNode({
             size="compact"
             aria-label={gt`Note title`}
             placeholder={gt`Untitled note`}
-            value={draft.title}
+            value={draft.title ?? card.title ?? ""}
             disabled={saving}
             onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })}
           />
@@ -131,11 +127,11 @@ export const NoteNode = memo(function NoteNode({
             rows={6}
             aria-label={gt`Note text`}
             placeholder={gt`Write or paste Markdown…`}
-            value={draft.markdown}
+            value={draft.markdown ?? card.markdown ?? ""}
             disabled={saving}
             onChange={(event) => setDraft({ ...draft, markdown: event.currentTarget.value })}
           />
-          {hasSlices && draft.markdown !== card.markdown && (
+          {hasSlices && draft.markdown !== undefined && draft.markdown !== card.markdown && (
             <p role="status" className="text-xs text-muted-foreground">
               <T>
                 Saving removes this note’s slices. Select them again after saving. Whole-note wires
