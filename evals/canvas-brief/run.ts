@@ -1,6 +1,6 @@
 import { CanvasId, CanvasNodeId, ProjectId, type CanvasSnapshot } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import { briefRequest, refreshBrief } from "../../apps/server/src/canvas/canvasBrief.ts";
+import { briefRequest, buildBrief } from "../../apps/server/src/canvas/canvasBrief.ts";
 import { runTextEval } from "../shared/textEval.ts";
 import { cases } from "./cases.ts";
 
@@ -20,15 +20,6 @@ await runTextEval(cases, (fixture, service, cwd, modelSelection) => {
       ...dates,
       ...(kind === "prompt" ? { promptText: text } : { markdown: text }),
     })),
-    brief: {
-      entries: fixture.previous.map((text, index) => ({
-        id: String(index),
-        section: "ideas",
-        status: "suggested",
-        text,
-        sources: [],
-      })),
-    },
   };
   const request = briefRequest(snapshot);
   return service
@@ -36,7 +27,7 @@ await runTextEval(cases, (fixture, service, cwd, modelSelection) => {
     .pipe(
       Effect.map(
         (output) =>
-          refreshBrief(snapshot, request, output, dates.updatedAt)
+          buildBrief(snapshot, request, output, dates.updatedAt)
             ?.entries.map((entry) => entry.section + " — " + entry.text)
             .join("\n") ?? "Invalid citations",
       ),

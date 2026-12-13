@@ -29,7 +29,7 @@ export type CanvasSelection = { nodeIds: readonly CanvasNodeId[]; edgeId?: Canva
 
 export type CanvasGraphChanges = Omit<
   CanvasSaveGraphInput,
-  "createNodes" | "layout" | "edit" | "briefEdit"
+  "createNodes" | "layout" | "edit" | "removeBriefEntryId"
 > & {
   readonly brief?: CanvasBrief;
   readonly upsertNodes?: readonly CanvasNode[];
@@ -139,12 +139,9 @@ const make = Effect.gen(function* () {
               yield* sql`SELECT payload_json AS payload FROM canvas_nodes WHERE canvas_id = ${id} ${only ? sql`AND id IN ${sql.in(only.nodeIds)}` : sql``} ORDER BY created_at, id`;
             const edges =
               yield* sql`SELECT payload_json AS payload FROM canvas_edges WHERE canvas_id = ${id} ${only ? (only.edgeId ? sql`AND id=${only.edgeId}` : sql`AND 0`) : sql``} ORDER BY id`;
+            const brief = row?.brief ? yield* Effect.option(decodeBrief(row.brief)) : undefined;
             return {
-              ...(row?.brief && {
-                brief: yield* decodeBrief(row.brief).pipe(
-                  Effect.mapError(toPersistenceDecodeError("canvas brief")),
-                ),
-              }),
+              ...(brief?._tag === "Some" && { brief: brief.value }),
               ...head,
               nodes: (yield* decodeNodes(nodes).pipe(
                 Effect.mapError(toPersistenceDecodeError("canvas nodes")),

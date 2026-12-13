@@ -23187,8 +23187,24 @@
     "i": 1,
     "d": {
       "b": {
-        "one": { "t": "C2", "i": 2, "c": [{ "i": 3, "v": "v" }, " kort"] },
-        "other": [{ "i": 2, "v": "v" }, " kort"]
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " kort"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " kort"
+        ]
       },
       "t": "p"
     }
@@ -23214,45 +23230,31 @@
   "79d5b51d30e1b7ba": "Skriv eller klistra in Markdown…",
   "36672c24a3c73f24": "När du sparar tas utdragen ur anteckningen bort. Välj dem igen när du har sparat. Kopplingar till hela anteckningen finns kvar.",
   "f908931cadd4872c": "Bildförhållande",
-  "2ca313117be8f458": "Kärnidéer",
-  "d6cf1b164302ad4b": "Fakta",
   "205b14582f4ddf74": "Öppna frågor",
-  "87908e6d5be4a8d6": "Begränsningar",
   "ce5e4e2a93edc36d": "Kunde inte uppdatera sammanfattningen",
   "bc2645dc8426b93d": "Kontrollera arbetsytans modell och försök igen. Sammanfattningen är oförändrad.",
-  "76cb1a8d4a5f86a9": "Redigera post",
-  "3604c9ce839f4fe5": "Avfärda förslag",
-  "c3b6dda01bf5be6d": "Ta bort post",
   "c440e6ebdf225359": "1 källa",
   "b2357703b8bcd418": [["count"], " källor"],
   "d9dd0d73f2207b96": "Sammanfattning av arbetsytan",
-  "96cc6df076a33239": "Lägg till post",
   "d9429b30b03faecb": "Stäng sammanfattningen",
-  "21c112bace27d76f": ["Nya kort: ", ["count"]],
   "9bbae0d99cccee99": "Uppdatera sammanfattningen",
-  "c33e2667518bac9c": "Avsnitt",
-  "79faad5c58bc6414": "Post i sammanfattningen",
-  "233da72ed8327451": "Fånga idén med några ord…",
-  "d7f7f5ff338e3162": "Återställ post",
+  "76761b7ac7ebd970": "Beslut",
+  "801b5186d0b272c7": "Skapa sammanfattning",
+  "795f6b613f378165": "Ta bort",
+  "9e60578040910729": "Skapa anteckning",
+  "e2db01cec7ce378d": "Sammanfattning",
+  "f6bc59e606c0e3c1": "Ingen modell vald",
+  "8b34ad9c27a7baa7": "Sammanfatta beslut, konflikter och öppna frågor på den här arbetsytan.",
+  "60fd72fa174a58f1": "Lägg till en anteckning eller en prompt för att skapa en sammanfattning.",
+  "e1697193070552d5": "Använd @brief i en prompt för att inkludera den här sammanfattningen.",
+  "ded20043038ee34e": "Skapa en sammanfattning innan du använder @brief.",
   "3d94675690152724": "Källan har tagits bort",
   "725b008e3c11b101": "Källan är hopfälld",
   "c19a4e48ffad3daf": "Gå till källan",
   "87d0b7005cf0bc62": "Sammanfattning",
-  "4626e301d6d4d5e0": "Lägg till markeringen i sammanfattningen",
-  "bc9419dbf504b966": "Källor",
-  "1bcdeabd1ea2b232": "Samla viktiga idéer, fakta och frågor här.",
-  "7650f2113de2df2c": "Skriv en post",
-  "234071c48c049844": "Borttagna",
-  "b4e431da22d9b226": "Lägg till en post innan du använder @brief.",
   "4bf951618a16ecf2": "Alla poster och citat i sammanfattningen",
   "6b33f30b973a1f5f": "@brief · Alla poster och citat",
   "d5f1d5c4a1a61e7f": "@brief är tom",
   "235fa4df077fdbc4": "Motstridiga beslut",
-  "c3f5085c0a322dff": "Behåll vid uppdateringar",
-  "2c8e5a3b1921298c": "Kopiera sammanfattning",
-  "2769ade1e5eccf30": "Nytt",
-  "1ccedd983ec8188f": "Uppdatera automatiskt efter svar",
-  "8ed9ef41e8298a1e": "Arbetsytans modell uppdaterar sammanfattningen. Poster du skriver, redigerar eller låser förblir oförändrade.",
-  "bafd8b32e65eeaf6": "Använd @brief i en prompt för att ta med alla poster och citat.",
-  "0475363ab0dea4b0": "Nytt"
+  "2c8e5a3b1921298c": "Kopiera sammanfattning"
 }

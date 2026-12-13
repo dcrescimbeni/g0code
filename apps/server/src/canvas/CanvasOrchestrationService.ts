@@ -1,5 +1,5 @@
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-import { briefRequest, refreshBrief, editBrief, withBrief } from "./canvasBrief.ts";
+import { briefRequest, buildBrief, removeBriefEntry, withBrief } from "./canvasBrief.ts";
 import {
   CARD_WIDTH,
   placeCanvasArtifact,
@@ -208,12 +208,17 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const scope = yield* Scope.Scope;
   const events = yield* PubSub.unbounded<CanvasStreamEvent>();
-  const writes = yield* RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
-  const locked = <A, E, R>(effect: Effect.Effect<A, E, R>, { canvasId }: CanvasGetInput) =>
-    RcMap.get(writes, canvasId).pipe(
-      Effect.flatMap((lock) => lock.withPermits(1)(effect)),
-      Effect.scoped,
-    );
+  const canvasLocks = () => RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
+  const writes = yield* canvasLocks();
+  const refreshes = yield* canvasLocks();
+  const withLock =
+    (locks: typeof writes) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>, { canvasId }: CanvasGetInput) =>
+      RcMap.get(locks, canvasId).pipe(
+        Effect.flatMap((lock) => lock.withPermits(1)(effect)),
+        Effect.scoped,
+      );
+  const locked = withLock(writes);
   const activeArtifacts = new Set<CanvasNodeId>();
 
   const load = Effect.fn("CanvasOrchestrationService.load")(function* (
@@ -334,17 +339,14 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const pendingBriefs = new Map<CanvasId, symbol>();
   const updateBrief = Effect.fn("CanvasOrchestrationService.updateBrief")(function* ({
     canvasId,
     modelSelection,
   }: CanvasUpdateBriefInput) {
-    pendingBriefs.delete(canvasId);
     const snapshot = yield* read({ canvasId });
     const request = briefRequest(snapshot);
     if (!request.nodes.length)
       return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
-    const started = yield* nowIso;
     const output = yield* generator
       .generateCanvasBrief({
         cwd: config.cwd,
@@ -358,28 +360,14 @@ const make = Effect.gen(function* () {
     return yield* locked(
       Effect.gen(function* () {
         const current = yield* read({ canvasId });
-        const brief = refreshBrief(current, request, output, started);
+        const brief = buildBrief(current, request, output, yield* nowIso);
         if (!brief)
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
         return yield* save({ canvasId, brief });
       }),
       { canvasId },
     );
-  });
-
-  const scheduleBrief = Effect.fn("CanvasOrchestrationService.scheduleBrief")(function* (
-    canvasId: CanvasId,
-  ) {
-    const token = Symbol();
-    pendingBriefs.set(canvasId, token);
-    yield* Effect.sleep("3 seconds");
-    if (pendingBriefs.get(canvasId) !== token) return;
-    pendingBriefs.delete(canvasId);
-    const snapshot = yield* load(canvasId);
-    const modelSelection = snapshot?.board.defaultModelSelection;
-    if (!snapshot || snapshot.brief?.autoUpdate === false || !modelSelection) return;
-    yield* updateBrief({ canvasId, modelSelection });
-  });
+  }, withLock(refreshes));
 
   type Observation = {
     canvasId: CanvasId;
@@ -753,9 +741,6 @@ const make = Effect.gen(function* () {
       }),
       { canvasId },
     );
-    if (turn.status === "completed") {
-      yield* scheduleBrief(canvasId).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
-    }
     if (watched._tag === "Failure") {
       return yield* new CanvasError({ operation: "observe", canvasId, cause: watched.failure });
     }
@@ -874,9 +859,9 @@ const make = Effect.gen(function* () {
     updateBrief,
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
-      if (input.briefEdit) {
+      if (input.removeBriefEntryId) {
         const snapshot = yield* read({ canvasId });
-        const brief = editBrief(snapshot.brief, input.briefEdit, yield* randomUuidV4);
+        const brief = removeBriefEntry(snapshot.brief, input.removeBriefEntryId);
         if (!brief) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
         return yield* save({ canvasId, brief });
       }

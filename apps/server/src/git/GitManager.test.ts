@@ -314,7 +314,7 @@ function createTextGeneration(
       Effect.succeed({
         title: "Update workflow",
       }),
-    generateCanvasBrief: () => Effect.succeed({ suggestions: [] }),
+    generateCanvasBrief: () => Effect.succeed({ entries: [] }),
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),

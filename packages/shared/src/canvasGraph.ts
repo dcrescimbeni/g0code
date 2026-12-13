@@ -111,13 +111,28 @@ export function placeCanvasChild(parents: readonly CardBox[], occupied: readonly
 export const briefMention = /(?:^|[^\p{L}\p{N}_@./-])@brief(?![\p{L}\p{N}_/-]|\.\w)/u;
 
 export function briefSourceText(node: CanvasNode) {
+  switch (node.kind) {
+    case "image":
+      return "";
+    case "note":
+      return [node.title?.trim(), node.markdown?.trim()].filter(Boolean).join("\n\n");
+    case "diff":
+      return (
+        node.diffVersions?.find((v) => v.version === node.activeDiffVersion)?.summaryMarkdown ??
+        node.diffVersions?.at(-1)?.summaryMarkdown ??
+        ""
+      );
+    case "prompt":
+      return node.promptText ?? "";
+    case "response":
+      return node.markdown ?? "";
+    case "zettel":
+      return node.zettelSummary || node.title || "";
+  }
+}
+
+export function isBriefSource(node: CanvasNode) {
   return (
-    node.promptText ||
-    node.markdown ||
-    node.zettelSummary ||
-    node.imageName ||
-    node.diffVersions?.at(-1)?.summaryMarkdown ||
-    node.title ||
-    ""
+    isCanvasNodeVisible(node) && node.runStatus !== "running" && !!briefSourceText(node).trim()
   );
 }

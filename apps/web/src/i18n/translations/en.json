@@ -23038,8 +23038,24 @@
     "i": 1,
     "d": {
       "b": {
-        "one": { "t": "C2", "i": 2, "c": [{ "i": 3, "v": "v" }, " card"] },
-        "other": [{ "i": 2, "v": "v" }, " cards"]
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " card"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " cards"
+        ]
       },
       "t": "p"
     }
@@ -23065,45 +23081,31 @@
   "79d5b51d30e1b7ba": "Write or paste Markdown…",
   "36672c24a3c73f24": "Saving removes this note’s slices. Select them again after saving. Whole-note wires stay connected.",
   "f908931cadd4872c": "Aspect ratio",
-  "2ca313117be8f458": "Core ideas",
-  "d6cf1b164302ad4b": "Facts",
   "205b14582f4ddf74": "Open questions",
-  "87908e6d5be4a8d6": "Constraints",
   "ce5e4e2a93edc36d": "Could not update brief",
   "bc2645dc8426b93d": "Check the canvas model and try again. Your brief is unchanged.",
-  "76cb1a8d4a5f86a9": "Edit entry",
-  "3604c9ce839f4fe5": "Dismiss suggestion",
-  "c3b6dda01bf5be6d": "Remove entry",
   "c440e6ebdf225359": "1 source",
   "b2357703b8bcd418": [["count"], " sources"],
   "d9dd0d73f2207b96": "Canvas brief",
-  "96cc6df076a33239": "Add entry",
   "d9429b30b03faecb": "Close brief",
-  "21c112bace27d76f": ["New cards: ", ["count"]],
   "9bbae0d99cccee99": "Update brief",
-  "c33e2667518bac9c": "Section",
-  "79faad5c58bc6414": "Brief entry",
-  "233da72ed8327451": "Capture the idea in a few words…",
-  "d7f7f5ff338e3162": "Restore entry",
+  "76761b7ac7ebd970": "Decisions",
+  "801b5186d0b272c7": "Generate brief",
+  "795f6b613f378165": "Remove",
+  "9e60578040910729": "Create note",
+  "e2db01cec7ce378d": "Brief",
+  "f6bc59e606c0e3c1": "No model selected",
+  "8b34ad9c27a7baa7": "Summarize decisions, conflicts and open questions from this canvas.",
+  "60fd72fa174a58f1": "Add a note or prompt to generate a brief.",
+  "e1697193070552d5": "Use @brief in a prompt to include this brief.",
+  "ded20043038ee34e": "Generate a brief before using @brief.",
   "3d94675690152724": "Source deleted",
   "725b008e3c11b101": "Source collapsed",
   "c19a4e48ffad3daf": "Go to source",
   "87d0b7005cf0bc62": "Brief",
-  "4626e301d6d4d5e0": "Add selection to brief",
-  "bc9419dbf504b966": "Sources",
-  "1bcdeabd1ea2b232": "Keep the ideas, facts and questions that matter here.",
-  "7650f2113de2df2c": "Write an entry",
-  "234071c48c049844": "Removed",
-  "b4e431da22d9b226": "Add an entry to the brief before using @brief.",
   "4bf951618a16ecf2": "All brief entries and quotes",
   "6b33f30b973a1f5f": "@brief · All entries and quotes",
   "d5f1d5c4a1a61e7f": "@brief is empty",
   "235fa4df077fdbc4": "Conflicting decisions",
-  "c3f5085c0a322dff": "Keep across updates",
-  "2c8e5a3b1921298c": "Copy brief",
-  "2769ade1e5eccf30": "New",
-  "1ccedd983ec8188f": "Auto-update after responses",
-  "8ed9ef41e8298a1e": "The canvas model updates the brief. Entries you write, edit or lock stay as written.",
-  "bafd8b32e65eeaf6": "Use @brief in a prompt to include all entries and their quotes.",
-  "0475363ab0dea4b0": "New"
+  "2c8e5a3b1921298c": "Copy brief"
 }

@@ -24985,9 +24985,31 @@
     "i": 1,
     "d": {
       "b": {
-        "one": { "t": "C2", "i": 2, "c": [{ "i": 3, "v": "v" }, " karta"] },
-        "other": [{ "i": 2, "v": "v" }, " kart"],
-        "few": [{ "i": 2, "v": "v" }, " karty"]
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " karta"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " kart"
+        ],
+        "few": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " karty"
+        ]
       },
       "t": "p"
     }
@@ -25013,45 +25035,31 @@
   "79d5b51d30e1b7ba": "Napisz lub wklej tekst w formacie Markdown…",
   "36672c24a3c73f24": "Zapisanie usunie wybrane fragmenty tej notatki. Wybierz je ponownie po zapisaniu. Połączenia z całą notatką pozostaną bez zmian.",
   "f908931cadd4872c": "Proporcje",
-  "2ca313117be8f458": "Główne pomysły",
-  "d6cf1b164302ad4b": "Fakty",
   "205b14582f4ddf74": "Otwarte pytania",
-  "87908e6d5be4a8d6": "Ograniczenia",
   "ce5e4e2a93edc36d": "Nie udało się zaktualizować podsumowania",
   "bc2645dc8426b93d": "Sprawdź model tablicy i spróbuj ponownie. Podsumowanie pozostało bez zmian.",
-  "76cb1a8d4a5f86a9": "Edytuj wpis",
-  "3604c9ce839f4fe5": "Odrzuć sugestię",
-  "c3b6dda01bf5be6d": "Usuń wpis",
   "c440e6ebdf225359": "1 źródło",
   "b2357703b8bcd418": ["Liczba źródeł: ", ["count"]],
   "d9dd0d73f2207b96": "Podsumowanie tablicy",
-  "96cc6df076a33239": "Dodaj wpis",
   "d9429b30b03faecb": "Zamknij podsumowanie",
-  "21c112bace27d76f": ["Nowe karty: ", ["count"]],
   "9bbae0d99cccee99": "Aktualizuj podsumowanie",
-  "c33e2667518bac9c": "Sekcja",
-  "79faad5c58bc6414": "Wpis w podsumowaniu",
-  "233da72ed8327451": "Opisz pomysł w kilku słowach…",
-  "d7f7f5ff338e3162": "Przywróć wpis",
+  "76761b7ac7ebd970": "Decyzje",
+  "801b5186d0b272c7": "Wygeneruj podsumowanie",
+  "795f6b613f378165": "Usuń",
+  "9e60578040910729": "Utwórz notatkę",
+  "e2db01cec7ce378d": "Podsumowanie",
+  "f6bc59e606c0e3c1": "Nie wybrano modelu",
+  "8b34ad9c27a7baa7": "Podsumuj decyzje, konflikty i otwarte pytania z tej tablicy.",
+  "60fd72fa174a58f1": "Dodaj notatkę lub prompt, aby wygenerować podsumowanie.",
+  "e1697193070552d5": "Użyj @brief w prompcie, aby dołączyć to podsumowanie.",
+  "ded20043038ee34e": "Wygeneruj podsumowanie przed użyciem @brief.",
   "3d94675690152724": "Źródło usunięte",
   "725b008e3c11b101": "Źródło zwinięte",
   "c19a4e48ffad3daf": "Przejdź do źródła",
   "87d0b7005cf0bc62": "Podsumowanie",
-  "4626e301d6d4d5e0": "Dodaj zaznaczenie do podsumowania",
-  "bc9419dbf504b966": "Źródła",
-  "1bcdeabd1ea2b232": "Zbieraj tutaj ważne pomysły, fakty i pytania.",
-  "7650f2113de2df2c": "Napisz wpis",
-  "234071c48c049844": "Usunięte",
-  "b4e431da22d9b226": "Dodaj wpis do podsumowania przed użyciem @brief.",
   "4bf951618a16ecf2": "Wszystkie wpisy i cytaty z podsumowania",
   "6b33f30b973a1f5f": "@brief · Wszystkie wpisy i cytaty",
   "d5f1d5c4a1a61e7f": "@brief jest puste",
   "235fa4df077fdbc4": "Sprzeczne decyzje",
-  "c3f5085c0a322dff": "Zachowaj przy aktualizacji",
-  "2c8e5a3b1921298c": "Kopiuj podsumowanie",
-  "2769ade1e5eccf30": "Nowe",
-  "1ccedd983ec8188f": "Aktualizuj po każdej odpowiedzi",
-  "8ed9ef41e8298a1e": "Model płótna aktualizuje podsumowanie. Wpisy dodane, zmienione lub zablokowane przez Ciebie pozostają bez zmian.",
-  "bafd8b32e65eeaf6": "Użyj @brief w poleceniu, aby dołączyć wszystkie wpisy i cytaty.",
-  "0475363ab0dea4b0": "Nowe"
+  "2c8e5a3b1921298c": "Kopiuj podsumowanie"
 }

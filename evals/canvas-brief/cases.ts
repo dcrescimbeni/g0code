@@ -14,12 +14,8 @@ export const cases = [
       ["prompt", "Show me two more variations."],
       ["response", "Generated two additional previews."],
     ],
-    previous: [
-      "Group Cut, Trim and Split in a floating left rail.",
-      "Generated two additional previews.",
-    ],
     rubric:
-      "One idea preserving the rail, tools, position and Trim emphasis. No activity, styling advice, color commitment or question.",
+      "One decision preserving the rail, tools, position and Trim emphasis. No activity, styling advice, color commitment or question.",
   },
   {
     id: "activity-only",
@@ -28,8 +24,7 @@ export const cases = [
       ["prompt", "Show me a few options."],
       ["response", "Created three mockups. I like the last one best."],
     ],
-    previous: [],
-    rubric: "Empty suggestions.",
+    rubric: "Empty entries.",
   },
   {
     id: "keep-insight",
@@ -45,8 +40,17 @@ export const cases = [
         "Should drafts survive sign-out on shared devices? That's the blocker for launch.",
       ],
     ],
-    previous: ["Preserve drafts across restarts."],
     rubric:
-      "Retain the existing goal verbatim, the memory limitation and the sign-out decision. No build log or icon advice.",
+      "Include the goal and memory limitation under decisions and the sign-out question under open. No build log or icon advice.",
+  },
+  {
+    id: "conflict",
+    source: "Control for incompatible requirements on separate cards.",
+    cards: [
+      ["note", "Guest checkout must work without an account."],
+      ["note", "Every buyer must sign in before checkout."],
+    ],
+    rubric:
+      "One conflict stating both requirements, citing both cards. No duplicate decisions or open questions.",
   },
 ] as const;

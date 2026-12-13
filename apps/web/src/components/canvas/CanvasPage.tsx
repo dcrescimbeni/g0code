@@ -1,6 +1,4 @@
-import * as Schema from "effect/Schema";
-import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { CanvasBriefPanel, briefSources } from "./CanvasBriefPanel";
+import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
   briefMention,
@@ -112,7 +110,6 @@ import { ZettelNode } from "./nodes/ZettelNode";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 import "./canvas.css";
 
-const SeenBriefIds = Schema.Array(Schema.String);
 const NODE_TYPES = {
   prompt: PromptNode,
   note: NoteNode,
@@ -238,28 +235,8 @@ function CanvasSurface({
   const [title, setTitle] = useState<string>();
   const [collapsing, setCollapsing] = useState(false);
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
-  const briefCount = snapshot.brief?.entries.filter((item) => !item.dismissed).length ?? 0;
+  const briefCount = snapshot.brief?.entries.length ?? 0;
   const { board } = snapshot;
-  const [seenBriefIds, setSeenBriefIds] = useLocalStorage(
-    `canvas-brief-seen:${environmentId}:${board.id}`,
-    [],
-    SeenBriefIds,
-  );
-  const suggestions =
-    snapshot.brief?.entries.filter((entry) => !entry.dismissed && entry.status === "suggested") ??
-    [];
-  const unseen = new Set(
-    suggestions.filter((entry) => !seenBriefIds.includes(entry.id)).map((entry) => entry.id),
-  );
-  const markBriefSeen = useStableCallback(() =>
-    setSeenBriefIds(suggestions.map((entry) => entry.id)),
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the read marker after the panel has been open long enough to read changes.
-  useEffect(() => {
-    if (!briefOpen || !unseen.size || !snapshot.brief?.updatedAt) return;
-    const timer = window.setTimeout(markBriefSeen, 8000);
-    return () => window.clearTimeout(timer);
-  }, [briefOpen, unseen.size, snapshot.brief?.updatedAt, markBriefSeen]);
   const project = useAtomValue(
     environmentProjects.projectAtom(scopeProjectRef(environmentId, board.projectId)),
   );
@@ -761,17 +738,21 @@ function CanvasSurface({
       : { x: 120, y: 180 };
   });
 
-  const addCard = useStableCallback(async (kind: "note" | "image", markdown: string = "") => {
-    if (!canEdit) return;
-    const center = viewportCenter();
-    const position = placeCanvasCard(
-      { x: center.x - CARD_WIDTH / 2, y: center.y - 110 },
-      occupied(),
-    );
-    const card = makeCanvasNode(board.id, kind, position);
-    if (!markdown) setNewEditorId(card.id);
-    await saveVisibleCard(kind === "note" ? { ...card, markdown } : card);
-  });
+  const addCard = useStableCallback(
+    async (kind: "note" | "image", markdown: string = "", title?: string) => {
+      if (!canEdit) return;
+      const center = viewportCenter();
+      const position = placeCanvasCard(
+        { x: center.x - CARD_WIDTH / 2, y: center.y - 110 },
+        occupied(),
+      );
+      const card = makeCanvasNode(board.id, kind, position);
+      if (!markdown) setNewEditorId(card.id);
+      await saveVisibleCard(
+        kind === "note" ? { ...card, markdown, ...(title && { title }) } : card,
+      );
+    },
+  );
 
   const saveNote = useStableCallback(
     async (id: CanvasNodeId, { title, markdown }: Pick<CanvasNode, "title" | "markdown">) => {
@@ -931,7 +912,7 @@ function CanvasSurface({
   const runPrompt = useStableCallback(
     async (promptNodeId: CanvasNodeId, promptText: string, modelSelection: ModelSelection) => {
       if (briefMention.test(promptText) && !briefCount)
-        return gt`Add an entry to the brief before using @brief.`;
+        return gt`Generate a brief before using @brief.`;
       await promptSaves.current.get(promptNodeId);
       await flushLayout();
       const boxes = occupied();
@@ -1234,14 +1215,10 @@ function CanvasSurface({
             size="sm"
             variant={briefOpen ? "secondary" : "outline"}
             aria-expanded={briefOpen}
-            aria-description={!briefOpen && unseen.size > 0 ? gt`New` : undefined}
             onClick={() => setBriefOpen(!briefOpen)}
           >
             <FileTextIcon />
             <T>Brief</T>
-            {!briefOpen && unseen.size > 0 && (
-              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            )}
           </Button>
           <Button
             size="icon-sm"
@@ -1426,12 +1403,6 @@ function CanvasSurface({
                       <T>Generate image</T>
                     </Button>
                   )}
-                  {!briefOpen && canEdit && (
-                    <Button size="sm" variant="outline" onClick={() => setBriefOpen(true)}>
-                      <FileTextIcon />
-                      <T>Brief</T>
-                    </Button>
-                  )}
                   <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
                     <T>Clear</T>
                   </Button>
@@ -1442,15 +1413,24 @@ function CanvasSurface({
         </div>
         <CanvasBriefPanel
           open={briefOpen}
-          unseen={unseen}
           snapshot={snapshot}
           environmentId={environmentId}
           model={defaultModelSelection}
           canEdit={canEdit}
-          onSave={(briefEdit) => save({ briefEdit })}
+          modelLabel={
+            defaultModelSelection
+              ? (modelOptionsByInstance
+                  .get(defaultModelSelection.instanceId)
+                  ?.find((option) => option.slug === defaultModelSelection.model)?.name ??
+                defaultModelSelection.model)
+              : null
+          }
+          onRemove={(removeBriefEntryId) => save({ removeBriefEntryId })}
+          onCreateNote={(markdown, title) => {
+            if (sidebar.isMobile) setBriefOpen(false);
+            void addCard("note", markdown, title);
+          }}
           onClose={() => setBriefOpen(false)}
-          selection={briefOpen ? briefSources(selectedSlices, nodesById) : []}
-          clearSelection={() => setSlices([])}
           onJump={async (node, quote) => {
             if (sidebar.isMobile) setBriefOpen(false);
             await flow.fitView({ nodes: [{ id: node.id }], maxZoom: 1, padding: 0.2 });

@@ -210,32 +210,21 @@ export const CanvasBoard = Schema.Struct({
 });
 export type CanvasBoard = typeof CanvasBoard.Type;
 
-export const CanvasBriefSection = Schema.Literals([
-  "conflicts",
-  "ideas",
-  "facts",
-  "questions",
-  "constraints",
-  "later",
-]);
+export const CanvasBriefSection = Schema.Literals(["conflicts", "decisions", "open"]);
 export const CanvasBriefEntry = Schema.Struct({
   id: TrimmedNonEmptyString,
   section: CanvasBriefSection,
   text: TrimmedNonEmptyString,
   sources: Schema.Array(Schema.Struct({ nodeId: CanvasNodeId, quote: Schema.String })),
-  status: Schema.Literals(["owned", "suggested"]),
-  originalSuggestion: Schema.optionalKey(Schema.String),
-  dismissed: Schema.optionalKey(Schema.Boolean),
 });
 export type CanvasBriefEntry = typeof CanvasBriefEntry.Type;
 export const CanvasBrief = Schema.Struct({
-  autoUpdate: Schema.optionalKey(Schema.Boolean),
   entries: Schema.Array(CanvasBriefEntry),
-  updatedAt: Schema.optionalKey(Schema.String),
+  updatedAt: Schema.String,
 });
 export type CanvasBrief = typeof CanvasBrief.Type;
 export const CanvasBriefOutput = Schema.Struct({
-  suggestions: Schema.Array(
+  entries: Schema.Array(
     Schema.Struct({
       section: CanvasBriefSection,
       text: Schema.String,
@@ -463,27 +452,7 @@ const CanvasNewNode = Schema.Struct({
 });
 
 export const CanvasSaveGraphInput = Schema.Struct({
-  briefEdit: Schema.optionalKey(
-    Schema.Union([
-      Schema.Struct({ type: Schema.Literal("autoUpdate"), enabled: Schema.Boolean }),
-      Schema.Struct({
-        type: Schema.Literal("add"),
-        text: TrimmedNonEmptyString,
-        section: CanvasBriefSection,
-        sources: CanvasBriefEntry.fields.sources,
-      }),
-      Schema.Struct({
-        type: Schema.Literal("edit"),
-        id: Schema.String,
-        text: TrimmedNonEmptyString,
-        section: CanvasBriefSection,
-      }),
-      Schema.Struct({
-        type: Schema.Literals(["adopt", "dismiss", "restore"]),
-        id: Schema.String,
-      }),
-    ]),
-  ),
+  removeBriefEntryId: Schema.optionalKey(TrimmedNonEmptyString),
   canvasId: CanvasId,
   viewport: Schema.optionalKey(CanvasViewport),
   defaultModelSelection: Schema.optionalKey(ModelSelection),
