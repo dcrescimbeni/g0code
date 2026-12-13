@@ -85,6 +85,18 @@ export function placeCanvasCard(
   return { x, y };
 }
 
+export function placeCanvasArtifact(parent: CardBox, occupied: readonly CardBox[], height: number) {
+  const gap = 48;
+  const x = parent.x + parent.width + gap;
+  let y = parent.y;
+  for (const box of [...occupied].sort((a, b) => a.y - b.y)) {
+    if (x >= box.x + box.width + gap || x + CARD_WIDTH + gap <= box.x) continue;
+    if (y >= box.y + box.height + gap || y + height + gap <= box.y) continue;
+    y = box.y + box.height + gap;
+  }
+  return { x, y };
+}
+
 export function placeCanvasChild(parents: readonly CardBox[], occupied: readonly CardBox[]) {
   return placeCanvasCard(
     {

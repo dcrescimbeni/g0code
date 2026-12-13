@@ -2,6 +2,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { briefRequest, refreshBrief, editBrief, withBrief } from "./canvasBrief.ts";
 import {
   CARD_WIDTH,
+  placeCanvasArtifact,
   placeCanvasCard,
   placeCanvasChild,
   isCanvasNodeVisible,
@@ -87,7 +88,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import { diffSelectionEdges, isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
-import { contextSlices, focusedDiff, incomingContext } from "./canvasContext.ts";
+import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
 import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 
 export class CanvasOrchestrationService extends Context.Service<
@@ -550,50 +551,62 @@ const make = Effect.gen(function* () {
               other.id !== edge.id &&
               (other.sourceNodeId === prompt.id || other.targetNodeId === prompt.id),
           );
-        const imageNodes: CanvasNode[] = [];
-        const imageEdges: CanvasEdge[] = [];
-        for (const { attachment } of images) {
-          const reuse = imageOnly && imageNodes.length === 0;
-          const id = reuse ? live.id : CanvasNodeId.make(yield* randomUuidV4);
-          const image: CanvasNode = {
-            id,
-            canvasId,
-            kind: "image",
-            position: tuck
-              ? prompt.position
-              : reuse
-                ? live.position
-                : placeCanvasCard(
-                    live.position,
-                    [
-                      ...snapshot.nodes.filter(
-                        (entry) =>
-                          isCanvasNodeVisible(entry) && (!imageOnly || entry.id !== live.id),
-                      ),
-                      ...imageNodes,
-                    ].map(cardBox),
-                    estimatedNodeHeight("image"),
-                  ),
-            imageAttachmentId: attachment.id,
-            imageName: attachment.name,
-            imageMimeType: attachment.mimeType,
-            latestRunId: runId,
-            backingThreadId: threadId,
-            createdAt: updatedAt,
-            updatedAt,
-          };
-          imageNodes.push(image);
-          imageEdges.push(
-            reuse
-              ? finishedEdge
-              : {
-                  ...finishedEdge,
-                  id: CanvasEdgeId.make(yield* randomUuidV4),
-                  targetNodeId: id,
-                },
-          );
-        }
+        const buildImages = Effect.fnUntraced(function* (parent?: CanvasNode) {
+          const occupied = images.length
+            ? snapshot.nodes
+                .filter((entry) => entry.id !== live.id && isCanvasNodeVisible(entry))
+                .map(cardBox)
+            : [];
+          const imageNodes: CanvasNode[] = [];
+          const imageEdges: CanvasEdge[] = [];
+          for (const { attachment } of images) {
+            const reuse = imageOnly && imageNodes.length === 0;
+            const id = reuse ? live.id : CanvasNodeId.make(yield* randomUuidV4);
+            const image: CanvasNode = {
+              id,
+              canvasId,
+              kind: "image",
+              position: tuck
+                ? prompt.position
+                : reuse
+                  ? live.position
+                  : parent
+                    ? placeCanvasArtifact(cardBox(parent), occupied, estimatedNodeHeight("image"))
+                    : placeCanvasCard(live.position, occupied, estimatedNodeHeight("image")),
+              imageAttachmentId: attachment.id,
+              imageName: attachment.name,
+              imageMimeType: attachment.mimeType,
+              latestRunId: runId,
+              backingThreadId: threadId,
+              createdAt: updatedAt,
+              updatedAt,
+            };
+            occupied.push(cardBox(image));
+            imageNodes.push(image);
+            imageEdges.push(
+              reuse
+                ? finishedEdge
+                : parent
+                  ? {
+                      id: CanvasEdgeId.make(yield* randomUuidV4),
+                      canvasId,
+                      sourceNodeId: parent.id,
+                      targetNodeId: id,
+                      edgeKind: "spawn",
+                      sourceHandle: "artifact-out",
+                      targetHandle: "artifact-in",
+                    }
+                  : {
+                      ...finishedEdge,
+                      id: CanvasEdgeId.make(yield* randomUuidV4),
+                      targetNodeId: id,
+                    },
+            );
+          }
+          return { imageNodes, imageEdges };
+        });
         if (imageOnly) {
+          const { imageNodes, imageEdges } = yield* buildImages();
           yield* save({
             canvasId,
             upsertNodes: tuck
@@ -643,6 +656,7 @@ const make = Effect.gen(function* () {
             activeDiffVersion: version,
             updatedAt,
           };
+          const { imageNodes, imageEdges } = yield* buildImages(diff);
           yield* save({
             canvasId,
             upsertNodes: [diff, ...imageNodes],
@@ -703,6 +717,7 @@ const make = Effect.gen(function* () {
             activeCodeVersion: version,
           });
           if (updated) {
+            const { imageNodes, imageEdges } = yield* buildImages(updated);
             yield* save({
               canvasId,
               upsertNodes: [{ ...updated, nativeRefConsumed: true, updatedAt }, ...imageNodes],
@@ -722,6 +737,7 @@ const make = Effect.gen(function* () {
             return;
           }
         }
+        const { imageNodes, imageEdges } = yield* buildImages(outcome);
         yield* save({
           canvasId,
           upsertNodes: [
@@ -1056,7 +1072,8 @@ const make = Effect.gen(function* () {
             .pipe(Effect.mapError(dispatchError));
           runId = sent.run.id;
         } else {
-          const slices = (yield* Effect.forEach(context, ({ source, edge }) =>
+          const scoped = aspectRatio === undefined ? withImageParents(snapshot, context) : context;
+          const slices = (yield* Effect.forEach(scoped, ({ source, edge }) =>
             Effect.gen(function* () {
               let patch: string | undefined;
               if (

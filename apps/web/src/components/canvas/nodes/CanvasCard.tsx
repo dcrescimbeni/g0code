@@ -43,7 +43,7 @@ export function CanvasCard({
   kind: CanvasNode["kind"];
   selected: boolean;
   explicitHeight?: boolean;
-  input?: boolean;
+  input?: boolean | "artifact-in";
   contextSource?: boolean;
   output?: boolean;
   changesInput?: boolean;
@@ -131,9 +131,16 @@ export function CanvasCard({
           ))}
         </>
       )}
-      {input && <Handle type="target" position={Position.Top} isConnectable={canEdit} />}
+      {input === "artifact-in" ? (
+        <Handle id="artifact-in" type="target" position={Position.Left} isConnectable={false} />
+      ) : (
+        input && <Handle type="target" position={Position.Top} isConnectable={canEdit} />
+      )}
       {output && (
         <Handle type="source" position={Position.Bottom} isConnectable={canEdit && contextSource} />
+      )}
+      {(kind === "response" || kind === "diff") && (
+        <Handle id="artifact-out" type="source" position={Position.Right} isConnectable={false} />
       )}
       {changesInput && (
         <Handle id="changes-in" type="target" position={Position.Bottom} isConnectable={false} />

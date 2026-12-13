@@ -23,13 +23,38 @@ export function incomingContext(snapshot: CanvasSnapshot, prompt: CanvasNode) {
     );
 }
 
-function producer(snapshot: CanvasSnapshot, source: CanvasNode) {
+function producer(snapshot: CanvasSnapshot, source: CanvasNode, runId = source.latestRunId) {
   return snapshot.edges.find(
     (edge) =>
       edge.targetNodeId === source.id &&
       edge.edgeKind !== "context" &&
-      (source.latestRunId === undefined || edge.toolSummary?.runId === source.latestRunId),
+      (!edge.toolSummary || runId === undefined || edge.toolSummary.runId === runId),
   );
+}
+
+function imageParent(snapshot: CanvasSnapshot, source: CanvasNode) {
+  if (source.kind !== "image") return;
+  const edge = producer(snapshot, source);
+  const parent = edge && snapshot.nodes.find((node) => node.id === edge.sourceNodeId);
+  return parent?.kind === "response" || parent?.kind === "diff" ? parent : undefined;
+}
+
+export function withImageParents(
+  snapshot: CanvasSnapshot,
+  context: ReturnType<typeof incomingContext>,
+) {
+  const included = new Set(context.map(({ source }) => source.id));
+  return context.flatMap((entry) => {
+    const parent = imageParent(snapshot, entry.source);
+    if (!parent || !isCanvasNodeVisible(parent) || included.has(parent.id)) return [entry];
+    included.add(parent.id);
+    const edge: CanvasEdge = {
+      ...entry.edge,
+      sourceNodeId: parent.id,
+      selector: { kind: "whole_card" },
+    };
+    return [{ source: parent, edge }, entry];
+  });
 }
 
 function promptBreadcrumbTrail(
@@ -78,6 +103,15 @@ function promptBreadcrumbTrail(
     const edge = producer(snapshot, node);
     const previous = edge ? nodes.get(edge.sourceNodeId) : undefined;
     if (previous) visit(previous);
+    if (
+      node.kind === "image" &&
+      previous?.kind === "response" &&
+      node.latestRunId !== previous.latestRunId
+    ) {
+      const edit = producer(snapshot, previous, node.latestRunId);
+      const trigger = edit && nodes.get(edit.sourceNodeId);
+      if (trigger) visit(trigger);
+    }
   };
 
   visit(source);
@@ -120,6 +154,7 @@ export function contextSlices(
   const activeVersion = source.diffVersions?.find(
     ({ version }) => version === source.activeDiffVersion,
   );
+  const parent = imageParent(snapshot, source);
   const footprint =
     source.kind === "diff" && activeVersion
       ? snapshot.edges.find(
@@ -127,7 +162,7 @@ export function contextSlices(
             candidate.targetNodeId === source.id &&
             candidate.toolSummary?.runId === activeVersion.runId,
         )?.toolSummary
-      : producer(snapshot, source)?.toolSummary;
+      : producer(snapshot, parent ?? source, source.latestRunId)?.toolSummary;
   const fallbackFiles = [
     ...(footprint?.filesRead ?? []),
     ...(footprint?.filesEdited ?? []),

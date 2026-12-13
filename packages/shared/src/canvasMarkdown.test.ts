@@ -138,8 +138,9 @@ describe("buildScopedContextPacket", () => {
         {
           sourceCardId: "card_3",
           scope: "image",
-          breadcrumb: "",
+          breadcrumb: "Draw A & B",
           content: "diagram.png",
+          fallbackFiles: ["a&b.ts"],
         },
       ],
     });
@@ -163,8 +164,12 @@ describe("buildScopedContextPacket", () => {
         "  </slice>",
         "",
         '  <slice index="3" source_card="card_3" scope="image">',
+        "    <breadcrumb>Draw A &amp; B</breadcrumb>",
         "    <!-- Attached via provider multimodal image input API -->",
         "    <caption_or_filename>diagram.png</caption_or_filename>",
+        "    <content>",
+        "      Upstream turn inspected: a&amp;b.ts (read directly if relevant).",
+        "    </content>",
         "  </slice>",
         "</canvas_context>",
         "",

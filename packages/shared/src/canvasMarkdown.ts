@@ -178,28 +178,35 @@ export function buildScopedContextPacket(input: {
         xmlAttribute(slice.scope) +
         '">',
     ];
-    if (slice.scope === "image") {
+    const image = slice.scope === "image";
+    if (!image || slice.breadcrumb)
+      lines.push("    <breadcrumb>" + xmlText(slice.breadcrumb) + "</breadcrumb>");
+    const files: string[] = [];
+    if (
+      slice.fallbackFiles?.length &&
+      (image || fileLinks(parser.parse(slice.content)).length === 0)
+    ) {
+      let length = 0;
+      for (const path of new Set(slice.fallbackFiles)) {
+        if (length + path.length > 145) continue;
+        files.push(path);
+        length += path.length + 2;
+      }
+    }
+    const hint = files.length
+      ? "Upstream turn inspected: " + files.join(", ") + " (read directly if relevant)."
+      : "";
+    if (image) {
       lines.push(
         "    <!-- Attached via provider multimodal image input API -->",
         "    <caption_or_filename>" + xmlText(slice.content) + "</caption_or_filename>",
       );
-    } else {
-      const files: string[] = [];
-      if (slice.fallbackFiles?.length && fileLinks(parser.parse(slice.content)).length === 0) {
-        let length = 0;
-        for (const path of new Set(slice.fallbackFiles)) {
-          if (length + path.length > 145) continue;
-          files.push(path);
-          length += path.length + 2;
-        }
-      }
-      const hint = files.length
-        ? "\n\nUpstream turn inspected: " + files.join(", ") + " (read directly if relevant)."
-        : "";
+    }
+    if (!image || hint) {
+      const content = image ? hint : [slice.content, hint].filter(Boolean).join("\n\n");
       lines.push(
-        "    <breadcrumb>" + xmlText(slice.breadcrumb) + "</breadcrumb>",
         "    <content>",
-        ...xmlText(slice.content + hint)
+        ...xmlText(content)
           .split("\n")
           .map((line) => "      " + line),
         "    </content>",

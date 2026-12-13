@@ -661,7 +661,10 @@ describe("CanvasOrchestrationService", () => {
         yield* service.saveGraph({ canvasId, createNodes: [root, edit] });
         const v1 = fence + "ts\nreturn 1;\n" + fence;
         const v2 = fence + "ts\nreturn 2;\n" + fence;
-        fixture.replies.push({ markdown: "Intro.\n\n" + v1 + "\n\nAfter." }, { markdown: v2 });
+        fixture.replies.push(
+          { markdown: "Intro.\n\n" + v1 + "\n\nAfter." },
+          { markdown: v2, images: [{ data: "iVBORw0KGgo=" }] },
+        );
         const original = yield* service.runPrompt({
           canvasId,
           promptNodeId: root.id,
@@ -693,6 +696,26 @@ describe("CanvasOrchestrationService", () => {
         expect(updated.nodes.find(({ id }) => id === original.targetNodeId)).toMatchObject({
           markdown: "Intro.\n\n" + v2 + "\n\nAfter.",
         });
+        const image = updated.nodes.find((node) => node.kind === "image");
+        if (!image) throw new Error("Missing code edit image");
+        expect(updated.edges.find((edge) => edge.targetNodeId === image.id)?.sourceNodeId).toBe(
+          original.targetNodeId,
+        );
+        const follow = card(canvasId, "follow", "Explain");
+        yield* service.saveGraph({
+          canvasId,
+          createNodes: [follow],
+          upsertEdges: [pull(canvasId, image.id, follow.id)],
+        });
+        const next = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: follow.id,
+          modelSelection,
+        });
+        yield* settle(service, next);
+        expect(fixture.launches.at(-1)?.initialMessage?.text).toContain(
+          'Prompt 2: "Make it return 2"',
+        );
         const restored = yield* service.rollbackDiff({
           canvasId,
           nodeId: original.targetNodeId,
@@ -806,6 +829,9 @@ describe("CanvasOrchestrationService", () => {
         expect(
           rolledBack.upsertNodes.find(({ id }) => id === first.targetNodeId)?.activeDiffVersion,
         ).toBe(1);
+        expect(
+          briefSourceText(rolledBack.upsertNodes.find(({ id }) => id === first.targetNodeId)!),
+        ).toBe("First change.");
         expect(fixture.rollbacks[0]).toMatchObject({
           type: "checkpoint.rollback",
           threadId: first.threadId,
@@ -1027,11 +1053,11 @@ describe("CanvasOrchestrationService", () => {
       yield* fs.writeFile(file, Buffer.from(data, "base64"));
       const { board } = yield* service.create({ projectId });
       const canvasId = board.id;
-      const prompt = card(canvasId, "ideas", "Show two ideas");
+      const prompt = card(canvasId, "ideas", "Show three ideas");
       const text = "A tree.\n\n![reference](https://example.org/reference.png)";
       fixture.replies.push({
         markdown: text + "\n\n![](<" + file + ">)",
-        images: [{ path: file }, { path: file }, { data }],
+        images: [{ path: file }, { path: file }, { data }, { data }],
       });
       yield* service.saveGraph({ canvasId, createNodes: [prompt] });
       const started = yield* service.runPrompt({
@@ -1041,16 +1067,28 @@ describe("CanvasOrchestrationService", () => {
       });
       const result = yield* settle(service, started);
       expect(result.nodes.find(({ kind }) => kind === "response")?.markdown).toBe(text);
-      const images = result.nodes.filter(({ kind }) => kind === "image");
-      expect(images).toHaveLength(2);
-      expect(new Set(images.map((image) => image.position.x)).size).toBe(2);
-      expect(images[0]?.position.y).toBeGreaterThan(prompt.position.y);
-      expect(images[1]?.position.y).toBe(images[0]?.position.y);
-      expect(result.edges.map(({ sourceNodeId }) => sourceNodeId)).toEqual([
-        prompt.id,
-        prompt.id,
-        prompt.id,
-      ]);
+      const images = result.nodes
+        .filter(({ kind }) => kind === "image")
+        .sort((a, b) => (a.imageName ?? "").localeCompare(b.imageName ?? ""));
+      expect(images).toHaveLength(3);
+      const parent = result.nodes.find(({ id }) => id === started.targetNodeId);
+      if (!parent) throw new Error("Missing response");
+      expect(images[0]?.position.x).toBeGreaterThan(parent.position.x + 384);
+      expect(images[0]?.position.y).toBe(parent.position.y);
+      expect(new Set(images.map((image) => image.position.x)).size).toBe(1);
+      expect(
+        result.edges.filter((edge) => edge.toolSummary).map((edge) => edge.sourceNodeId),
+      ).toEqual([prompt.id]);
+      for (const [index, image] of images.entries()) {
+        const previous = images[index - 1];
+        if (previous) expect(image.position.y).toBeGreaterThan(previous.position.y + 408);
+        expect(result.edges.find((edge) => edge.targetNodeId === image.id)).toMatchObject({
+          edgeKind: "spawn",
+          sourceNodeId: parent.id,
+          sourceHandle: "artifact-out",
+          targetHandle: "artifact-in",
+        });
+      }
       yield* fs.remove(file);
 
       const variation = {
@@ -1072,10 +1110,12 @@ describe("CanvasOrchestrationService", () => {
       const combined = yield* settle(service, next);
       expect(combined.board.defaultModelSelection).toEqual(modelSelection);
       expect(combined.nodes.find(({ id }) => id === next.targetNodeId)?.kind).toBe("image");
-      expect(combined.nodes.filter(({ kind }) => kind === "image")).toHaveLength(3);
+      expect(combined.nodes.filter(({ kind }) => kind === "image")).toHaveLength(4);
       const message = fixture.launches[1]?.initialMessage;
       expect(message?.text).toContain("3:2");
-      expect(message?.attachments).toHaveLength(2);
+      expect(message?.attachments).toHaveLength(3);
+      expect(message?.text).toContain('Root Prompt: "Show three ideas"');
+      expect(message?.text).not.toContain("A tree.");
       expect(message?.attachments?.[0]?.id).not.toBe(images[0]?.imageAttachmentId);
 
       const direct = { ...card(canvasId, "direct", "An oak"), imageAspectRatio: "auto" as const };
@@ -1095,6 +1135,66 @@ describe("CanvasOrchestrationService", () => {
         direct.position,
       );
       expect(done.nodes.filter(({ kind }) => kind === "response")).toHaveLength(1);
+      expect(done.edges.find((edge) => edge.targetNodeId === generated.targetNodeId)).toMatchObject(
+        {
+          sourceNodeId: direct.id,
+          toolSummary: { runId: generated.runId },
+        },
+      );
+
+      const third = images.find((image) => image.imageName === "image-3.png");
+      if (!third) throw new Error("Missing third image");
+      for (const explicit of [false, true]) {
+        const follow = card(canvasId, explicit ? "both" : "single", "Describe it");
+        yield* service.saveGraph({
+          canvasId,
+          createNodes: [follow],
+          upsertEdges: [
+            pull(canvasId, third.id, follow.id),
+            ...(explicit ? [pull(canvasId, parent.id, follow.id)] : []),
+          ],
+        });
+        const run = yield* service.runPrompt({ canvasId, promptNodeId: follow.id, modelSelection });
+        yield* settle(service, run);
+        expect(run.dispatchMode).toBe("FRESH_SCOPED_SESSION");
+        const sent = fixture.launches.at(-1)?.initialMessage;
+        expect(sent?.text).toContain('Root Prompt: "Show three ideas"');
+        expect(sent?.text.match(/A tree\./g)).toHaveLength(1);
+        expect(sent?.text).toMatch(/A tree\.[\s\S]*image-3\.png/);
+        expect(sent?.text).not.toMatch(/image-[12]\.png/);
+        expect(sent?.attachments.map((image) => image.name)).toEqual(["image-3.png"]);
+      }
+    }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+  });
+
+  it.effect("includes the parent diff and file hints when pulling its generated image", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const { board } = yield* service.create({ projectId });
+      const canvasId = board.id;
+      const root = card(canvasId, "root", "Change the design");
+      const follow = card(canvasId, "follow", "Describe this");
+      yield* service.saveGraph({ canvasId, createNodes: [root, follow] });
+      fixture.replies.push({
+        markdown: "Changed.",
+        file: "src/main.ts",
+        images: [{ data: "iVBORw0KGgo=" }],
+      });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+      const result = yield* settle(service, run);
+      const image = result.nodes.find((node) => node.kind === "image");
+      if (!image) throw new Error("Missing diff image");
+      expect(result.edges.find((edge) => edge.targetNodeId === image.id)).toMatchObject({
+        sourceNodeId: run.targetNodeId,
+        targetHandle: "artifact-in",
+      });
+      yield* service.saveGraph({ canvasId, upsertEdges: [pull(canvasId, image.id, follow.id)] });
+      const next = yield* service.runPrompt({ canvasId, promptNodeId: follow.id, modelSelection });
+      yield* settle(service, next);
+      const packet = fixture.launches.at(-1)?.initialMessage?.text;
+      expect(packet).toContain("+new");
+      expect(packet?.split('scope="image"')[1]).toContain("Upstream turn inspected: src/main.ts");
     }).pipe(Effect.scoped, Effect.provide(fixture.layer));
   });
 

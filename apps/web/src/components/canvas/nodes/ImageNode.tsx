@@ -71,6 +71,7 @@ export const ImageNode = memo(function ImageNode({
       </CanvasCard>
     );
   }
+  const producer = canvas.artifactEdgesById.get(card.id)?.[0];
   const name = card.imageName ?? gt`Image`;
   const slice = { nodeId: card.id, selector: wholeCard, label: name };
 
@@ -81,7 +82,7 @@ export const ImageNode = memo(function ImageNode({
       kind="image"
       selected={selected || canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
       explicitHeight={hasHeight}
-      input={canvas.artifactEdgesById.has(card.id)}
+      input={producer?.targetHandle === "artifact-in" ? "artifact-in" : !!producer}
       contextSource
       actions={
         <>

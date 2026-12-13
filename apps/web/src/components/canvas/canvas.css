@@ -105,6 +105,7 @@
   stroke-dasharray: 6 4;
 }
 
+[data-canvas-surface] .react-flow__handle[data-handleid^="artifact-"],
 [data-canvas-surface] .react-flow__handle[data-handleid^="changes-"] {
   visibility: hidden;
 }
