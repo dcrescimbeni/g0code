@@ -47,15 +47,29 @@ Navigate to the complete startup pairing URL once with
 If the token was consumed or expired, run `node apps/server/src/bin.ts pair`
 for a fresh one. Keep using the same tab.
 
-## Verify and retain
+## Try to break it, then retain
 
-Exercise the affected flow and capture the state that proves it works. Actually
-look at the rendered result and think as a user using the feature—check layout,
-visual hierarchy, alignment, and end-to-end flow—and iterate on anything that
-feels awkward or unfinished until you are satisfied before handing back. Keep
-the server, state, and panel available while the user inspects or iterates.
-An assistant turn ending is not teardown. Stop only processes you started,
-using retained terminal sessions or captured PIDs.
+Don't stop at one happy-path screenshot. Actually use the changed feature and
+try to break it before handing back:
+
+- **Round-trip every action:** trigger each new/changed control, then undo,
+  reverse, cancel, delete, or repeat it back-to-back. Every way in must have a
+  working way out.
+- **Survive reload & existing state:** reload the page mid-state and after
+  mutations (`preview_navigate`), and test against pre-existing/legacy records
+  as well as fresh ones.
+- **Probe interaction collisions:** click controls inside draggable or
+  selectable surfaces, try keyboard shortcuts (`Enter`, `Escape`, `Backspace`),
+  and trigger actions while another turn or animation is active.
+- **Check visual ergonomics:** inspect the rendered result for layout,
+  hierarchy, alignment, and overflow—fix anything broken or awkward, then
+  re-verify.
+
+In your handback, briefly list the break attempts you ran and what happened
+(not just "verified it works"). Keep the server, state, and panel available
+while the user inspects or iterates. An assistant turn ending is not teardown.
+Stop only processes you started, using retained terminal sessions or captured
+PIDs.
 
 When sharing is requested, start with `vp run dev --share` and give the user
 a fresh complete pairing URL that you have not consumed. Keep other credentials

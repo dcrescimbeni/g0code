@@ -85,13 +85,14 @@ through AgentDevice. For a backend on the device host, use
 `http://127.0.0.1:<server-port>` on iOS or `http://10.0.2.2:<server-port>`
 on Android. For a remote backend, use its reachable origin.
 
-Confirm the intended projects appear, exercise the affected flow, and capture
-evidence. Actually inspect the screenshots (`device_screenshot`) as a user using
-the feature—check layout, visual hierarchy, touch ergonomics, and flow—and
-iterate on anything that feels off until you are satisfied before handing back.
-Retain the app and environment while iterating. At teardown, remove
-the disposable connection, close the AgentDevice session, call `device_close`,
-and stop only your backend and Metro processes.
+Confirm the intended projects appear, then actually use the changed feature and
+try to break it—round-trip every action (undo/reverse/back), test repeated taps
+and navigation away/back, check behavior on existing data, and inspect
+screenshots (`device_screenshot`) for layout, hierarchy, and touch ergonomics.
+Fix anything broken or awkward and re-verify before handing back, briefly
+noting what you tried. Retain the app and environment while iterating. At
+teardown, remove the disposable connection, close the AgentDevice session, call
+`device_close`, and stop only your backend and Metro processes.
 
 ## Accessibility audit
 
