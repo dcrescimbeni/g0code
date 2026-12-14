@@ -3824,10 +3824,33 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const run = runs.find((entry) => entry.id === runId);
       const id = run?.checkpointId;
       if (!id) return { run, checkpoint: undefined };
-      const { checkpoints } = yield* projectionStore.getThreadRecords(threadId, ["checkpoints"], {
-        checkpointIds: [id],
+      const { checkpoints, checkpointScopes } = yield* projectionStore.getThreadRecords(threadId, [
+        "checkpoints",
+        "checkpointScopes",
+      ]);
+      const root = checkpoints.find((checkpoint) => checkpoint.id === id);
+      if (!root) return { run, checkpoint: undefined };
+      const scopes = new Map(checkpointScopes.map((scope) => [scope.id, scope]));
+      const rootScope = scopes.get(root.scopeId);
+      const repoFiles = checkpoints.flatMap((entry) => {
+        if (entry.id === root.id || entry.runId !== runId || entry.status !== "ready") return [];
+        const scope = scopes.get(entry.scopeId);
+        if (!scope || typeof scope.repositoryPath !== "string") return [];
+        const relative = rootScope
+          ? path.relative(rootScope.cwd, scope.cwd).split(path.sep).join("/")
+          : "";
+        const prefix = relative ? `${relative}/` : "";
+        return entry.files.map((file) => ({ ...file, path: prefix + file.path }));
       });
-      return { run, checkpoint: checkpoints.find((checkpoint) => checkpoint.id === id) };
+      if (repoFiles.length === 0) return { run, checkpoint: root };
+      return {
+        run,
+        checkpoint: {
+          ...root,
+          status: root.status === "missing" ? ("ready" as const) : root.status,
+          files: [...(root.status === "ready" ? root.files : []), ...repoFiles],
+        },
+      };
     },
     (effect, threadId) =>
       Effect.mapError(effect, (cause) => new OrchestratorProjectionError({ threadId, cause })),
