@@ -1,0 +1,9 @@
+[ ] add a button so it's simpler to continue the next prompt underneath, like the default version, so after an answer, the answer card should show a button underneath that'll, by default, make a new prompt with the whole card.
+
+[ ] style cards whose response is still processing: a response that's underway looks the same as a normal card.
+
+[ ] implement steering.
+
+[ ] select multple cards to move (like, an area select)... could also add a pan (hand) and cursor option on the bottom bar?
+
+[ ] should have more flexibility for connecting nodes, right now if i want to add an image or note node, it's always "bottom" to "top" to connect. I should be able to connect on the sides too, because that might make more sense
