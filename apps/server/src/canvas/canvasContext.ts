@@ -32,8 +32,8 @@ function producer(snapshot: CanvasSnapshot, source: CanvasNode, runId = source.l
   );
 }
 
-function imageParent(snapshot: CanvasSnapshot, source: CanvasNode) {
-  if (source.kind !== "image") return;
+function artifactParent(snapshot: CanvasSnapshot, source: CanvasNode) {
+  if (source.kind !== "image" && source.kind !== "diff") return;
   const edge = producer(snapshot, source);
   const parent = edge && snapshot.nodes.find((node) => node.id === edge.sourceNodeId);
   return parent?.kind === "response" || parent?.kind === "diff" ? parent : undefined;
@@ -45,7 +45,8 @@ export function withImageParents(
 ) {
   const included = new Set(context.map(({ source }) => source.id));
   return context.flatMap((entry) => {
-    const parent = imageParent(snapshot, entry.source);
+    const parent =
+      entry.source.kind === "image" ? artifactParent(snapshot, entry.source) : undefined;
     if (!parent || !isCanvasNodeVisible(parent) || included.has(parent.id)) return [entry];
     included.add(parent.id);
     const edge: CanvasEdge = {
@@ -154,14 +155,15 @@ export function contextSlices(
   const activeVersion = source.diffVersions?.find(
     ({ version }) => version === source.activeDiffVersion,
   );
-  const parent = imageParent(snapshot, source);
+  const parent = artifactParent(snapshot, source);
   const footprint =
     source.kind === "diff" && activeVersion
-      ? snapshot.edges.find(
+      ? (snapshot.edges.find(
           (candidate) =>
             candidate.targetNodeId === source.id &&
             candidate.toolSummary?.runId === activeVersion.runId,
-        )?.toolSummary
+        )?.toolSummary ??
+        (parent ? producer(snapshot, parent, activeVersion.runId)?.toolSummary : undefined))
       : producer(snapshot, parent ?? source, source.latestRunId)?.toolSummary;
   const fallbackFiles = [
     ...(footprint?.filesRead ?? []),

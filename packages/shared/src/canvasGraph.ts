@@ -73,7 +73,7 @@ type CardBox = CanvasNode["position"] & { width: number; height: number };
 export function placeCanvasCard(
   start: CanvasNode["position"],
   occupied: readonly CardBox[],
-  height = 360,
+  height = 250,
 ) {
   const gap = 48;
   let { x, y } = start;
@@ -104,7 +104,6 @@ export function placeCanvasChild(parents: readonly CardBox[], occupied: readonly
       y: Math.max(...parents.map((box) => box.y + box.height)) + 112,
     },
     occupied,
-    420,
   );
 }
 

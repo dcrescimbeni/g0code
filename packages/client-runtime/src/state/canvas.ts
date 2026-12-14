@@ -111,6 +111,14 @@ export function createCanvasEnvironmentAtoms<R, E>(
     revision(environmentId);
 
   return {
+    listSessions: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:canvas:list-sessions",
+      tag: WS_METHODS.canvasListSessions,
+    }),
+    importSession: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:canvas:import-session",
+      tag: WS_METHODS.canvasImportSession,
+    }),
     list: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:canvas:list",
       tag: WS_METHODS.canvasList,
@@ -167,6 +175,10 @@ export function createCanvasEnvironmentAtoms<R, E>(
     runPrompt: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:run-prompt",
       tag: WS_METHODS.canvasRunPrompt,
+    }),
+    cancelRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:canvas:cancel-run",
+      tag: WS_METHODS.canvasCancelRun,
     }),
     rollbackDiff: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:rollback-diff",

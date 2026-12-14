@@ -6,12 +6,18 @@ import {
   CanvasDeleteResult,
   CanvasExpandZettelInput,
   CanvasGetInput,
+  CanvasListSessionsInput,
+  CanvasListSessionsResult,
+  CanvasImportSessionInput,
+  CanvasImportSessionResult,
   CanvasListInput,
   CanvasListResult,
   CanvasRenameInput,
   CanvasRollbackDiffInput,
   CanvasRpcError,
   CanvasUpdateBriefInput,
+  CanvasCancelRunInput,
+  CanvasCancelRunResult,
   CanvasRunPromptInput,
   CanvasRunPromptResult,
   CanvasSaveGraphInput,
@@ -703,6 +709,8 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  canvasListSessions: "canvas.listSessions",
+  canvasImportSession: "canvas.importSession",
   canvasList: "canvas.list",
   canvasGet: "canvas.get",
   canvasSubscribe: "canvas.v2.subscribe",
@@ -712,6 +720,7 @@ export const WS_METHODS = {
   canvasSaveGraph: "canvas.v2.editGraph",
   canvasUpdateBrief: "canvas.v2.updateBrief",
   canvasRunPrompt: "canvas.v2.runPrompt",
+  canvasCancelRun: "canvas.v2.cancelRun",
   canvasRollbackDiff: "canvas.v2.rollbackDiff",
   canvasCollapseToZettel: "canvas.v2.collapseToZettel",
   canvasExpandZettel: "canvas.v2.expandZettel",
@@ -2729,6 +2738,18 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
   { error: EnvironmentAuthorizationError },
 ) {}
 
+const WsCanvasListSessionsRpc = Rpc.make(WS_METHODS.canvasListSessions, {
+  payload: CanvasListSessionsInput,
+  success: CanvasListSessionsResult,
+  error: CanvasRpcError,
+});
+
+const WsCanvasImportSessionRpc = Rpc.make(WS_METHODS.canvasImportSession, {
+  payload: CanvasImportSessionInput,
+  success: CanvasImportSessionResult,
+  error: CanvasRpcError,
+});
+
 const WsCanvasListRpc = Rpc.make(WS_METHODS.canvasList, {
   payload: CanvasListInput,
   success: CanvasListResult,
@@ -2784,6 +2805,12 @@ const WsCanvasRunPromptRpc = Rpc.make(WS_METHODS.canvasRunPrompt, {
   error: CanvasRpcError,
 });
 
+const WsCanvasCancelRunRpc = Rpc.make(WS_METHODS.canvasCancelRun, {
+  payload: CanvasCancelRunInput,
+  success: CanvasCancelRunResult,
+  error: CanvasRpcError,
+});
+
 const WsCanvasRollbackDiffRpc = Rpc.make(WS_METHODS.canvasRollbackDiff, {
   payload: CanvasRollbackDiffInput,
   success: CanvasDelta,
@@ -2803,6 +2830,8 @@ const WsCanvasExpandZettelRpc = Rpc.make(WS_METHODS.canvasExpandZettel, {
 });
 
 export const WsRpcGroup = RpcGroup.make(
+  WsCanvasListSessionsRpc,
+  WsCanvasImportSessionRpc,
   WsCanvasListRpc,
   WsCanvasGetRpc,
   WsCanvasSubscribeRpc,
@@ -2812,6 +2841,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsCanvasSaveGraphRpc,
   WsCanvasUpdateBriefRpc,
   WsCanvasRunPromptRpc,
+  WsCanvasCancelRunRpc,
   WsCanvasRollbackDiffRpc,
   WsCanvasCollapseToZettelRpc,
   WsCanvasExpandZettelRpc,

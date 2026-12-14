@@ -58,9 +58,29 @@ const encodeDefaultModelSelection = Schema.encodeEffect(defaultModelSelectionJso
 const encodeNode = Schema.encodeEffect(nodeJson);
 const encodeEdge = Schema.encodeEffect(edgeJson);
 
+type SessionThread = {
+  threadId: string;
+  title: string;
+  providerLabel: string;
+  model: string | null;
+  updatedAt: string;
+  messageCount: number;
+};
+type NativeSession = { instanceId: string; sessionId: string | null; nativeId: string | null };
+
 export class CanvasRepository extends Context.Service<
   CanvasRepository,
   {
+    readonly sessionIndex: (
+      projectId: ProjectId,
+      limit: number,
+    ) => Effect.Effect<
+      {
+        threads: readonly SessionThread[];
+        native: readonly NativeSession[];
+      },
+      RepositoryError
+    >;
     readonly list: (
       projectId?: ProjectId,
     ) => Effect.Effect<ReadonlyArray<CanvasBoard>, RepositoryError>;
@@ -114,6 +134,35 @@ const make = Effect.gen(function* () {
   });
 
   return CanvasRepository.of({
+    sessionIndex: Effect.fn("CanvasRepository.sessionIndex")(function* (projectId, limit) {
+      const onError = toPersistenceSqlError("CanvasRepository.sessionIndex");
+      // Generated spawns carry a tool summary. Imported spawns deliberately have none.
+      const threads = yield* sql<SessionThread>`
+        SELECT t.thread_id AS threadId, t.title, t.provider_instance_id AS providerLabel,
+          json_extract(t.payload_json, '$.modelSelection.model') AS model, t.updated_at AS updatedAt,
+          (SELECT count(*) FROM orchestration_v2_projection_messages m
+           WHERE m.thread_id = t.thread_id AND m.role IN ('user', 'assistant')
+             AND length(trim(json_extract(m.payload_json, '$.text'), char(9,10,13,32))) > 0) AS messageCount
+        FROM orchestration_v2_projection_threads t
+        WHERE t.project_id = ${projectId} AND t.deleted_at IS NULL AND messageCount > 0
+          AND COALESCE(json_extract(t.payload_json, '$.lineage.relationshipToParent'), '') != 'subagent'
+          AND t.thread_id NOT IN (
+            SELECT json_extract(e.payload_json, '$.toolSummary.threadId')
+            FROM canvas_edges e JOIN canvas_boards b ON b.id = e.canvas_id
+            WHERE b.project_id = ${projectId} AND e.edge_kind = 'spawn'
+              AND json_extract(e.payload_json, '$.toolSummary.threadId') IS NOT NULL
+          )
+        ORDER BY t.updated_at DESC LIMIT ${limit}
+      `.pipe(Effect.mapError(onError));
+      const native = yield* sql<NativeSession>`
+        SELECT p.provider_instance_id AS instanceId, p.provider_session_id AS sessionId,
+          json_extract(p.payload_json, '$.nativeThreadRef.nativeId') AS nativeId
+        FROM orchestration_v2_projection_provider_threads p
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = p.thread_id
+        WHERE t.project_id = ${projectId} AND t.deleted_at IS NULL
+      `.pipe(Effect.mapError(onError));
+      return { threads, native };
+    }),
     list: Effect.fn("CanvasRepository.list")(function* (projectId) {
       const filter = projectId === undefined ? sql`` : sql`WHERE b.project_id = ${projectId}`;
       const rows = yield* sql`${boardRows} ${filter} ORDER BY b.updated_at DESC, b.id`.pipe(

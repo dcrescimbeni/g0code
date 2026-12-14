@@ -2679,6 +2679,8 @@ export const layerWsRpc = (
       );
 
       const handlers = ServerWsRpcGroup.of({
+        [WS_METHODS.canvasListSessions]: canvas.listSessions,
+        [WS_METHODS.canvasImportSession]: canvas.importSession,
         [WS_METHODS.canvasList]: canvas.list,
         [WS_METHODS.canvasGet]: canvas.get,
         [WS_METHODS.canvasSubscribe]: canvas.subscribe,
@@ -2688,6 +2690,7 @@ export const layerWsRpc = (
         [WS_METHODS.canvasSaveGraph]: canvas.saveGraph,
         [WS_METHODS.canvasUpdateBrief]: canvas.updateBrief,
         [WS_METHODS.canvasRunPrompt]: canvas.runPrompt,
+        [WS_METHODS.canvasCancelRun]: canvas.cancelRun,
         [WS_METHODS.canvasRollbackDiff]: canvas.rollbackDiff,
         [WS_METHODS.canvasCollapseToZettel]: canvas.collapseToZettel,
         [WS_METHODS.canvasExpandZettel]: canvas.expandZettel,

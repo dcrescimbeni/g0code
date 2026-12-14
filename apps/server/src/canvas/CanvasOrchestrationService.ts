@@ -1,5 +1,8 @@
+import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { briefRequest, buildBrief, removeBriefEntry, withBrief } from "./canvasBrief.ts";
+import { listLocalT3Sessions, readLocalT3SessionMessages } from "./localT3Sessions.ts";
 import {
   CARD_WIDTH,
   placeCanvasArtifact,
@@ -37,11 +40,18 @@ import {
   type CanvasEdge,
   type CanvasExpandZettelInput,
   type CanvasGetInput,
+  type CanvasListSessionsInput,
+  type CanvasListSessionsResult,
+  type CanvasImportSessionInput,
+  type CanvasImportSessionResult,
+  type ProjectId,
   type CanvasListInput,
   type CanvasNode,
   type CanvasRenameInput,
   type CanvasRollbackDiffInput,
   type CanvasRpcError,
+  type CanvasCancelRunInput,
+  type CanvasCancelRunResult,
   type CanvasRunPromptInput,
   type CanvasRunPromptResult,
   type CanvasSaveGraphInput,
@@ -94,6 +104,12 @@ import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 export class CanvasOrchestrationService extends Context.Service<
   CanvasOrchestrationService,
   {
+    readonly listSessions: (
+      input: CanvasListSessionsInput,
+    ) => Effect.Effect<CanvasListSessionsResult, CanvasRpcError>;
+    readonly importSession: (
+      input: CanvasImportSessionInput,
+    ) => Effect.Effect<CanvasImportSessionResult, CanvasRpcError>;
     readonly list: (
       input: CanvasListInput,
     ) => Effect.Effect<{ readonly boards: ReadonlyArray<CanvasBoard> }, CanvasRpcError>;
@@ -113,6 +129,9 @@ export class CanvasOrchestrationService extends Context.Service<
     readonly runPrompt: (
       input: CanvasRunPromptInput,
     ) => Effect.Effect<CanvasRunPromptResult, CanvasRpcError>;
+    readonly cancelRun: (
+      input: CanvasCancelRunInput,
+    ) => Effect.Effect<CanvasCancelRunResult, CanvasRpcError>;
     readonly rollbackDiff: (
       input: CanvasRollbackDiffInput,
     ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
@@ -198,7 +217,32 @@ function targetCodeBlock(input: CanvasRunPromptInput, context: ReturnType<typeof
   return undefined;
 }
 
+type SessionMessage = AgentSessionScanner.AgentSessionThreadMessage;
+
+function sessionCards(messages: readonly SessionMessage[]) {
+  const cards: SessionMessage[] = [];
+  for (const message of messages) {
+    if (!message.text.trim()) continue;
+    const last = cards.at(-1);
+    if (last?.role === message.role) {
+      cards[cards.length - 1] = { ...last, text: last.text + "\n\n" + message.text };
+    } else cards.push(message);
+  }
+  return cards;
+}
+
+function estimateImportedNodeHeight(kind: "prompt" | "response", text: string) {
+  const lines = text
+    .split("\n")
+    .reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 40)), 0);
+  return kind === "prompt"
+    ? Math.min(404, Math.max(200, 148 + lines * 22))
+    : Math.min(564, Math.max(240, 148 + lines * 22));
+}
+
 const make = Effect.gen(function* () {
+  const scanner = yield* AgentSessionScanner.AgentSessionScanner;
+  const projects = yield* ProjectService.ProjectService;
   const generator = yield* TextGeneration.TextGeneration;
   const repo = yield* CanvasRepository.CanvasRepository;
   const launcher = yield* ThreadLaunchService.ThreadLaunchService;
@@ -528,6 +572,20 @@ const make = Effect.gen(function* () {
           checkpoint?.status === "ready" && checkpoint.files.length
             ? checkpoint.appRunOrdinal
             : null;
+        if (
+          status === "interrupted" &&
+          !markdown.trim() &&
+          images.length === 0 &&
+          diffOrdinal === null &&
+          toolSummary.totalCalls === 0
+        ) {
+          yield* save({
+            canvasId,
+            deleteNodeIds: [live.id],
+            deleteEdgeIds: [edge.id],
+          });
+          return;
+        }
         const imageOnly =
           images.length > 0 && !markdown.trim() && diffOrdinal === null && status === "completed";
         const tuck =
@@ -539,12 +597,14 @@ const make = Effect.gen(function* () {
               other.id !== edge.id &&
               (other.sourceNodeId === prompt.id || other.targetNodeId === prompt.id),
           );
-        const buildImages = Effect.fnUntraced(function* (parent?: CanvasNode) {
-          const occupied = images.length
-            ? snapshot.nodes
-                .filter((entry) => entry.id !== live.id && isCanvasNodeVisible(entry))
-                .map(cardBox)
-            : [];
+        const visibleBoxes = () =>
+          snapshot.nodes
+            .filter((entry) => entry.id !== live.id && isCanvasNodeVisible(entry))
+            .map(cardBox);
+        const buildImages = Effect.fnUntraced(function* (
+          parent?: CanvasNode,
+          occupied = images.length ? visibleBoxes() : [],
+        ) {
           const imageNodes: CanvasNode[] = [];
           const imageEdges: CanvasEdge[] = [];
           for (const { attachment } of images) {
@@ -591,7 +651,7 @@ const make = Effect.gen(function* () {
                     },
             );
           }
-          return { imageNodes, imageEdges };
+          return { imageNodes, imageEdges, occupied };
         });
         if (imageOnly) {
           const { imageNodes, imageEdges } = yield* buildImages();
@@ -608,6 +668,7 @@ const make = Effect.gen(function* () {
           const existing = snapshot.nodes.find(
             ({ id, kind }) => id === pendingTarget?.diffNodeId && kind === "diff",
           );
+          const sidecar = !existing && Boolean(markdown.trim());
           const versions = existing?.diffVersions ?? [];
           const version = Math.max(0, ...versions.map((candidate) => candidate.version)) + 1;
           const entry: CanvasDiffVersionCheckpoint = {
@@ -628,9 +689,55 @@ const make = Effect.gen(function* () {
               additions,
               deletions,
             })),
-            summaryMarkdown: markdown,
+            ...(!sidecar && { summaryMarkdown: markdown }),
             createdAt: DateTime.formatIso(checkpoint.capturedAt),
           };
+          if (sidecar) {
+            const responseNode: CanvasNode = {
+              ...outcome,
+              markdown,
+              parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
+            };
+            const occupied = visibleBoxes();
+            const { imageNodes, imageEdges } = yield* buildImages(responseNode, occupied);
+            const diffId = CanvasNodeId.make(yield* randomUuidV4);
+            const diff: CanvasNode = {
+              id: diffId,
+              canvasId,
+              kind: "diff",
+              position: placeCanvasArtifact(
+                cardBox(responseNode),
+                occupied,
+                estimatedNodeHeight("diff"),
+              ),
+              backingThreadId: threadId,
+              latestRunId: runId,
+              ...(turn.nativeThreadRef === undefined
+                ? {}
+                : { latestNativeThreadRef: turn.nativeThreadRef }),
+              runStatus: status,
+              diffVersions: [entry],
+              activeDiffVersion: version,
+              createdAt: updatedAt,
+              updatedAt,
+            };
+            const diffEdge: CanvasEdge = {
+              id: CanvasEdgeId.make(yield* randomUuidV4),
+              canvasId,
+              sourceNodeId: responseNode.id,
+              targetNodeId: diffId,
+              edgeKind: "spawn",
+              sourceHandle: "artifact-out",
+              targetHandle: "artifact-in",
+              producedDiffVersion: version,
+            };
+            yield* save({
+              canvasId,
+              upsertNodes: [responseNode, ...imageNodes, diff],
+              upsertEdges: [finishedEdge, ...imageEdges, diffEdge],
+            });
+            return;
+          }
           const diff: CanvasNode = {
             ...(existing ?? outcome),
             kind: "diff",
@@ -790,7 +897,222 @@ const make = Effect.gen(function* () {
     return snapshot;
   });
 
+  const recentSessions = (projectId: ProjectId) =>
+    Stream.unwrap(
+      projects
+        .getById(projectId)
+        .pipe(
+          Effect.map((project) =>
+            Option.isSome(project)
+              ? scanner.recentThreads(project.value.workspaceRoot)
+              : Stream.empty,
+          ),
+        ),
+    ).pipe(Stream.filter((entry) => entry._tag === "Importable"));
+
+  const listSessions = Effect.fn("CanvasOrchestrationService.listSessions")(function* ({
+    projectId,
+  }: CanvasListSessionsInput) {
+    const limit = 50;
+    const index = yield* repo
+      .sessionIndex(projectId, limit)
+      .pipe(Effect.mapError((cause) => new CanvasError({ operation: "listSessions", cause })));
+    const represented = new Set(
+      index.native.flatMap(({ instanceId, sessionId, nativeId }) =>
+        [sessionId, nativeId].flatMap((id) => (id ? [instanceId + "\0" + id] : [])),
+      ),
+    );
+    const localThreadIds = new Set(index.threads.map(({ threadId }) => threadId));
+    const sessions: Array<CanvasListSessionsResult["sessions"][number]> = index.threads.map(
+      ({ threadId, ...summary }) => ({
+        source: { kind: "thread", threadId: ThreadId.make(threadId) },
+        ...summary,
+      }),
+    );
+    const project = yield* projects
+      .getById(projectId)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    if (Option.isSome(project)) {
+      const localT3 = listLocalT3Sessions({
+        currentDbPath: config.dbPath,
+        workspaceRoot: project.value.workspaceRoot,
+        limit,
+      });
+      for (const { instanceId, sessionId, nativeId } of localT3.native) {
+        if (sessionId) represented.add(instanceId + "\0" + sessionId);
+        if (nativeId) represented.add(instanceId + "\0" + nativeId);
+      }
+      for (const { threadId, ...summary } of localT3.threads) {
+        if (localThreadIds.has(threadId)) continue;
+        sessions.push({
+          source: { kind: "localT3Thread", threadId: ThreadId.make(threadId) },
+          ...summary,
+        });
+      }
+    }
+    yield* recentSessions(projectId).pipe(
+      Stream.runForEach(({ thread, source }) =>
+        Effect.sync(() => {
+          const {
+            providerInstanceId,
+            providerSessionId,
+            source: provider,
+            title,
+            model,
+            updatedAt,
+          } = thread;
+          const prefix = providerInstanceId + "\0";
+          if (
+            represented.has(prefix + providerSessionId) ||
+            represented.has(prefix + source.filePath)
+          )
+            return;
+          const messageCount = thread.messages.filter(({ text }) => text.trim()).length;
+          if (messageCount)
+            sessions.push({
+              source: { kind: "agentSession", provider, providerInstanceId, providerSessionId },
+              title,
+              model,
+              updatedAt,
+              messageCount,
+              providerLabel: { claudeAgent: "Claude Code", codex: "Codex", pi: "Pi" }[provider],
+            });
+        }),
+      ),
+      Effect.ignore,
+    );
+    sessions.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    return { sessions: sessions.slice(0, limit) };
+  });
+
+  const resolveSession = Effect.fn("CanvasOrchestrationService.resolveSession")(function* (
+    projectId: ProjectId,
+    { canvasId, source }: CanvasImportSessionInput,
+  ) {
+    const invalid = new CanvasValidationError({ canvasId, reason: "invalid_session" });
+    const failure = (cause: unknown) =>
+      new CanvasError({ operation: "importSession", canvasId, cause });
+    if (source.kind === "localT3Thread") {
+      const project = yield* projects.getById(projectId).pipe(Effect.mapError(failure));
+      if (Option.isNone(project)) return yield* invalid;
+      const messages = readLocalT3SessionMessages({
+        currentDbPath: config.dbPath,
+        workspaceRoot: project.value.workspaceRoot,
+        threadId: source.threadId,
+      });
+      if (!messages) return yield* invalid;
+      return { messages, resume: undefined };
+    }
+    if (source.kind === "agentSession") {
+      const match = yield* recentSessions(projectId).pipe(
+        Stream.filter(
+          ({ thread }) =>
+            thread.source === source.provider &&
+            thread.providerInstanceId === source.providerInstanceId &&
+            thread.providerSessionId === source.providerSessionId,
+        ),
+        Stream.runHead,
+        Effect.mapError(failure),
+      );
+      if (Option.isNone(match)) return yield* invalid;
+      return { messages: match.value.thread.messages, resume: undefined };
+    }
+    const { thread, messages, runs, providerThreads } = yield* threads
+      .getThreadRecords(source.threadId, ["messages", "runs", "providerThreads"])
+      .pipe(
+        Effect.mapError((error) => {
+          const cause = "cause" in error ? error.cause : error;
+          return cause &&
+            typeof cause === "object" &&
+            "_tag" in cause &&
+            cause._tag === "ProjectionStoreThreadNotFoundError"
+            ? invalid
+            : failure(error);
+        }),
+      );
+    if (thread.projectId !== projectId || thread.deletedAt !== null) return yield* invalid;
+    const latest = runs.findLast(({ status }) => status !== "rolled_back");
+    const provider =
+      providerThreads.find(({ id }) => id === thread.activeProviderThreadId) ??
+      providerThreads.find(({ id }) => id === latest?.providerThreadId);
+    const nativeId = provider?.nativeThreadRef?.nativeId;
+    return {
+      messages: messages.flatMap(({ role, text, createdAt }) =>
+        role === "assistant" || role === "user"
+          ? [{ role, text, createdAt: DateTime.formatIso(createdAt) }]
+          : [],
+      ),
+      resume: {
+        backingThreadId: thread.id,
+        nativeRefConsumed: false,
+        ...(latest && { latestRunId: latest.id }),
+        ...(nativeId && { latestNativeThreadRef: nativeId }),
+      },
+    };
+  });
+
+  const importSession = Effect.fn("CanvasOrchestrationService.importSession")(function* (
+    input: CanvasImportSessionInput,
+  ) {
+    const { canvasId } = input;
+    const head = yield* load(canvasId, { nodeIds: [] });
+    if (!head) return yield* new CanvasNotFoundError({ canvasId });
+    const { messages, resume } = yield* resolveSession(head.board.projectId, input);
+    const cards = sessionCards(messages);
+    if (!cards.length)
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_session" });
+    return yield* locked(
+      Effect.gen(function* () {
+        const snapshot = yield* read(input);
+        const visible = snapshot.nodes.filter(isCanvasNodeVisible).map(cardBox);
+        const x = visible.reduce((right, box) => Math.max(right, box.x + box.width + 112), 0);
+        let y = visible.length ? Math.min(...visible.map((box) => box.y)) : 0;
+        const updatedAt = yield* nowIso;
+        const upsertNodes: CanvasNode[] = [];
+        const upsertEdges: CanvasEdge[] = [];
+        const lastResponse = cards.findLast((card) => card.role === "assistant");
+        for (const card of cards) {
+          const id = CanvasNodeId.make(yield* randomUuidV4);
+          const base = { id, canvasId, position: { x, y }, createdAt: card.createdAt, updatedAt };
+          const node: CanvasNode =
+            card.role === "user"
+              ? { ...base, kind: "prompt", promptText: card.text }
+              : {
+                  ...base,
+                  kind: "response",
+                  markdown: card.text,
+                  parsedBlocks: parsePerforatedMarkdown(card.text),
+                  runStatus: "completed",
+                  ...(card === lastResponse && resume),
+                };
+          const previous = upsertNodes.at(-1);
+          if (previous)
+            upsertEdges.push({
+              id: CanvasEdgeId.make(yield* randomUuidV4),
+              canvasId,
+              sourceNodeId: previous.id,
+              targetNodeId: id,
+              ...(node.kind === "response"
+                ? { edgeKind: "spawn" }
+                : { edgeKind: "context", selector: { kind: "whole_card" } }),
+            });
+          upsertNodes.push(node);
+          y += estimateImportedNodeHeight(node.kind, card.text) + 96;
+        }
+        const delta = yield* save({ canvasId, upsertNodes, upsertEdges });
+        return {
+          delta,
+          focusNodeId: upsertNodes[upsertNodes.length - 1]!.id,
+          importedNodeCount: upsertNodes.length,
+        };
+      }),
+      input,
+    );
+  });
+
   return CanvasOrchestrationService.of({
+    listSessions,
+    importSession,
     list: Effect.fn("CanvasOrchestrationService.list")(function* ({ projectId }) {
       const boards = yield* repo
         .list(projectId)
@@ -1182,6 +1504,43 @@ const make = Effect.gen(function* () {
       },
       (effect, input) => locked(Effect.uninterruptible(effect), input),
     ),
+    cancelRun: Effect.fn("CanvasOrchestrationService.cancelRun")(function* ({ canvasId, nodeId }) {
+      const snapshot = yield* locked(get({ canvasId }), { canvasId });
+      const edge = snapshot.edges.find(
+        (candidate) =>
+          candidate.toolSummary?.status === "running" &&
+          (candidate.sourceNodeId === nodeId || candidate.targetNodeId === nodeId),
+      );
+      const response = snapshot.nodes.find(
+        (candidate) =>
+          candidate.runStatus === "running" &&
+          (candidate.id === nodeId || candidate.id === edge?.targetNodeId),
+      );
+      const threadId = response?.backingThreadId ?? edge?.toolSummary?.threadId;
+      const runId = response?.latestRunId ?? edge?.toolSummary?.runId;
+      if (!threadId || !runId) return { stopped: false };
+      const result = yield* threads
+        .interruptThread({
+          projectId: snapshot.board.projectId,
+          commandId: CommandId.make(yield* randomUuidV4),
+          threadId,
+          runId,
+          followRestart: true,
+          reason: "Stopped from canvas",
+        })
+        .pipe(
+          Effect.catchTags({
+            ThreadManagementThreadNotFoundError: () =>
+              Effect.succeed({ type: "no_active_run" as const }),
+            ThreadManagementRunNotFoundError: () =>
+              Effect.succeed({ type: "no_active_run" as const }),
+            ThreadManagementThreadNotInterruptibleError: () =>
+              Effect.succeed({ type: "no_active_run" as const }),
+          }),
+          Effect.mapError((cause) => new CanvasError({ operation: "cancelRun", canvasId, cause })),
+        );
+      return { stopped: result.type === "interrupt_requested" };
+    }),
     rollbackDiff: Effect.fn("CanvasOrchestrationService.rollbackDiff")(function* (input) {
       const { canvasId, nodeId, version, codeBlockId } = input;
       const snapshot = yield* get({ canvasId });

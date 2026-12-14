@@ -19,12 +19,14 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
+  [WS_METHODS.canvasImportSession]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasRename]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasSaveGraph]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasUpdateBrief]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasRunPrompt]: AuthOrchestrationOperateScope,
+  [WS_METHODS.canvasCancelRun]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasRollbackDiff]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasCollapseToZettel]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasExpandZettel]: AuthOrchestrationOperateScope,

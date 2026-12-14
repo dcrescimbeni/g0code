@@ -8,6 +8,8 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { AgentSessionSource } from "./agentSessions.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
 import { ChatAttachmentId } from "./chatAttachment.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
@@ -313,6 +315,7 @@ export class CanvasValidationError extends Schema.TaggedError<
 >()("CanvasValidationError", {
   canvasId: CanvasId,
   reason: Schema.Literals([
+    "invalid_session",
     "blank_title",
     "invalid_graph",
     "invalid_prompt",
@@ -324,6 +327,8 @@ export class CanvasValidationError extends Schema.TaggedError<
 }) {
   override get message(): string {
     switch (this.reason) {
+      case "invalid_session":
+        return "This session is unavailable or has no messages to import.";
       case "blank_title":
         return "Enter a canvas title.";
       case "invalid_graph":
@@ -348,6 +353,46 @@ export const CanvasRpcError = Schema.Union([
   CanvasValidationError,
 ]);
 export type CanvasRpcError = typeof CanvasRpcError.Type;
+
+export const CanvasSessionSource = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("thread"), threadId: ThreadId }),
+  Schema.Struct({ kind: Schema.Literal("localT3Thread"), threadId: ThreadId }),
+  Schema.Struct({
+    kind: Schema.Literal("agentSession"),
+    provider: AgentSessionSource,
+    providerInstanceId: ProviderInstanceId,
+    providerSessionId: TrimmedNonEmptyString,
+  }),
+]);
+export type CanvasSessionSource = typeof CanvasSessionSource.Type;
+
+export const CanvasListSessionsInput = Schema.Struct({ projectId: ProjectId });
+export type CanvasListSessionsInput = typeof CanvasListSessionsInput.Type;
+export const CanvasListSessionsResult = Schema.Struct({
+  sessions: Schema.Array(
+    Schema.Struct({
+      source: CanvasSessionSource,
+      title: Schema.String,
+      providerLabel: Schema.String,
+      model: Schema.NullOr(Schema.String),
+      updatedAt: Schema.String,
+      messageCount: Schema.Int,
+    }),
+  ),
+});
+export type CanvasListSessionsResult = typeof CanvasListSessionsResult.Type;
+
+export const CanvasImportSessionInput = Schema.Struct({
+  canvasId: CanvasId,
+  source: CanvasSessionSource,
+});
+export type CanvasImportSessionInput = typeof CanvasImportSessionInput.Type;
+export const CanvasImportSessionResult = Schema.Struct({
+  delta: CanvasDelta,
+  focusNodeId: CanvasNodeId,
+  importedNodeCount: Schema.Int,
+});
+export type CanvasImportSessionResult = typeof CanvasImportSessionResult.Type;
 
 export const CanvasListResult = Schema.Struct({
   boards: Schema.Array(CanvasBoard),
@@ -486,6 +531,17 @@ export const CanvasRunPromptInput = Schema.Struct({
   targetCodeBlock: Schema.optionalKey(CanvasCodeTarget),
 });
 export type CanvasRunPromptInput = typeof CanvasRunPromptInput.Type;
+
+export const CanvasCancelRunInput = Schema.Struct({
+  canvasId: CanvasId,
+  nodeId: CanvasNodeId,
+});
+export type CanvasCancelRunInput = typeof CanvasCancelRunInput.Type;
+
+export const CanvasCancelRunResult = Schema.Struct({
+  stopped: Schema.Boolean,
+});
+export type CanvasCancelRunResult = typeof CanvasCancelRunResult.Type;
 
 export const CanvasRollbackDiffInput = Schema.Struct({
   canvasId: CanvasId,
