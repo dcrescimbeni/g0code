@@ -1,3 +1,5 @@
+import { ImportSessionDialog } from "./ImportSessionDialog";
+import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
@@ -30,6 +32,7 @@ import {
   type ModelSelection,
   type ProviderInstanceId,
   type ProviderOptionSelections,
+  type RunId,
   type UploadChatAttachment,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -41,6 +44,7 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useReactFlow,
   type EdgeTypes,
   type NodeTypes,
@@ -52,10 +56,14 @@ import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import {
   FileTextIcon,
+  ImportIcon,
   ArrowRightToLineIcon,
+  CameraIcon,
+  HandIcon,
   LayersIcon,
   ImagePlusIcon,
   MaximizeIcon,
+  MousePointer2Icon,
   PlusIcon,
   StickyNoteIcon,
   Trash2Icon,
@@ -88,6 +96,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import {
   CanvasContext,
   canvasSliceKey,
+  type CanvasPromptMode,
   type CanvasResizeDirection,
   type FlowCanvasEdge,
   type FlowCanvasNode,
@@ -129,6 +138,7 @@ const OUTPUT_MARKER = {
 };
 const HIDDEN_ATTRIBUTION = { hideAttribution: true };
 const LAYOUT_SAVE_DELAY = 160;
+const STOP_PENDING_MAX_MS = 10_000;
 
 type Position = CanvasNode["position"];
 type LayoutPatch = Omit<CanvasLayoutPatch, "id">;
@@ -213,12 +223,20 @@ function CanvasSurface({
   const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
   const navigate = useNavigate();
   const sidebar = useSidebar();
+  const [mode, setMode] = useState<"select" | "pan">(() =>
+    window.matchMedia?.("(pointer: coarse)")?.matches ? "pan" : "select",
+  );
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const effectiveMode = spaceHeld ? "pan" : mode;
+  const selectLabel = gt({ context: "Canvas selection tool" })`Select (V)`;
+  const panLabel = gt({ context: "Canvas hand tool" })`Pan (H)`;
   const surface = useRef<HTMLDivElement>(null);
   const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
   const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const resizingNodes = useRef(new Map<CanvasNodeId, boolean>());
   const rememberedModelOptions = useRef(new Map<string, ProviderOptionSelections>());
   const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
+  const cancelTimers = useRef(new Map<RunId, ReturnType<typeof setTimeout>>());
   const stickyActiveProvider = useComposerDraftStore((store) => store.stickyActiveProvider);
   const stickyModelSelectionByProvider = useComposerDraftStore(
     (store) => store.stickyModelSelectionByProvider,
@@ -231,9 +249,11 @@ function CanvasSurface({
     readonly (CanvasSlice & { noteBody?: string; diffVersion?: number })[]
   >([]);
   const [newEditorId, setNewEditorId] = useState<CanvasNodeId>();
+  const [camera, setCamera] = useState<{ target?: CanvasNode } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState<string>();
   const [collapsing, setCollapsing] = useState(false);
+  const [cancellingRunIds, setCancellingRunIds] = useState<ReadonlySet<RunId>>(() => new Set());
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
   const briefCount = snapshot.brief?.entries.length ?? 0;
   const { board } = snapshot;
@@ -291,8 +311,11 @@ function CanvasSurface({
   const lastImageModel = snapshot.nodes
     .filter((node) => node.kind === "prompt" && node.imageAspectRatio && node.modelSelection)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection;
+  const [importOpen, setImportOpen] = useState(false);
+  const canImport = useAtomValue(canvasEnvironment.importSession.permissionAtom(environmentId));
   const canEdit = useAtomValue(canvasEnvironment.saveGraph.permissionAtom(environmentId));
   const canRun = useAtomValue(canvasEnvironment.runPrompt.permissionAtom(environmentId));
+  const canCancelRun = useAtomValue(canvasEnvironment.cancelRun.permissionAtom(environmentId));
   const canUpload = useAtomValue(persistCanvasAttachments.permissionAtom(environmentId));
   const canRollback = useAtomValue(canvasEnvironment.rollbackDiff.permissionAtom(environmentId));
   const canCollapse = useAtomValue(
@@ -306,6 +329,7 @@ function CanvasSurface({
   const expandZettelCommand = useAtomCommand(canvasEnvironment.expandZettel);
   const saveGraph = useAtomCommand(canvasEnvironment.saveGraph);
   const dispatch = useAtomCommand(canvasEnvironment.runPrompt);
+  const cancelRunCommand = useAtomCommand(canvasEnvironment.cancelRun);
   const persistAttachments = useAtomCommand(persistCanvasAttachments);
   const actions = useCanvasBoardActions(environmentId, board);
 
@@ -330,10 +354,15 @@ function CanvasSurface({
     else index.set(id, [edge]);
   };
   const runningNodes = new Set<CanvasNodeId>();
+  const cancellingNodes = new Set<CanvasNodeId>();
   for (const edge of snapshot.edges) {
     if (edge.toolSummary?.status === "running") {
       runningNodes.add(edge.sourceNodeId);
       runningNodes.add(edge.targetNodeId);
+      if (edge.toolSummary.runId && cancellingRunIds.has(edge.toolSummary.runId)) {
+        cancellingNodes.add(edge.sourceNodeId);
+        cancellingNodes.add(edge.targetNodeId);
+      }
     }
     if (edge.edgeKind === "context") {
       if (visibleIds.has(edge.sourceNodeId)) addEdge(incomingById, edge.targetNodeId, edge);
@@ -462,9 +491,11 @@ function CanvasSurface({
     }, LAYOUT_SAVE_DELAY);
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes the final drag/resize geometry if the user leaves before its save timer fires
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes pending geometry and clears stop timers on unmount
   useEffect(
     () => () => {
+      for (const timer of cancelTimers.current.values()) clearTimeout(timer);
+      cancelTimers.current.clear();
       void flushLayout();
     },
     [flushLayout],
@@ -580,9 +611,10 @@ function CanvasSurface({
           )
         : prompt.position;
     const edit = { type: "tuckPrompt", id, target: null } as const;
-    return image?.kind === "image"
-      ? saveVisibleCard({ ...prompt, position }, { edit, layout: [{ id, position }] })
-      : save({ edit });
+    return saveVisibleCard(
+      { ...prompt, position },
+      image?.kind === "image" ? { edit, layout: [{ id, position }] } : { edit },
+    );
   });
 
   const onNodeResizeStart = useStableCallback((nodeId: CanvasNodeId) => {
@@ -772,28 +804,40 @@ function CanvasSurface({
   );
 
   const addPrompt = useStableCallback(
-    async (position: Position, context: readonly CanvasSlice[] = [], generate = false) => {
+    async (position: Position, context: readonly CanvasSlice[] = [], mode?: CanvasPromptMode) => {
       const base = makeCanvasNode(board.id, "prompt", position);
-      const prompt = generate
-        ? { ...base, imageAspectRatio: "auto" as const }
-        : defaultModelSelection
-          ? { ...base, modelSelection: defaultModelSelection }
-          : base;
+      const prompt =
+        mode === "image"
+          ? { ...base, imageAspectRatio: "auto" as const }
+          : defaultModelSelection
+            ? { ...base, modelSelection: defaultModelSelection }
+            : base;
       const edges = bundleCanvasSlices(prompt, context);
-      if (generate) setNewEditorId(prompt.id);
+      if (mode) setNewEditorId(prompt.id);
       const changes = { createNodes: [prompt], upsertEdges: edges };
-      return generate || briefOpen ? saveVisibleCard(prompt, changes) : save(changes);
+      const saved = await (mode || briefOpen ? saveVisibleCard(prompt, changes) : save(changes));
+      if (saved && mode === "continue") {
+        setNodeViews((current) => {
+          const next = new Map(current);
+          for (const [id, view] of current) {
+            if (view.selected) next.set(id, { ...view, selected: false });
+          }
+          next.set(prompt.id, { ...next.get(prompt.id), selected: true });
+          return next;
+        });
+      }
+      return saved;
     },
   );
 
   const pullSlices = useStableCallback(
-    async (context: readonly CanvasSlice[], generate = false) => {
+    async (context: readonly CanvasSlice[], mode?: CanvasPromptMode) => {
       const boxes = occupied();
       const ids = new Set<string>(context.map((slice) => slice.nodeId));
       const sources = boxes.filter((box) => ids.has(box.id));
       if (!sources.length) return false;
       const position = placeCanvasChild(sources, boxes);
-      const saved = await addPrompt(position, context, generate);
+      const saved = await addPrompt(position, context, mode);
       if (saved)
         setSlices((current) =>
           current.filter(
@@ -939,6 +983,56 @@ function CanvasSurface({
     },
   );
 
+  const clearCancellingRun = (runId: RunId) => {
+    const timer = cancelTimers.current.get(runId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      cancelTimers.current.delete(runId);
+    }
+    setCancellingRunIds((current) => {
+      if (!current.has(runId)) return current;
+      const next = new Set(current);
+      next.delete(runId);
+      return next;
+    });
+  };
+
+  const cancelRun = useStableCallback(async (nodeId: CanvasNodeId) => {
+    if (!canCancelRun) return false;
+    const edge = snapshot.edges.find(
+      (candidate) =>
+        candidate.toolSummary?.status === "running" &&
+        (candidate.sourceNodeId === nodeId || candidate.targetNodeId === nodeId),
+    );
+    const runId = edge?.toolSummary?.runId ?? nodesById.get(nodeId)?.latestRunId;
+    if (runId && cancellingRunIds.has(runId)) return false;
+    if (runId) {
+      setCancellingRunIds((current) => new Set([...current, runId]));
+      const existingTimer = cancelTimers.current.get(runId);
+      if (existingTimer !== undefined) clearTimeout(existingTimer);
+      cancelTimers.current.set(
+        runId,
+        setTimeout(() => clearCancellingRun(runId), STOP_PENDING_MAX_MS),
+      );
+    }
+    const result = await cancelRunCommand({
+      environmentId,
+      input: { canvasId: board.id, nodeId },
+    });
+    if (result._tag === "Failure") {
+      if (runId) clearCancellingRun(runId);
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not stop generation`,
+        ...(error instanceof Error && error.message ? { description: error.message } : {}),
+      });
+      return false;
+    }
+    if (!result.value.stopped && runId) clearCancellingRun(runId);
+    return result.value.stopped;
+  });
+
   const pinTrace = useStableCallback(
     (targetNodeId: CanvasNodeId, name: string, markdown: string) => {
       const target = flow.getNode(targetNodeId);
@@ -953,6 +1047,10 @@ function CanvasSurface({
       });
     },
   );
+
+  function capturePhoto(target?: CanvasNode) {
+    setCamera(target ? { target } : {});
+  }
 
   const uploadImages = useStableCallback(
     async (files: readonly File[], position: Position, target?: CanvasNode) => {
@@ -1015,6 +1113,58 @@ function CanvasSurface({
       setUploading(false);
     },
   );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- track canvas shortcuts and release temporary pan when focus or visibility leaves
+  useEffect(() => {
+    const owner = surface.current?.ownerDocument;
+    const view = owner?.defaultView;
+    if (!owner || !view) return;
+    const keyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      const space = event.code === "Space";
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        (target instanceof view.HTMLElement && target.isContentEditable) ||
+        (target instanceof view.Element &&
+          (target.closest("input, textarea, select, dialog, [role=dialog], [role=alertdialog]") ||
+            (space &&
+              target.closest(
+                "button, a, [role=button], [role=link], [role=checkbox], [role=radio], [role=combobox]",
+              ))))
+      ) {
+        return;
+      }
+
+      if (!event.shiftKey) {
+        const key = event.key.toLowerCase();
+        if (key === "v") setMode("select");
+        if (key === "h") setMode("pan");
+      }
+      if (!space) return;
+      event.preventDefault();
+      if (mode === "select") setSpaceHeld(true);
+    };
+    const release = () => setSpaceHeld(false);
+    const keyUp = (event: KeyboardEvent) => {
+      if (event.code === "Space") release();
+    };
+    const visibilityChange = () => {
+      if (owner.hidden) release();
+    };
+    owner.addEventListener("keydown", keyDown);
+    owner.addEventListener("keyup", keyUp);
+    owner.addEventListener("visibilitychange", visibilityChange);
+    view.addEventListener("blur", release);
+    return () => {
+      owner.removeEventListener("keydown", keyDown);
+      owner.removeEventListener("keyup", keyUp);
+      owner.removeEventListener("visibilitychange", visibilityChange);
+      view.removeEventListener("blur", release);
+    };
+  }, [mode]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receive board paste events unless an editor or dialog owns the paste
   useEffect(() => {
@@ -1114,7 +1264,9 @@ function CanvasSurface({
         modelOptionsByInstance,
         canEdit,
         canRun,
+        canCancelRun,
         canUpload: canUpload && !uploading,
+        capturePhoto,
         uploadImages,
         generateImage,
         lastImageModel,
@@ -1133,6 +1285,7 @@ function CanvasSurface({
         tuckPrompt,
         untuckPrompt,
         runningNodes,
+        cancellingNodes,
         selectedSlices,
         selectSlice,
         pullSlices,
@@ -1141,6 +1294,7 @@ function CanvasSurface({
         saveNote,
         savePrompt,
         runPrompt,
+        cancelRun,
         briefCount,
         pinTrace,
         onNodeResizeStart,
@@ -1171,36 +1325,13 @@ function CanvasSurface({
             }}
           />
         </div>
-        {project && <Badge variant="secondary">{project.title}</Badge>}
+        {project && (
+          <div className="hidden sm:block">
+            <Badge variant="secondary">{project.title}</Badge>
+          </div>
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {collapseButton}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!canEdit}
-            onClick={() => void addPrompt(placeCanvasCard(viewportCenter(), occupied()))}
-          >
-            <PlusIcon />
-            <T>Prompt</T>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!canEdit}
-            onClick={() => void addCard("note")}
-          >
-            <StickyNoteIcon />
-            <T>Note</T>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!canEdit || (!canUpload && !canRun)}
-            onClick={() => void addCard("image")}
-          >
-            <ImagePlusIcon />
-            <T>Image</T>
-          </Button>
           <Button
             size="sm"
             variant="ghost-muted"
@@ -1234,7 +1365,34 @@ function CanvasSurface({
         </div>
       </WorkspacePageHeader>
       <div className="relative flex min-h-0 flex-1">
-        <div ref={surface} data-canvas-surface className="relative min-h-0 min-w-0 flex-1">
+        <div
+          ref={surface}
+          data-canvas-surface
+          data-canvas-mode={effectiveMode}
+          className="@container relative min-h-0 min-w-0 flex-1"
+          onPointerDownCapture={(event) => {
+            // Clear selection before React Flow starts a marquee so re-selecting an already-selected card is not dropped.
+            if (
+              effectiveMode !== "select" ||
+              event.button !== 0 ||
+              event.shiftKey ||
+              !(event.target instanceof Element) ||
+              !event.target.classList.contains("react-flow__pane")
+            )
+              return;
+            setNodeViews((current) => {
+              let changed = false;
+              const next = new Map(current);
+              for (const [id, view] of current) {
+                if (!view.selected) continue;
+                next.set(id, { ...view, selected: false });
+                changed = true;
+              }
+              return changed ? next : current;
+            });
+            setSelectedEdges((current) => (current.size ? new Set() : current));
+          }}
+        >
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -1283,7 +1441,7 @@ function CanvasSurface({
             })}
             onPaneClick={useStableCallback(
               (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
-                if (canEdit && event.detail === 2) {
+                if (effectiveMode === "select" && canEdit && event.detail === 2) {
                   void addPrompt(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
                 }
               },
@@ -1340,7 +1498,12 @@ function CanvasSurface({
             defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
             deleteKeyCode={canEdit ? DELETE_KEYS : null}
             nodesConnectable={canEdit}
-            selectionKeyCode="Shift"
+            selectionOnDrag={effectiveMode === "select"}
+            selectionMode={SelectionMode.Partial}
+            panOnDrag={effectiveMode === "pan" ? true : [1]}
+            panActivationKeyCode={null}
+            panOnScroll
+            selectionKeyCode={effectiveMode === "select" ? "Shift" : null}
             multiSelectionKeyCode="Shift"
             zoomOnDoubleClick={false}
             minZoom={0.2}
@@ -1360,57 +1523,165 @@ function CanvasSurface({
             }}
           >
             <Background />
-            <Controls showInteractive={false} showFitView={false} />
-            <MiniMap pannable zoomable />
+            <Controls
+              showInteractive={false}
+              showFitView={false}
+              className="@max-2xl:top-0 @max-2xl:bottom-auto!"
+            />
+            <MiniMap pannable zoomable className="@max-2xl:top-0 @max-2xl:bottom-auto!" />
           </ReactFlow>
-          {(selectedSlices.length > 0 || showCollapse) && (
-            <div
-              role="region"
-              aria-label={gt`Canvas selection`}
-              className="absolute inset-x-0 bottom-5 z-10 mx-auto flex w-fit max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
-            >
-              {collapseButton}
-              {selectedSlices.length > 0 && (
-                <>
-                  <ul className="flex max-w-80 flex-wrap gap-1">
-                    {selectedSlices.map((slice) => (
-                      <li
-                        key={canvasSliceKey(slice)}
-                        className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
-                      >
-                        {slice.label}
-                      </li>
-                    ))}
-                  </ul>
-                  <Button
-                    size="sm"
-                    disabled={!canEdit}
-                    onClick={() => void pullSlices(selectedSlices)}
-                  >
-                    <ArrowRightToLineIcon />
-                    {selectedSlices.length === 1
-                      ? gt`Pull 1 slice into Prompt`
-                      : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
-                    <span aria-hidden>]→</span>
-                  </Button>
-                  {canRun && canEdit && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex flex-col items-center gap-2 px-2">
+            {(selectedSlices.length > 0 || showCollapse) && (
+              <div
+                role="region"
+                aria-label={gt`Canvas selection`}
+                className="pointer-events-auto flex max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
+              >
+                {collapseButton}
+                {selectedSlices.length > 0 && (
+                  <>
+                    <ul className="flex max-w-80 flex-wrap gap-1">
+                      {selectedSlices.map((slice) => (
+                        <li
+                          key={canvasSliceKey(slice)}
+                          className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
+                        >
+                          {slice.label}
+                        </li>
+                      ))}
+                    </ul>
                     <Button
                       size="sm"
-                      variant="outline"
-                      onClick={() => void pullSlices(selectedSlices, true)}
+                      disabled={!canEdit}
+                      onClick={() => void pullSlices(selectedSlices)}
                     >
-                      <ImagePlusIcon />
-                      <T>Generate image</T>
+                      <ArrowRightToLineIcon />
+                      {selectedSlices.length === 1
+                        ? gt`Pull 1 slice into Prompt`
+                        : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
+                      <span aria-hidden>]→</span>
                     </Button>
-                  )}
-                  <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
-                    <T>Clear</T>
-                  </Button>
-                </>
-              )}
+                    {canRun && canEdit && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void pullSlices(selectedSlices, "image")}
+                      >
+                        <ImagePlusIcon />
+                        <T>Generate image</T>
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
+                      <T>Clear</T>
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+              <div className="flex items-center rounded-lg border border-border bg-card shadow-sm">
+                <Button
+                  size="icon"
+                  variant={effectiveMode === "select" ? "secondary" : "ghost"}
+                  aria-pressed={effectiveMode === "select"}
+                  aria-label={selectLabel}
+                  title={selectLabel}
+                  onClick={() => setMode("select")}
+                >
+                  <MousePointer2Icon />
+                </Button>
+                <Button
+                  size="icon"
+                  variant={effectiveMode === "pan" ? "secondary" : "ghost"}
+                  aria-pressed={effectiveMode === "pan"}
+                  aria-label={panLabel}
+                  title={panLabel}
+                  onClick={() => setMode("pan")}
+                >
+                  <HandIcon />
+                </Button>
+              </div>
+              <Button
+                disabled={!canEdit}
+                onClick={() => void addPrompt(placeCanvasCard(viewportCenter(), occupied()))}
+              >
+                <PlusIcon />
+                <T>Prompt</T>
+              </Button>
+              <div className="flex flex-wrap items-center justify-center rounded-lg border border-border bg-card shadow-sm">
+                <Button variant="ghost" disabled={!canEdit} onClick={() => void addCard("note")}>
+                  <StickyNoteIcon />
+                  <T>Note</T>
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!canEdit || (!canUpload && !canRun)}
+                  onClick={() => void addCard("image")}
+                >
+                  <ImagePlusIcon />
+                  <T>Image</T>
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!canEdit || !canUpload || uploading}
+                  onClick={() => capturePhoto()}
+                >
+                  <CameraIcon />
+                  <T>Camera</T>
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!canEdit || !canImport}
+                  onClick={() => setImportOpen(true)}
+                >
+                  <ImportIcon />
+                  {gt`Import session`}
+                </Button>
+              </div>
             </div>
-          )}
+          </div>
         </div>
+        {importOpen && canEdit && canImport && (
+          <ImportSessionDialog
+            board={board}
+            environmentId={environmentId}
+            flushLayout={flushLayout}
+            onClose={() => setImportOpen(false)}
+            onImported={({ delta, focusNodeId }) => {
+              acceptDelta(delta);
+              setImportOpen(false);
+              const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? 0
+                : 320;
+              requestAnimationFrame(() => {
+                void flow
+                  .fitView({
+                    nodes: [{ id: focusNodeId }],
+                    padding: 0.2,
+                    maxZoom: 1,
+                    duration,
+                  })
+                  .then((focused) => {
+                    if (focused) {
+                      void save({ viewport: flow.getViewport() });
+                      return;
+                    }
+                    const target = delta.upsertNodes.find(({ id }) => id === focusNodeId);
+                    if (!target) return;
+                    void flow
+                      .setCenter(
+                        target.position.x + (target.width ?? CARD_WIDTH) / 2,
+                        target.position.y + (target.height ?? 250) / 2,
+                        { zoom: 0.85, duration },
+                      )
+                      .then((centered) => {
+                        if (centered) void save({ viewport: flow.getViewport() });
+                      });
+                  });
+              });
+            }}
+          />
+        )}
         <CanvasBriefPanel
           open={briefOpen}
           snapshot={snapshot}
@@ -1454,6 +1725,14 @@ function CanvasSurface({
           }}
         />
       </div>
+      <CameraCaptureDialog
+        open={camera !== null}
+        onClose={() => setCamera(null)}
+        onCapture={(file) => {
+          const target = camera?.target;
+          void uploadImages([file], target ? target.position : viewportCenter(), target);
+        }}
+      />
     </CanvasContext>
   );
 }

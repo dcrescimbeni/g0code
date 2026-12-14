@@ -88,7 +88,9 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
               ? gt`Empty note`
               : running
                 ? gt`Waiting for response…`
-                : gt`No response text`}
+                : card.runStatus === "interrupted"
+                  ? gt`Generation stopped`
+                  : gt`No response text`}
           </p>
         )}
         {blocks.map((block, index) => {

@@ -2,7 +2,7 @@ import { resolveWorkEntryToolPresentation } from "@t3tools/client-runtime/work-l
 import { buildThreadFeed } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { CanvasArrowToolSummary, CanvasNodeId } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { PinIcon, ZapIcon } from "lucide-react";
+import { PinIcon, SquareIcon, ZapIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { ToolActivityIconView } from "~/components/chat/TimelineToolActivityIcon";
@@ -203,6 +203,13 @@ export function CanvasToolTracePopover({
             <>
               <span className="size-1.5 rounded-full bg-primary" aria-hidden />
               {gt`Running…`}
+            </>
+          ) : summary.status === "interrupted" ? (
+            <>
+              <SquareIcon className="size-2.5 fill-current" aria-hidden />
+              {summary.totalCalls > 0
+                ? gt`Stopped · ${{ steps: summary.totalCalls }} steps · ${{ files }} files`
+                : gt`Stopped`}
             </>
           ) : (
             <>

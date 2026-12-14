@@ -109,3 +109,24 @@
 [data-canvas-surface] .react-flow__handle[data-handleid^="changes-"] {
   visibility: hidden;
 }
+
+[data-canvas-surface][data-canvas-mode="select"] .react-flow__pane,
+[data-canvas-surface][data-canvas-mode="select"] .react-flow__pane::before {
+  cursor: default;
+}
+
+[data-canvas-surface] .react-flow__nodesselection-rect:active {
+  cursor: grabbing;
+}
+
+[data-canvas-surface][data-canvas-mode="pan"] {
+  .react-flow__node,
+  .react-flow__edge,
+  .react-flow__nodesselection,
+  .react-flow__edgelabel-renderer {
+    &,
+    & * {
+      pointer-events: none !important;
+    }
+  }
+}

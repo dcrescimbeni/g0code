@@ -1,6 +1,12 @@
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
-import { ArrowRightToLineIcon, DownloadIcon, ImagesIcon, UploadIcon } from "lucide-react";
+import {
+  ArrowRightToLineIcon,
+  CameraIcon,
+  DownloadIcon,
+  ImagesIcon,
+  UploadIcon,
+} from "lucide-react";
 import { memo, useRef } from "react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";
@@ -46,6 +52,15 @@ export const ImageNode = memo(function ImageNode({
           >
             <UploadIcon />
             <T>Upload</T>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canvas.canEdit || !canvas.canUpload}
+            onClick={() => canvas.capturePhoto(card)}
+          >
+            <CameraIcon />
+            <T>Camera</T>
           </Button>
           <input
             ref={fileInput}
@@ -154,7 +169,7 @@ export const ImageNode = memo(function ImageNode({
               variant="ghost-muted"
               aria-label={gt`Generate variation`}
               title={gt`Generate variation`}
-              onClick={() => void canvas.pullSlices([slice], true)}
+              onClick={() => void canvas.pullSlices([slice], "image")}
             >
               <ImagesIcon />
               <span className="hidden @[290px]:inline">{gt`Generate variation`}</span>

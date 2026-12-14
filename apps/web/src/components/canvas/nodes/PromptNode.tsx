@@ -12,7 +12,7 @@ import { briefMention } from "@t3tools/shared/canvasGraph";
 import { createModelSelection } from "@t3tools/shared/model";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowUpIcon, PencilIcon, ImagePlusIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PencilIcon, ImagePlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "~/components/composerContextPresentation";
@@ -142,10 +142,14 @@ export const PromptNode = memo(function PromptNode({
     backing.data._tag === "Some" ? backing.data.value : undefined,
     canvas.projectId,
   );
-  const running = dispatching || canvas.runningNodes.has(card.id);
+  const isRunActive = canvas.runningNodes.has(card.id);
+  const running = dispatching || isRunActive;
+  const stopping = canvas.cancellingNodes.has(card.id);
+  const canStop = isRunActive && canvas.canCancelRun;
   const outputs = canvas.outputsBySource.get(card.id) ?? [];
-  const lastOutputFailed = outputs.at(-1)?.toolSummary?.status === "failed";
-  const isSent = outputs.length > 0 && !card.runError && !error && !lastOutputFailed;
+  const lastOutputStatus = outputs.at(-1)?.toolSummary?.status;
+  const lastOutputIncomplete = lastOutputStatus === "failed" || lastOutputStatus === "interrupted";
+  const isSent = outputs.length > 0 && !card.runError && !error && !lastOutputIncomplete;
   const showEditor = !isSent || editing;
   const change = canvas.changesBySource
     .get(card.id)
@@ -207,6 +211,12 @@ export const PromptNode = memo(function PromptNode({
   const cancelEdit = () => {
     setDraft(undefined);
     setEditing(false);
+  };
+
+  const stop = async () => {
+    if (!canStop || stopping) return;
+    const stopped = await canvas.cancelRun(card.id);
+    if (stopped && outputs.length > 1) setEditing(true);
   };
 
   return (
@@ -310,7 +320,7 @@ export const PromptNode = memo(function PromptNode({
             readOnly={!canvas.canEdit}
             explicitHeight={hasHeight}
             imagePrompt={imagePrompt}
-            autoFocus={editing || (imagePrompt && !!autoEdit)}
+            autoFocus={editing || !!autoEdit}
             sendShortcut={canvas.sendShortcut}
             richTextEnabled={canvas.richTextEnabled}
             showSkillsInSlashMenu={canvas.showSkillsInSlashMenu}
@@ -423,36 +433,76 @@ export const PromptNode = memo(function PromptNode({
             )}
             {showEditor ? (
               <>
-                {isSent && (
-                  <Button size="xs" variant="ghost-muted" disabled={running} onClick={cancelEdit}>
+                {isSent && !running && (
+                  <Button size="xs" variant="ghost-muted" onClick={cancelEdit}>
                     <T>Cancel</T>
                   </Button>
                 )}
-                <Button
-                  size="icon-sm-pill"
-                  disabled={!ready}
-                  aria-label={
-                    running ? gt`Running…` : imagePrompt ? gt`Generate image` : gt`Send prompt`
-                  }
-                  onClick={() => void run()}
-                >
-                  {running ? (
-                    <Spinner size="xs" />
-                  ) : imagePrompt ? (
-                    <ImagePlusIcon />
-                  ) : (
-                    <ArrowUpIcon />
-                  )}
-                </Button>
+                {canStop ? (
+                  <Button
+                    size="icon-sm-pill"
+                    variant="destructive"
+                    disabled={stopping}
+                    aria-label={stopping ? gt`Stopping…` : gt`Stop generation`}
+                    title={stopping ? gt`Stopping…` : gt`Stop generation`}
+                    onClick={() => void stop()}
+                  >
+                    {stopping ? (
+                      <Spinner size="xs" />
+                    ) : (
+                      <SquareIcon className="size-3 fill-current" />
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    size="icon-sm-pill"
+                    disabled={!ready}
+                    aria-label={
+                      running ? gt`Running…` : imagePrompt ? gt`Generate image` : gt`Send prompt`
+                    }
+                    onClick={() => void run()}
+                  >
+                    {running ? (
+                      <Spinner size="xs" />
+                    ) : imagePrompt ? (
+                      <ImagePlusIcon />
+                    ) : (
+                      <ArrowUpIcon />
+                    )}
+                  </Button>
+                )}
               </>
             ) : (
               <>
-                {running && imagePrompt && (
+                {running && (
                   <span className="text-xs text-muted-foreground">
-                    <T>Generating…</T>
+                    {stopping ? (
+                      <T>Stopping…</T>
+                    ) : imagePrompt ? (
+                      <T>Generating…</T>
+                    ) : (
+                      <T>Running…</T>
+                    )}
                   </span>
                 )}
-                {running && <Spinner size="xs" aria-label={gt`Running…`} />}
+                {canStop ? (
+                  <Button
+                    size="icon-sm-pill"
+                    variant="destructive"
+                    disabled={stopping}
+                    aria-label={stopping ? gt`Stopping…` : gt`Stop generation`}
+                    title={stopping ? gt`Stopping…` : gt`Stop generation`}
+                    onClick={() => void stop()}
+                  >
+                    {stopping ? (
+                      <Spinner size="xs" />
+                    ) : (
+                      <SquareIcon className="size-3 fill-current" />
+                    )}
+                  </Button>
+                ) : (
+                  running && <Spinner size="xs" aria-label={gt`Running…`} />
+                )}
                 {imagePrompt && !running && canvas.canEdit && (
                   <Button
                     size="xs"
