@@ -121,8 +121,8 @@ export const ZettelNode = memo(function ZettelNode({
       >
         <div
           className={cn(
-            // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves editing and scrolling to the card.
-            "nodrag nopan nowheel space-y-3 overflow-auto p-3",
+            // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection to the card.
+            "nodrag nopan space-y-3 overflow-auto p-3",
             hasHeight ? "min-h-0 flex-1" : "max-h-96",
           )}
         >

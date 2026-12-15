@@ -447,8 +447,8 @@ export const DiffNode = memo(function DiffNode({
     >
       <div
         className={cn(
-          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves patch scrolling and selection to the card.
-          "nodrag nopan nowheel overflow-auto",
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves patch selection to the card.
+          "nodrag nopan overflow-auto",
           hasHeight ? "min-h-0 flex-1" : "max-h-128",
         )}
       >

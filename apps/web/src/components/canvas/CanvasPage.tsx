@@ -131,6 +131,7 @@ import {
   wholeCard,
   type CanvasSlice,
 } from "./canvasGraph";
+import { attachCanvasWheelRouting } from "./canvasWheel";
 import { CanvasArrowEdge } from "./edges/CanvasArrowEdge";
 import { DiffNode } from "./nodes/DiffNode";
 import { ImageNode } from "./nodes/ImageNode";
@@ -1434,6 +1435,13 @@ function CanvasSurface({
     return () => owner.removeEventListener("paste", paste);
   }, [canEdit, canUpload, uploadImages, viewportCenter, addCard]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- route wheel events so cards only intercept panning when they can scroll
+  useEffect(() => {
+    const pane = surface.current?.querySelector<HTMLElement>(".react-flow__pane");
+    if (!pane) return;
+    return attachCanvasWheelRouting(pane);
+  }, []);
+
   const onDrop = useStableCallback((event: DragEvent) => {
     if (!canEdit) return;
     const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -1864,6 +1872,7 @@ function CanvasSurface({
             panOnDrag={effectiveMode === "pan" ? true : [1]}
             panActivationKeyCode={null}
             panOnScroll
+            panOnScrollSpeed={1}
             selectionKeyCode={effectiveMode === "select" ? "Shift" : null}
             multiSelectionKeyCode="Shift"
             zoomOnDoubleClick={false}

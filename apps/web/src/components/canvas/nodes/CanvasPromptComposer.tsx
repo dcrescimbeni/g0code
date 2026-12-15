@@ -517,8 +517,7 @@ export function CanvasPromptComposer({
     <div
       ref={setAnchorEl}
       className={cn(
-        // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow keeps wheel scrolling inside the prompt editor.
-        "nowheel rounded-xl border border-input bg-background px-3 py-2 shadow-xs/5 ring-ring/24 transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-inset dark:bg-input/32",
+        "rounded-xl border border-input bg-background px-3 py-2 shadow-xs/5 ring-ring/24 transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-inset dark:bg-input/32",
         explicitHeight
           ? "flex min-h-0 flex-1 flex-col overflow-y-auto"
           : "max-h-64 overflow-y-auto",

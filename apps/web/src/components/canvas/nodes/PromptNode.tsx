@@ -409,8 +409,7 @@ export const PromptNode = memo(function PromptNode({
         ) : (
           <div
             className={cn(
-              // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection and wheel scrolling to the card.
-              "nowheel select-text overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground",
+              "select-text overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground",
               hasHeight ? "min-h-0 flex-1" : "max-h-64",
             )}
           >

@@ -76,8 +76,8 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
     <>
       <div
         className={cn(
-          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection and wheel scrolling to the card.
-          "nodrag nopan nowheel overflow-auto rounded-b-xl",
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection to the card.
+          "nodrag nopan overflow-auto rounded-b-xl",
           hasHeight ? "min-h-0 flex-1" : "max-h-128",
         )}
       >

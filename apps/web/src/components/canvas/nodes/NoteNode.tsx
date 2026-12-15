@@ -111,8 +111,8 @@ export const NoteNode = memo(function NoteNode({
       {editing ? (
         <div
           className={cn(
-            // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves editing and scrolling to the note.
-            "nodrag nopan nowheel space-y-2 overflow-auto p-3",
+            // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves note editing to the card.
+            "nodrag nopan space-y-2 overflow-auto p-3",
             hasHeight && "min-h-0 flex-1",
           )}
         >
