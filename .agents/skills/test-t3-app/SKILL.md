@@ -65,9 +65,12 @@ try to break it before handing back:
   hierarchy, alignment, and overflow—fix anything broken or awkward, then
   re-verify.
 
-In your handback, briefly list the break attempts you ran and what happened
-(not just "verified it works"). Keep the server, state, and panel available
-while the user inspects or iterates. An assistant turn ending is not teardown.
+In your handback, record a short walkthrough video of the working feature using
+[demo-video](../demo-video/SKILL.md) (after fixing anything you broke) and embed
+it inline by absolute file path alongside a brief list of the break attempts you
+ran and what happened (not just "verified it works"). Keep the server, state,
+and panel available while the user inspects or iterates. An assistant turn
+ending is not teardown.
 Stop only processes you started, using retained terminal sessions or captured
 PIDs.
 
