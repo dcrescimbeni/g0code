@@ -1,9 +1,31 @@
-[ ] add a button so it's simpler to continue the next prompt underneath, like the default version, so after an answer, the answer card should show a button underneath that'll, by default, make a new prompt with the whole card.
+## ongoing
 
-[ ] style cards whose response is still processing: a response that's underway looks the same as a normal card.
+
+[~] should have more flexibility for connecting nodes, right now if i want to add an image or note node, it's always "bottom" to "top" to connect. I should be able to connect on the sides too, because that might make more sense
+
+[~] style cards whose response is still processing: a response that's underway looks the same as a normal card.
+[ ] track running vs. done/unread cards: need a way to see which cards are currently running and which finished and still need to be read (like normal chat threads when multiple things are going on).
+
+---
+
+## to do
+
 
 [ ] implement steering.
 
-[ ] select multple cards to move (like, an area select)... could also add a pan (hand) and cursor option on the bottom bar?
+[ ] settle threads / reduce clutter: after several rounds on a canvas there are lots of cards and it gets cluttered — figure out how to organize them (e.g. tucking them away, dimming, etc.).
 
-[ ] should have more flexibility for connecting nodes, right now if i want to add an image or note node, it's always "bottom" to "top" to connect. I should be able to connect on the sides too, because that might make more sense
+[ ] solve navigation: e.g. a list of root threads so you can easily navigate between them.
+
+[ ] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
+
+[ ] redesign the cards; don't like the dividers and the paragraph symbols; there must be a better way
+---
+
+## done
+
+[x] add a button so it's simpler to continue the next prompt underneath, like the default version, so after an answer, the answer card should show a button underneath that'll, by default, make a new prompt with the whole card.
+
+[x] select multple cards to move (like, an area select)... could also add a pan (hand) and cursor option on the bottom bar?
+
+[x] image annotation
