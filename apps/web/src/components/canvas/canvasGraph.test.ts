@@ -53,16 +53,6 @@ describe("canvas context", () => {
         selector: { kind: "markdown_blocks", blockIds: ["p-4", "p-1"] },
         label: "Fourth",
       },
-      {
-        nodeId: response.id,
-        selector: {
-          kind: "markdown_span",
-          blockId: "p-3",
-          selectedText: "Only this",
-          headingTrail: [],
-        },
-        label: "Span",
-      },
     ]);
 
     expect(
@@ -76,16 +66,6 @@ describe("canvas context", () => {
         sourceNodeId: response.id,
         targetNodeId: prompt.id,
         selector: { kind: "markdown_blocks", blockIds: ["p-1", "p-4"] },
-      },
-      {
-        sourceNodeId: response.id,
-        targetNodeId: prompt.id,
-        selector: {
-          kind: "markdown_span",
-          blockId: "p-3",
-          selectedText: "Only this",
-          headingTrail: [],
-        },
       },
       { sourceNodeId: image.id, targetNodeId: prompt.id, selector: wholeCard },
     ]);

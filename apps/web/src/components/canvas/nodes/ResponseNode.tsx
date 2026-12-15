@@ -1,7 +1,7 @@
 import { CanvasPanelButtons } from "../CanvasPanelButtons";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
-import { ArrowRightToLineIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { PlusIcon, SquareIcon } from "lucide-react";
 import { memo } from "react";
 
 import { Badge } from "~/components/ui/badge";
@@ -58,6 +58,7 @@ export const ResponseNode = memo(function ResponseNode({
       input
       contextSource
       changesInput
+      onPull={!running && canvas.canEdit ? () => void canvas.pullSlices([slice]) : undefined}
       actions={
         running ? (
           canvas.canCancelRun && (
@@ -78,16 +79,6 @@ export const ResponseNode = memo(function ResponseNode({
               <Badge variant="secondary">
                 <T>Stopped</T>
               </Badge>
-            )}
-            {canvas.canEdit && (
-              <Button
-                size="xs"
-                variant="ghost-muted"
-                onClick={() => void canvas.pullSlices([slice])}
-              >
-                <ArrowRightToLineIcon />
-                <T>Pull card</T>
-              </Button>
             )}
           </>
         )

@@ -192,8 +192,7 @@ export function resolveCanvasChanges(
 
   // Editing a note invalidates positional block IDs, including slices in this same save.
   const obsolete = ({ sourceNodeId, selector }: CanvasEdge) =>
-    sourceNodeId === changedNote &&
-    (selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span");
+    sourceNodeId === changedNote && selector?.kind === "markdown_blocks";
   const deleteEdgeIds = new Set(input.deleteEdgeIds);
   if (deleteEdgeIds.size || changedNote) {
     // One visible group wire represents all member inputs to that prompt.

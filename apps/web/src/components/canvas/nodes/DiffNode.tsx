@@ -25,6 +25,7 @@ import { useEnvironmentThread } from "~/state/threads";
 import { requestConfirmDialog } from "~/confirmDialog";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import { readCheckpointDiff, useCheckpointDiff } from "~/state/queries";
 
@@ -333,13 +334,19 @@ function DiffVersion({
                 </button>
                 {canPull && (
                   <div className="opacity-0 focus-within:opacity-100 group-hover/diff-file:opacity-100">
-                    <Button
-                      size="xs"
-                      variant="ghost-muted"
-                      onClick={() => void canvas.pullSlices([slice])}
+                    <SharedTooltipTrigger
+                      label={gt`Pull file`}
+                      render={
+                        <Button
+                          size="icon-xs"
+                          variant="ghost-muted"
+                          aria-label={gt`Pull file`}
+                          onClick={() => void canvas.pullSlices([slice])}
+                        />
+                      }
                     >
-                      <T>Pull file</T>
-                    </Button>
+                      <ArrowRightToLineIcon />
+                    </SharedTooltipTrigger>
                   </div>
                 )}
               </div>
@@ -424,26 +431,16 @@ export const DiffNode = memo(function DiffNode({
       input
       contextSource={canPull}
       changesInput
-      actions={
-        <>
-          <CanvasPanelButtons card={card} version={version} />
-          {canvas.canEdit && (
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              disabled={!canPull}
-              onClick={() =>
-                void canvas.pullSlices([
-                  { nodeId: card.id, selector: wholeCard, label: card.title ?? gt`Diff` },
-                ])
-              }
-            >
-              <ArrowRightToLineIcon />
-              <T>Pull diff</T>
-            </Button>
-          )}
-        </>
+      onPull={
+        canvas.canEdit
+          ? () =>
+              void canvas.pullSlices([
+                { nodeId: card.id, selector: wholeCard, label: card.title ?? gt`Diff` },
+              ])
+          : undefined
       }
+      pullDisabled={!canPull}
+      actions={<CanvasPanelButtons card={card} version={version} />}
     >
       <div
         className={cn(

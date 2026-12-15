@@ -133,27 +133,33 @@ export function useCanvasSelectorLabel() {
   return (selector: CanvasSliceSelector | undefined, source: CanvasNode | undefined) => {
     switch (selector?.kind) {
       case "markdown_blocks": {
-        const count = selector.blockIds.length;
         const blocks = source?.parsedBlocks ?? parsePerforatedMarkdown(source?.markdown ?? "");
+        const expanded = new Set(
+          selector.blockIds.flatMap((id) => {
+            const ids = expandSectionBlockIds(blocks, id);
+            return ids.length ? ids : [id];
+          }),
+        );
         const index = blocks.findIndex((block) => block.blockId === selector.blockIds[0]);
         const first = blocks[index];
         const sectionIds =
           first?.type === "heading" ? expandSectionBlockIds(blocks, first.blockId) : [];
         if (
           first &&
-          sectionIds.length === count &&
-          sectionIds.every((id) => selector.blockIds.includes(id))
+          sectionIds.length > 0 &&
+          sectionIds.length === expanded.size &&
+          sectionIds.every((id) => expanded.has(id))
         ) {
           const heading = first.markdown.replace(/^#+\s+/, "").trim();
+          const count = sectionIds.length;
           return count === 1 ? `§ ${heading}` : gt`§ ${{ heading }} (${{ count }} blocks)`;
         }
+        const count = expanded.size || selector.blockIds.length;
         if (source?.kind === "note" && count === 1 && first) {
           return gt`Block ${{ number: index + 1 }}`;
         }
         return count === 1 ? gt`1 block` : gt`${{ count }} blocks`;
       }
-      case "markdown_span":
-        return gt`Span`;
       case "diff_files": {
         const file = selector.filePaths.length === 1 ? selector.filePaths[0] : undefined;
         return file ? gt`Diff: ${{ file }}` : gt`${{ count: selector.filePaths.length }} files`;

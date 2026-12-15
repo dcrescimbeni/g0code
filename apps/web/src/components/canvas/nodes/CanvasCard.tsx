@@ -7,11 +7,12 @@ import {
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { useGT } from "gt-react";
-import { XIcon } from "lucide-react";
+import { ArrowRightToLineIcon, XIcon } from "lucide-react";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
 import { MessageCopyButton } from "~/components/chat/MessageCopyButton";
 import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 
 import { useCanvas, type CanvasResizeDirection } from "../canvasContext";
@@ -37,6 +38,8 @@ export function CanvasCard({
   children,
   label,
   actions,
+  onPull,
+  pullDisabled = false,
   copyText,
   nodeId,
   kind,
@@ -52,6 +55,8 @@ export function CanvasCard({
   children: ReactNode;
   label: ReactNode;
   actions?: ReactNode;
+  onPull?: (() => void) | undefined;
+  pullDisabled?: boolean;
   copyText?: string | (() => Promise<string>) | undefined;
   nodeId: CanvasNodeId;
   kind: CanvasNode["kind"];
@@ -206,6 +211,22 @@ export function CanvasCard({
           className="nodrag flex shrink-0 items-center gap-1"
         >
           {actions}
+          {onPull && (
+            <SharedTooltipTrigger
+              label={gt`Pull into prompt`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Pull into prompt`}
+                  disabled={pullDisabled}
+                  onClick={onPull}
+                />
+              }
+            >
+              <ArrowRightToLineIcon />
+            </SharedTooltipTrigger>
+          )}
           {copyText && (
             <MessageCopyButton size="icon-xs" variant="ghost" label={gt`Copy`} text={copyText} />
           )}

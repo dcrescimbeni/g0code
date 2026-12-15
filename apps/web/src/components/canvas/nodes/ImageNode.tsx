@@ -1,7 +1,6 @@
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT, Plural, Var } from "gt-react";
 import {
-  ArrowRightToLineIcon,
   CameraIcon,
   PencilIcon,
   MessageCircleIcon,
@@ -115,6 +114,7 @@ export const ImageNode = memo(function ImageNode({
       explicitHeight={hasHeight}
       input={!!producer}
       contextSource
+      onPull={canvas.canEdit ? () => void canvas.pullSlices([slice]) : undefined}
       actions={
         <>
           {canAnnotate && (
@@ -124,30 +124,23 @@ export const ImageNode = memo(function ImageNode({
             </Button>
           )}
           {asset._tag === "Success" && (
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`Download image`}
-              title={gt`Download image`}
-              onClick={() =>
-                void downloadMedia(asset.url, name).catch(() =>
-                  toastManager.add({ type: "error", title: gt`Could not save file` }),
-                )
+            <SharedTooltipTrigger
+              label={gt`Download image`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Download image`}
+                  onClick={() =>
+                    void downloadMedia(asset.url, name).catch(() =>
+                      toastManager.add({ type: "error", title: gt`Could not save file` }),
+                    )
+                  }
+                />
               }
             >
               <DownloadIcon />
-            </Button>
-          )}
-          {canvas.canEdit && (
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`Pull into Prompt`}
-              title={gt`Pull into Prompt`}
-              onClick={() => void canvas.pullSlices([slice])}
-            >
-              <ArrowRightToLineIcon />
-            </Button>
+            </SharedTooltipTrigger>
           )}
         </>
       }

@@ -148,6 +148,7 @@ import Migration0134 from "./Migrations/134_RefreshLinkLabelSearchText.ts";
 import Migration0135 from "./Migrations/135_CanvasTables.ts";
 import Migration0136 from "./Migrations/136_CanvasDefaultModelSelection.ts";
 import Migration0137 from "./Migrations/137_CanvasBrief.ts";
+import Migration0138 from "./Migrations/138_CanvasDropMarkdownSpan.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -288,6 +289,7 @@ const migrationEntries = [
   [135, "CanvasTables", Migration0135],
   [136, "CanvasDefaultModelSelection", Migration0136],
   [137, "CanvasBrief", Migration0137],
+  [138, "CanvasDropMarkdownSpan", Migration0138],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

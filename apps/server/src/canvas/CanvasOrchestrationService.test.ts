@@ -1783,20 +1783,18 @@ describe("CanvasOrchestrationService", () => {
         kind: "markdown_blocks",
         blockIds: ["h2-0", "p-1"],
       });
-      const span = {
+      const block = {
         ...pull(canvasId, note.id, scoped.id, {
-          kind: "markdown_span",
-          blockId: "p-3",
-          selectedText: "selected words",
-          headingTrail: ["End"],
+          kind: "markdown_blocks",
+          blockIds: ["p-3"],
         }),
-        id: CanvasEdgeId.make("span"),
+        id: CanvasEdgeId.make("block"),
       };
       const full = pull(canvasId, note.id, whole.id, { kind: "whole_card" });
       yield* service.saveGraph({
         canvasId,
         createNodes: [note, scoped, whole],
-        upsertEdges: [section, span, full],
+        upsertEdges: [section, block, full],
       });
       yield* service.saveGraph({
         canvasId,
@@ -1810,8 +1808,7 @@ describe("CanvasOrchestrationService", () => {
       expect(packet).toContain("First paragraph.");
       expect(packet).not.toContain("## End");
       expect(packet).toContain("<breadcrumb>Notes &gt; End</breadcrumb>");
-      expect(packet).toContain("selected words");
-      expect(packet).not.toContain("Only the selected words here.");
+      expect(packet).toContain("Only the selected words here.");
 
       const edited = yield* service.saveGraph({
         canvasId,

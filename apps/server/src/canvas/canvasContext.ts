@@ -227,12 +227,6 @@ export function contextSlices(
   }
   if (source.kind !== "response" && source.kind !== "note") return [];
   const blocks = source.parsedBlocks ?? parsePerforatedMarkdown(source.markdown ?? "");
-  if (selector.kind === "markdown_span") {
-    const block = blocks.find(({ blockId }) => blockId === selector.blockId);
-    return block && selector.selectedText.trim()
-      ? [slice("markdown_span", selector.selectedText, block.headingTrail)]
-      : [];
-  }
   const selected = new Set(selector.blockIds);
   if (
     selected.size === 0 ||

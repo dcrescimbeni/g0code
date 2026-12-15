@@ -118,7 +118,7 @@ export function bundleCanvasSlices(
     }
     const blockIds = new Set<string>();
     const filePaths = new Set<string>();
-    const other = selectors.filter((selector) => {
+    const scoped = selectors.filter((selector) => {
       if (selector.kind === "markdown_blocks") {
         for (const id of selector.blockIds) blockIds.add(id);
         return false;
@@ -129,10 +129,6 @@ export function bundleCanvasSlices(
       }
       return true;
     });
-    // The wire format represents individual spans separately. A full block already includes its spans.
-    const scoped = other.filter(
-      (selector) => selector.kind !== "markdown_span" || !blockIds.has(selector.blockId),
-    );
     if (blockIds.size > 0) scoped.unshift({ kind: "markdown_blocks", blockIds: [...blockIds] });
     if (filePaths.size > 0) scoped.unshift({ kind: "diff_files", filePaths: [...filePaths] });
     return scoped.map((selector) => makeContextEdge(prompt, nodeId, selector, handles));

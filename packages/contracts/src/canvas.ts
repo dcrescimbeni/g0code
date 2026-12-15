@@ -80,12 +80,6 @@ export const CanvasSliceSelector = Schema.Union([
     blockIds: Schema.Array(Schema.String),
   }),
   Schema.Struct({
-    kind: Schema.Literal("markdown_span"),
-    blockId: Schema.String,
-    selectedText: Schema.String,
-    headingTrail: Schema.Array(Schema.String),
-  }),
-  Schema.Struct({
     kind: Schema.Literal("diff_files"),
     filePaths: Schema.Array(Schema.String),
   }),

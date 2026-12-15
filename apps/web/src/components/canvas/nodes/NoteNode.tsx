@@ -1,6 +1,6 @@
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
-import { ArrowRightToLineIcon, PencilIcon, StickyNoteIcon } from "lucide-react";
+import { PencilIcon, StickyNoteIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -31,10 +31,7 @@ export const NoteNode = memo(function NoteNode({
     hasSelection ||
     canvas.outgoingContextById
       .get(card.id)
-      ?.some(
-        ({ selector }) =>
-          selector?.kind === "markdown_blocks" || selector?.kind === "markdown_span",
-      );
+      ?.some(({ selector }) => selector?.kind === "markdown_blocks");
 
   const save = async () => {
     if (!draft || saving) return;
@@ -62,6 +59,11 @@ export const NoteNode = memo(function NoteNode({
       selected={selected || hasSelection}
       explicitHeight={hasHeight}
       contextSource
+      onPull={
+        !editing && canvas.canEdit
+          ? () => void canvas.pullSlices([{ nodeId: card.id, selector: wholeCard, label: title }])
+          : undefined
+      }
       actions={
         editing ? (
           <>
@@ -79,31 +81,19 @@ export const NoteNode = memo(function NoteNode({
           </>
         ) : (
           canvas.canEdit && (
-            <>
-              <SharedTooltipTrigger
-                label={gt`Edit note`}
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    aria-label={gt`Edit note`}
-                    onClick={() => setDraft({})}
-                  />
-                }
-              >
-                <PencilIcon />
-              </SharedTooltipTrigger>
-              <Button
-                size="xs"
-                variant="ghost-muted"
-                onClick={() =>
-                  void canvas.pullSlices([{ nodeId: card.id, selector: wholeCard, label: title }])
-                }
-              >
-                <ArrowRightToLineIcon />
-                <T>Pull into Prompt</T>
-              </Button>
-            </>
+            <SharedTooltipTrigger
+              label={gt`Edit note`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Edit note`}
+                  onClick={() => setDraft({})}
+                />
+              }
+            >
+              <PencilIcon />
+            </SharedTooltipTrigger>
           )
         )
       }

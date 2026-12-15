@@ -324,9 +324,7 @@ export const PromptNode = memo(function PromptNode({
             {incoming.map((edge) => {
               const source = canvas.nodesById.get(edge.sourceNodeId);
               const slicedNote =
-                source?.kind === "note" &&
-                (edge.selector?.kind === "markdown_blocks" ||
-                  edge.selector?.kind === "markdown_span");
+                source?.kind === "note" && edge.selector?.kind === "markdown_blocks";
               return (
                 <li
                   key={edge.id}

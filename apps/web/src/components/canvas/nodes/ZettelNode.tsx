@@ -1,7 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { NodeProps } from "@xyflow/react";
 import { Plural, T, Var, useGT } from "gt-react";
-import { ArrowRightToLineIcon, GripVerticalIcon, Maximize2Icon } from "lucide-react";
+import { GripVerticalIcon, Maximize2Icon } from "lucide-react";
 import { memo, useState, type MouseEvent } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
@@ -89,6 +89,11 @@ export const ZettelNode = memo(function ZettelNode({
         selected={selected}
         explicitHeight={hasHeight}
         contextSource
+        onPull={
+          canvas.canEdit
+            ? () => void canvas.pullSlices([{ nodeId: card.id, selector: wholeCard, label: title }])
+            : undefined
+        }
         actions={
           <>
             <Badge variant="secondary">
@@ -150,18 +155,6 @@ export const ZettelNode = memo(function ZettelNode({
                 </li>
               ))}
             </ul>
-          )}
-          {canvas.canEdit && (
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              onClick={() =>
-                void canvas.pullSlices([{ nodeId: card.id, selector: wholeCard, label: title }])
-              }
-            >
-              <ArrowRightToLineIcon />
-              <T>Pull card</T>
-            </Button>
           )}
         </div>
       </CanvasCard>
