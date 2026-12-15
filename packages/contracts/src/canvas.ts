@@ -10,7 +10,8 @@ import {
 } from "./baseSchemas.ts";
 import { AgentSessionSource } from "./agentSessions.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
-import { ChatAttachmentId } from "./chatAttachment.ts";
+import { PreviewAnnotationContextRecord, ReviewCommentContextRecord } from "./composerContext.ts";
+import { ChatAttachmentId, ChatImageAttachment } from "./chatAttachment.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
 
@@ -134,6 +135,20 @@ const CanvasCodeTarget = Schema.Struct({
   blockId: Schema.String,
 });
 
+export const CanvasAnnotation = Schema.Struct({
+  record: Schema.Union([ReviewCommentContextRecord, PreviewAnnotationContextRecord]),
+  screenshot: Schema.optionalKey(ChatImageAttachment),
+  selection: Schema.optionalKey(
+    Schema.Struct({
+      start: Schema.Int,
+      side: Schema.Literals(["additions", "deletions"]),
+      end: Schema.Int,
+      endSide: Schema.Literals(["additions", "deletions"]),
+    }),
+  ),
+});
+export type CanvasAnnotation = typeof CanvasAnnotation.Type;
+
 export const CanvasNode = Schema.Struct({
   id: CanvasNodeId,
   canvasId: CanvasId,
@@ -158,6 +173,7 @@ export const CanvasNode = Schema.Struct({
       codeTarget: Schema.optionalKey(CanvasCodeTarget),
     }),
   ),
+  annotations: Schema.optionalKey(Schema.Array(CanvasAnnotation)),
   promptText: Schema.optionalKey(Schema.String),
   modelSelection: Schema.optionalKey(ModelSelection),
   imageAspectRatio: Schema.optionalKey(Schema.Literals(CANVAS_IMAGE_ASPECT_RATIOS)),
@@ -452,6 +468,7 @@ const CanvasNodeEdit = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("prompt"),
     id: CanvasNodeId,
+    annotations: CanvasNode.fields.annotations,
     promptText: CanvasNode.fields.promptText,
     modelSelection: CanvasNode.fields.modelSelection,
     imageAspectRatio: CanvasNode.fields.imageAspectRatio,
@@ -485,6 +502,7 @@ const CanvasNewNode = Schema.Struct({
   width: CanvasNode.fields.width,
   height: CanvasNode.fields.height,
   title: CanvasNode.fields.title,
+  annotations: CanvasNode.fields.annotations,
   promptText: CanvasNode.fields.promptText,
   modelSelection: CanvasNode.fields.modelSelection,
   imageAspectRatio: CanvasNode.fields.imageAspectRatio,

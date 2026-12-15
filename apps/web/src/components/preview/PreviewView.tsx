@@ -1,3 +1,4 @@
+import { PreviewFrameComment, type PreviewFrame } from "./PreviewFrameComment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
@@ -130,6 +131,7 @@ interface Props {
   tabId?: string | null;
   configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
+  onAttachAnnotation?: Props["onSendAnnotation"] | null;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -195,12 +197,14 @@ export function PreviewView({
   tabId: requestedTabId,
   configuredUrls,
   visible,
+  onAttachAnnotation,
   onSendAnnotation,
 }: Props) {
   const gt = useGT();
   const messages = useMessages();
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const [find, setFind] = useState<{ tabId: string; requestId: number } | null>(null);
+  const [frame, setFrame] = useState<PreviewFrame>();
   const [pickActive, setPickActive] = useState(false);
   const canSendAnnotation =
     useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope) &&
@@ -851,7 +855,7 @@ export function PreviewView({
       const cropDropped = screenshotFailed || capture.status === "failed";
       const annotation = capture.status === "failed" ? { ...picked, screenshot: null } : picked;
       if (capture.status === "captured") await readComposerImageBytes(capture.file);
-      addPreviewAnnotation(threadRef, annotation);
+      if (!onAttachAnnotation) addPreviewAnnotation(threadRef, annotation);
       if (cropDropped) {
         toastManager.add(
           stackedThreadToast({
@@ -874,6 +878,10 @@ export function PreviewView({
               file: screenshotFile,
             } satisfies ComposerImageAttachment)
           : null;
+      if (onAttachAnnotation) {
+        onAttachAnnotation(annotation, image);
+        return;
+      }
       if (image) {
         addImage(threadRef, image);
       }
@@ -1025,8 +1033,19 @@ export function PreviewView({
         pictureInPictureDisabled={
           isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
         }
-        onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
-        pickActive={pickActive}
+        onPickElement={
+          isServerTab && onAttachAnnotation
+            ? () => {
+                if (frame) return setFrame(undefined);
+                const surface = serverSurfaceRef.current?.canvas();
+                if (surface) setFrame({ url, dataUrl: surface.toDataURL() });
+                else toastManager.add({ type: "error", title: gt`Unable to capture screenshot` });
+              }
+            : onAttachAnnotation !== null && previewBridge && tabId && !isServerTab
+              ? handlePickElement
+              : undefined
+        }
+        pickActive={pickActive || !!frame}
         pickDisabled={!tabId || isUnreachable}
         pickDisabledReason={
           isUnreachable
@@ -1075,6 +1094,13 @@ export function PreviewView({
       />
 
       <div ref={serverBodyRef} className="relative min-h-0 flex-1 overflow-hidden">
+        {frame && onAttachAnnotation && (
+          <PreviewFrameComment
+            frame={frame}
+            onAttach={onAttachAnnotation}
+            onClose={() => setFrame(undefined)}
+          />
+        )}
         {runtimeTabId && snapshot && isServerTab ? (
           <>
             {viewport._tag !== "fill" && !showEmptyState && !isUnreachable ? (

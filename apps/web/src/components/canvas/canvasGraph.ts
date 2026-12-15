@@ -94,3 +94,17 @@ export function bundleCanvasSlices(prompt: CanvasNode, slices: readonly CanvasSl
     return scoped.map((selector) => makeContextEdge(prompt, nodeId, selector));
   });
 }
+
+export function annotationDraft(
+  source: CanvasNode | undefined,
+  nodes: ReadonlyMap<CanvasNodeId, CanvasNode>,
+  outgoing: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>,
+  outputs: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>,
+) {
+  const draft = (node: CanvasNode | undefined) =>
+    node?.kind === "prompt" && !node.collapsed && !node.tuckedIntoNodeId && !outputs.has(node.id);
+  if (!source || draft(source)) return source;
+  const children = new Set((outgoing.get(source.id) ?? []).map((edge) => edge.targetNodeId));
+  const candidates = Array.from(children, (id) => nodes.get(id)).filter(draft);
+  return candidates.length === 1 ? candidates[0] : undefined;
+}

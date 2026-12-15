@@ -51,6 +51,7 @@ export function CanvasCard({
 }) {
   const gt = useGT();
   const {
+    activateCard,
     canEdit,
     deleteNode,
     nodesById,
@@ -79,6 +80,8 @@ export function CanvasCard({
 
   return (
     <article
+      onPointerDownCapture={() => activateCard(nodeId)}
+      onFocusCapture={() => activateCard(nodeId)}
       data-selected={selected || undefined}
       onDoubleClick={handleDoubleClick}
       className={cn(

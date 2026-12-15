@@ -15,6 +15,7 @@ import {
   ProviderDriverKind,
   CanvasEdgeId,
   ChatAttachmentId,
+  ComposerContextId,
   CanvasNodeId,
   type CanvasEdge,
   type CanvasId,
@@ -464,7 +465,7 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
                   id: EventId.make(stoppedRun.id + ":interrupted"),
                   threadId: entry.threadId,
                   runId: stoppedRun.id,
-                  nodeId: stoppedRun.rootNodeId,
+                  ...(stoppedRun.rootNodeId && { nodeId: stoppedRun.rootNodeId }),
                   occurredAt: time,
                   type: "run.updated",
                   payload: stoppedRun,
@@ -1896,6 +1897,53 @@ describe("CanvasOrchestrationService", () => {
           pull(canvasId, note.id, first.id),
         ],
       });
+      const annotated = yield* service.saveGraph({
+        canvasId,
+        edit: {
+          type: "prompt",
+          id: second.id,
+          annotations: [
+            {
+              record: {
+                version: 1,
+                kind: "preview-annotation",
+                contextId: ComposerContextId.make("preview-annotation_page"),
+                label: "Page",
+                annotationId: "page",
+                pageUrl: "https://example.org",
+                pageTitle: "Page",
+                comment: "Change this header",
+                targetSummary: "1 marked region",
+                styleChanges: [],
+              },
+              screenshot: {
+                type: "image",
+                id: uploadedId,
+                name: "page.png",
+                mimeType: "image/png",
+                sizeBytes: 3,
+              },
+            },
+            {
+              record: {
+                version: 1,
+                kind: "review-comment",
+                contextId: ComposerContextId.make("review-comment_file"),
+                label: "header.ts",
+                sectionId: "unstaged",
+                sectionTitle: "Working tree",
+                filePath: "src/header.ts",
+                startIndex: 1,
+                endIndex: 2,
+                rangeLabel: "+2 to +3",
+                text: "Match the mockup",
+                diff: "+const color = 'green'",
+              },
+            },
+          ],
+        },
+      });
+      expect(annotated.upsertNodes[0]?.annotations?.[0]?.screenshot?.id).not.toBe(uploadedId);
       const savedImageId = saved.upsertNodes.find(({ id }) => id === image.id)?.imageAttachmentId;
       expect(savedImageId).toBeDefined();
       expect(savedImageId).not.toBe(uploadedId);
@@ -1909,8 +1957,8 @@ describe("CanvasOrchestrationService", () => {
         expect(run.dispatchMode).toBe("FRESH_SCOPED_SESSION");
         yield* settle(service, run);
       }
-      const attachments = fixture.launches.map(
-        ({ initialMessage }) => initialMessage?.attachments[0],
+      const attachments = fixture.launches.map(({ initialMessage }) =>
+        initialMessage?.attachments.at(-1),
       );
       expect(attachments).toMatchObject([
         { type: "image", name: "mockup.png", mimeType: "image/png", sizeBytes: 3 },
@@ -1927,6 +1975,18 @@ describe("CanvasOrchestrationService", () => {
       expect(packet).toContain('<slice index="2" source_card="image" scope="image">');
       expect(packet).toContain("<caption_or_filename>mockup.png</caption_or_filename>");
       expect(packet).toContain("User Prompt: Compare the mockup");
+      const message = fixture.launches[1]?.initialMessage;
+      expect(message?.attachments).toHaveLength(2);
+      expect(message?.attachments[0]).toMatchObject({ name: "page.png", sizeBytes: 3 });
+      expect(message?.text).toContain("https://example.org");
+      expect(message?.text).toContain("Change this header");
+      expect(message?.text).toContain("src/header.ts");
+      expect(message?.text).toContain("+2 to +3");
+      expect(message?.text).toContain("Match the mockup");
+      expect(message?.text).toContain("+const color = 'green'");
+      expect(
+        (yield* service.get({ canvasId })).nodes.find((n) => n.id === second.id)?.annotations,
+      ).toEqual([]);
     }).pipe(Effect.provide(fixture.layer));
   });
 

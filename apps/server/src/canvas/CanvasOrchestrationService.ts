@@ -1,3 +1,7 @@
+import {
+  formatComposerContextReference,
+  projectComposerContextForProvider,
+} from "@t3tools/shared/composerContextReferences";
 import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -321,8 +325,15 @@ const make = Effect.gen(function* () {
     return delta;
   });
 
+  const screenshotSource = (canvasId: CanvasId, image: ChatImageAttachment) => ({
+    canvasId,
+    imageAttachmentId: image.id,
+    imageName: image.name,
+    imageMimeType: image.mimeType,
+  });
+
   const copyImage = Effect.fn("CanvasOrchestrationService.copyImage")(function* (
-    node: CanvasNode,
+    node: Pick<CanvasNode, "canvasId" | "imageAttachmentId" | "imageName" | "imageMimeType">,
     owner: CanvasId | ThreadId,
     key: string,
   ) {
@@ -1074,7 +1085,7 @@ const make = Effect.gen(function* () {
         for (const card of cards) {
           const id = CanvasNodeId.make(yield* randomUuidV4);
           const base = { id, canvasId, position: { x, y }, createdAt: card.createdAt, updatedAt };
-          const node: CanvasNode =
+          const node = (
             card.role === "user"
               ? { ...base, kind: "prompt", promptText: card.text }
               : {
@@ -1084,7 +1095,8 @@ const make = Effect.gen(function* () {
                   parsedBlocks: parsePerforatedMarkdown(card.text),
                   runStatus: "completed",
                   ...(card === lastResponse && resume),
-                };
+                }
+          ) satisfies CanvasNode;
           const previous = upsertNodes.at(-1);
           if (previous)
             upsertEdges.push({
@@ -1215,6 +1227,25 @@ const make = Effect.gen(function* () {
       if (!changes) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
       const upsertNodes = yield* Effect.forEach(changes.upsertNodes, (node) =>
         Effect.gen(function* () {
+          if (node.kind === "prompt" && node.annotations?.length) {
+            const annotations = yield* Effect.forEach(node.annotations, (entry) =>
+              Effect.gen(function* () {
+                const image = entry.screenshot;
+                if (
+                  !image ||
+                  parseThreadSegmentFromAttachmentId(image.id) !== PENDING_ATTACHMENT_THREAD_SEGMENT
+                )
+                  return entry;
+                const screenshot = yield* copyImage(
+                  screenshotSource(canvasId, image),
+                  canvasId,
+                  node.id,
+                );
+                return { ...entry, screenshot };
+              }),
+            );
+            return { ...node, annotations };
+          }
           if (
             node.kind !== "image" ||
             !node.imageAttachmentId ||
@@ -1240,7 +1271,10 @@ const make = Effect.gen(function* () {
         const promptNode = snapshot.nodes.find(
           ({ id, kind }) => id === promptNodeId && kind === "prompt",
         );
-        const promptText = input.promptText ?? promptNode?.promptText;
+        const annotations = promptNode?.annotations ?? [];
+        const text = input.promptText ?? promptNode?.promptText;
+        const promptText =
+          text?.trim() || !annotations.length ? text : "Address the attached comments.";
         if (
           !promptNode ||
           !promptText?.trim() ||
@@ -1248,7 +1282,17 @@ const make = Effect.gen(function* () {
         ) {
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         }
-        const expandedPrompt = withBrief(promptText, snapshot.brief);
+        const briefPrompt = withBrief(promptText, snapshot.brief);
+        const records = annotations.map(({ record }) => record);
+        const expandedPrompt =
+          briefPrompt && records.length
+            ? briefPrompt +
+              "\n\n" +
+              projectComposerContextForProvider({
+                text: records.map((record) => formatComposerContextReference(record)).join(" "),
+                records,
+              })
+            : briefPrompt;
         if (!expandedPrompt)
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         const context = incomingContext(snapshot, promptNode);
@@ -1300,6 +1344,9 @@ const make = Effect.gen(function* () {
           ? ("RESUME_HOT_SESSION" as const)
           : ("FRESH_SCOPED_SESSION" as const);
         const images = [
+          ...annotations.flatMap(({ screenshot }) =>
+            screenshot ? [screenshotSource(canvasId, screenshot)] : [],
+          ),
           ...new Map(
             context.flatMap(({ source }) =>
               source.kind === "image" ? [[source.imageAttachmentId, source] as const] : [],
@@ -1484,7 +1531,13 @@ const make = Effect.gen(function* () {
           canvasId,
           ...(aspectRatio ? {} : { defaultModelSelection: input.modelSelection }),
           upsertNodes: [
-            { ...promptNode, promptText, modelSelection: input.modelSelection, updatedAt },
+            {
+              ...promptNode,
+              ...(annotations.length && { annotations: [] }),
+              promptText,
+              modelSelection: input.modelSelection,
+              updatedAt,
+            },
             response,
             ...(hotThread && source?.kind === "response"
               ? [{ ...source, nativeRefConsumed: true, updatedAt }]

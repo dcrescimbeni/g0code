@@ -1,9 +1,20 @@
+import { useDiffPanelStore } from "~/diffPanelStore";
+import type { ReviewCommentContext } from "~/reviewCommentContext";
+import type { ReviewCommentTarget } from "../diffs/AnnotatableCodeView";
+import {
+  previewAnnotationContextRecord,
+  reviewCommentContextId,
+} from "~/lib/composerContextRecords";
+import { PreviewPanelShell } from "../preview/PreviewPanelShell";
+import { CanvasPanelButtons } from "./CanvasPanelButtons";
+import { canvasReviewAnnotation, canvasReviewComments } from "./canvasAnnotations";
 import { ImportSessionDialog } from "./ImportSessionDialog";
 import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
   briefMention,
+  diffThreadId,
   CARD_WIDTH,
   isCanvasNodeVisible,
   placeCanvasCard,
@@ -14,10 +25,13 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   ThreadId,
+  type CanvasAnnotation,
+  type CanvasDiffVersionCheckpoint,
+  type PreviewAnnotationPayload,
   type CanvasEdge,
   type CanvasId,
   type CanvasNode,
@@ -67,8 +81,9 @@ import {
   PlusIcon,
   StickyNoteIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "react";
 
 import {
   classifyComposerAttachmentFile,
@@ -80,7 +95,7 @@ import { Input } from "~/components/ui/input";
 import { SidebarInset, SidebarTrigger, useSidebar } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -102,6 +117,7 @@ import {
   type FlowCanvasNode,
 } from "./canvasContext";
 import {
+  annotationDraft,
   bundleCanvasSlices,
   CANVAS_SLICE_DRAG_TYPE,
   makeCanvasNode,
@@ -118,6 +134,11 @@ import { ResponseNode } from "./nodes/ResponseNode";
 import { ZettelNode } from "./nodes/ZettelNode";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 import "./canvas.css";
+
+const DiffPanel = lazy(() => import("../DiffPanel"));
+const PreviewPanel = lazy(async () => ({
+  default: (await import("../preview/PreviewPanel")).PreviewPanel,
+}));
 
 const NODE_TYPES = {
   prompt: PromptNode,
@@ -237,10 +258,12 @@ function CanvasSurface({
   const rememberedModelOptions = useRef(new Map<string, ProviderOptionSelections>());
   const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
   const cancelTimers = useRef(new Map<RunId, ReturnType<typeof setTimeout>>());
+  const pendingAnnotations = useRef(new Map<CanvasNodeId, readonly CanvasAnnotation[]>());
   const stickyActiveProvider = useComposerDraftStore((store) => store.stickyActiveProvider);
   const stickyModelSelectionByProvider = useComposerDraftStore(
     (store) => store.stickyModelSelectionByProvider,
   );
+  const [targetId, setTargetId] = useState<CanvasNodeId>();
   const [briefOpen, setBriefOpen] = useState(false);
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
@@ -684,6 +707,22 @@ function CanvasSurface({
     return save({ layout: [{ id: nodeId, height: null }] });
   });
 
+  const [panel, setPanel] = useState<{
+    kind: "browser" | "diff";
+    version?: CanvasDiffVersionCheckpoint;
+    sourceNodeId?: CanvasNodeId;
+  }>();
+  const panelRef = scopeThreadRef(environmentId, ThreadId.make(board.id));
+  const active = targetId && visibleIds.has(targetId) ? nodesById.get(targetId) : undefined;
+  const pinned = active?.kind === "prompt" && !outputsBySource.has(active.id) ? active : undefined;
+  if (targetId && !active) setTargetId(undefined);
+
+  const activateCard = useStableCallback((id: CanvasNodeId) => {
+    const card = nodesById.get(id);
+    if (card?.kind === "prompt" && !outputsBySource.has(id)) setTargetId(id);
+    else if (!pinned && card && card.kind !== "image" && card.kind !== "zettel") setTargetId(id);
+  });
+
   const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
     (changes) => {
       const batch = [...changes].filter(
@@ -691,6 +730,8 @@ function CanvasSurface({
           change.type === "select" || change.type === "dimensions" || change.type === "position",
       );
       if (batch.length === 0) return;
+      const selected = batch.filter((change) => change.type === "select" && change.selected);
+      if (selected.length === 1 && selected[0]) activateCard(selected[0].id as CanvasNodeId);
       setNodeViews((current) => {
         const next = new Map(current);
         for (const change of batch) {
@@ -816,6 +857,7 @@ function CanvasSurface({
       if (mode) setNewEditorId(prompt.id);
       const changes = { createNodes: [prompt], upsertEdges: edges };
       const saved = await (mode || briefOpen ? saveVisibleCard(prompt, changes) : save(changes));
+      if (saved && (!context.length || mode === "continue")) setTargetId(prompt.id);
       if (saved && mode === "continue") {
         setNodeViews((current) => {
           const next = new Map(current);
@@ -917,10 +959,17 @@ function CanvasSurface({
     return flushLayout({ type: "generateImage", id: card.id });
   });
 
+  const getLatestNode = useStableCallback((id: CanvasNodeId) => nodesById.get(id));
+
   const savePrompt = useStableCallback(
     (
       id: CanvasNodeId,
-      changes: Pick<CanvasNode, "promptText" | "modelSelection" | "imageAspectRatio">,
+      changes: Pick<
+        CanvasNode,
+        "annotations" | "promptText" | "modelSelection" | "imageAspectRatio"
+      >,
+      upsertEdges?: readonly CanvasEdge[],
+      updateAnnotations?: (current: readonly CanvasAnnotation[]) => readonly CanvasAnnotation[],
     ) => {
       const node = nodesById.get(id);
       if (!node || runningNodes.has(id) || !canEdit) return Promise.resolve(false);
@@ -936,20 +985,170 @@ function CanvasSurface({
         }
       }
       const write = async () => {
+        const nextAnnotations = updateAnnotations
+          ? updateAnnotations(
+              pendingAnnotations.current.get(id) ?? getLatestNode(id)?.annotations ?? [],
+            )
+          : changes.annotations;
+        if (nextAnnotations !== undefined) pendingAnnotations.current.set(id, nextAnnotations);
         return save({
           ...(changes.modelSelection && !node.imageAspectRatio
             ? { defaultModelSelection: changes.modelSelection }
             : {}),
-          edit: { type: "prompt", id, ...changes },
+          ...(upsertEdges?.length && { upsertEdges }),
+          edit: {
+            type: "prompt",
+            id,
+            ...changes,
+            ...(nextAnnotations !== undefined && { annotations: nextAnnotations }),
+          },
         });
       };
       const pending = promptSaves.current.get(id);
       const next = pending ? pending.then(write) : write();
       promptSaves.current.set(id, next);
       void next.then(() => {
-        if (promptSaves.current.get(id) === next) promptSaves.current.delete(id);
+        if (promptSaves.current.get(id) === next) {
+          promptSaves.current.delete(id);
+          pendingAnnotations.current.delete(id);
+        }
       });
       return next;
+    },
+  );
+
+  const openPanel = useStableCallback(
+    (kind: "diff" | "browser", card?: CanvasNode, inspected?: CanvasDiffVersionCheckpoint) => {
+      if (!card && panel?.kind === kind) {
+        setPanel(undefined);
+        return;
+      }
+      const source = card ?? (selectedCards.length === 1 ? selectedCards[0] : undefined);
+      if (card?.kind === "prompt" && !outputsBySource.has(card.id)) setTargetId(card.id);
+      else if (source && !pinned) activateCard(source.id);
+      else if (!pinned) setTargetId(undefined);
+      const diff =
+        source?.kind === "response"
+          ? snapshot.nodes.find(
+              (node) =>
+                node.kind === "diff" && node.latestRunId && node.latestRunId === source.latestRunId,
+            )
+          : source;
+      const checkpoint =
+        inspected ??
+        diff?.diffVersions?.find((v) => v.version === diff.activeDiffVersion) ??
+        diff?.diffVersions?.at(-1);
+      const owner =
+        diff && checkpoint && diffThreadId(artifactEdgesById.get(diff.id) ?? [], diff, checkpoint);
+      const version = checkpoint && owner ? { ...checkpoint, threadId: owner } : undefined;
+      if (kind === "diff") {
+        if (version) useDiffPanelStore.getState().selectTurn(panelRef, version.runId);
+        else useDiffPanelStore.getState().selectGitScope(panelRef, "unstaged");
+      }
+      setBriefOpen(false);
+      setPanel({
+        kind,
+        ...(version && { version }),
+        ...(diff?.kind === "diff" && version && { sourceNodeId: diff.id }),
+      });
+    },
+  );
+  const draftFor = (source?: CanvasNode) =>
+    pinned ?? annotationDraft(source, nodesById, outgoingContextById, outputsBySource);
+  const panelDraft = draftFor(active);
+  const commentsFor = (source: CanvasNode) => canvasReviewComments(draftFor(source));
+
+  const attachById = useStableCallback(
+    async (sourceId: CanvasNodeId | undefined, entry: CanvasAnnotation) => {
+      const source = sourceId ? nodesById.get(sourceId) : undefined;
+      const existing = draftFor(source);
+      const boxes = occupied();
+      const parent = source && boxes.find((box) => box.id === source.id);
+      const prompt =
+        existing ??
+        makeCanvasNode(
+          board.id,
+          "prompt",
+          parent ? placeCanvasChild([parent], boxes) : placeCanvasCard(viewportCenter(), boxes),
+        );
+      const wire =
+        source &&
+        source.id !== prompt.id &&
+        source.kind !== "prompt" &&
+        (!existing ||
+          (entry.record.kind === "review-comment" &&
+            (entry.record.sectionId.startsWith("passage:") || source.kind === "diff"))) &&
+        !incomingById.get(prompt.id)?.some((edge) => edge.sourceNodeId === source.id);
+      const edges = wire ? [makeContextEdge(prompt, source.id, wholeCard)] : [];
+      const saved = existing
+        ? await savePrompt(prompt.id, {}, edges, (current) => [
+            ...current.filter((a) => a.record.contextId !== entry.record.contextId),
+            entry,
+          ])
+        : await saveVisibleCard(prompt, {
+            createNodes: [
+              {
+                ...prompt,
+                annotations: [entry],
+                ...(defaultModelSelection && { modelSelection: defaultModelSelection }),
+              },
+            ],
+            upsertEdges: edges,
+          });
+      if (saved) setTargetId(prompt.id);
+      return saved;
+    },
+  );
+  const comment = useStableCallback((source: CanvasNode, value: ReviewCommentContext) =>
+    attachById(source.id, canvasReviewAnnotation(value)),
+  );
+  const removeComment = useStableCallback((source: CanvasNode | undefined, id: string) => {
+    const prompt = draftFor(source);
+    if (prompt)
+      void savePrompt(prompt.id, {}, undefined, (current) =>
+        current.filter((a) => a.record.contextId !== reviewCommentContextId(id)),
+      );
+  });
+  const panelReviewSourceId =
+    panel?.kind === "diff" && panel.sourceNodeId ? panel.sourceNodeId : active?.id;
+  const reviewTarget: ReviewCommentTarget = {
+    canEdit,
+    comments: canvasReviewComments(panelDraft),
+    add: (value) => attachById(panelReviewSourceId, canvasReviewAnnotation(value)),
+    remove: (id) => removeComment(active, id),
+    replace: (comments) => {
+      if (!panelDraft) return;
+      void savePrompt(panelDraft.id, {}, undefined, (current) => [
+        ...current.filter((a) => a.record.kind !== "review-comment"),
+        ...comments.map(canvasReviewAnnotation),
+      ]);
+    },
+  };
+  const attachPreview = useStableCallback(
+    async (annotation: PreviewAnnotationPayload, image: ComposerImageAttachment | null) => {
+      const sourceId = active?.id;
+      const record = previewAnnotationContextRecord(annotation);
+      if (!image) return attachById(sourceId, { record });
+      setUploading(true);
+      const prepared = await prepareImage(image.file).catch(() => null);
+      const result =
+        prepared && canUpload
+          ? await persistAttachments({
+              environmentId,
+              input: {
+                threadId: panelRef.threadId,
+                messageId: newMessageId(),
+                attachments: [prepared],
+              },
+            })
+          : null;
+      setUploading(false);
+      const screenshot = result?._tag === "Success" ? result.value.attachments[0] : null;
+      if (screenshot?.type !== "image") {
+        toastManager.add({ type: "error", title: gt`Could not upload images` });
+        return false;
+      }
+      return attachById(sourceId, { record, screenshot: { ...screenshot, type: "image" } });
     },
   );
 
@@ -979,6 +1178,7 @@ function CanvasSurface({
         return error instanceof Error && error.message ? error.message : gt`Could not run prompt`;
       }
       acceptDelta(result.value.delta);
+      setTargetId((current) => (current === promptNodeId ? undefined : current));
       return null;
     },
   );
@@ -1252,6 +1452,11 @@ function CanvasSurface({
     <CanvasContext
       value={{
         environmentId,
+        activateCard,
+        openPanel,
+        comment,
+        removeComment,
+        commentsFor,
         projectId: board.projectId,
         cwd: project?.workspaceRoot,
         defaultModelSelection,
@@ -1263,7 +1468,7 @@ function CanvasSurface({
         instanceEntries,
         modelOptionsByInstance,
         canEdit,
-        canRun,
+        canRun: canRun && !uploading,
         canCancelRun,
         canUpload: canUpload && !uploading,
         capturePhoto,
@@ -1296,6 +1501,7 @@ function CanvasSurface({
         runPrompt,
         cancelRun,
         briefCount,
+        panelTargetId: panel ? panelDraft?.id : undefined,
         pinTrace,
         onNodeResizeStart,
         onNodeResize,
@@ -1332,6 +1538,7 @@ function CanvasSurface({
         )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {collapseButton}
+          <CanvasPanelButtons />
           <Button
             size="sm"
             variant="ghost-muted"
@@ -1346,7 +1553,10 @@ function CanvasSurface({
             size="sm"
             variant={briefOpen ? "secondary" : "outline"}
             aria-expanded={briefOpen}
-            onClick={() => setBriefOpen(!briefOpen)}
+            onClick={() => {
+              setPanel(undefined);
+              setBriefOpen(!briefOpen);
+            }}
           >
             <FileTextIcon />
             <T>Brief</T>
@@ -1441,6 +1651,7 @@ function CanvasSurface({
             })}
             onPaneClick={useStableCallback(
               (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
+                if (!pinned) setTargetId(undefined);
                 if (effectiveMode === "select" && canEdit && event.detail === 2) {
                   void addPrompt(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
                 }
@@ -1500,6 +1711,8 @@ function CanvasSurface({
             nodesConnectable={canEdit}
             selectionOnDrag={effectiveMode === "select"}
             selectionMode={SelectionMode.Partial}
+            // React Flow v13 can leave autoPanOnSelection running after pointerup if panBy settles late.
+            autoPanOnSelection={false}
             panOnDrag={effectiveMode === "pan" ? true : [1]}
             panActivationKeyCode={null}
             panOnScroll
@@ -1538,6 +1751,7 @@ function CanvasSurface({
                 className="pointer-events-auto flex max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
               >
                 {collapseButton}
+                <CanvasPanelButtons />
                 {selectedSlices.length > 0 && (
                   <>
                     <ul className="flex max-w-80 flex-wrap gap-1">
@@ -1641,6 +1855,70 @@ function CanvasSurface({
             </div>
           </div>
         </div>
+        {panel && (
+          <PreviewPanelShell mode="inline" widthStorageKey="canvas-panel-width">
+            <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
+              {panel.kind === "browser" ? gt`Browser` : gt`Diff`} →
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={!panelDraft}
+                onClick={() => {
+                  if (panelDraft)
+                    void flow.fitView({ nodes: [{ id: panelDraft.id }], maxZoom: 1, padding: 0.2 });
+                }}
+              >
+                {panelDraft ? gt`Prompt` : gt`New prompt card`}
+              </Button>
+              {panelDraft && (
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`New prompt card`}
+                  title={gt`New prompt card`}
+                  onClick={() => setTargetId(undefined)}
+                >
+                  <PlusIcon />
+                </Button>
+              )}
+              <div className="ml-auto">
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Close`}
+                  onClick={() => setPanel(undefined)}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1">
+              <Suspense>
+                {panel.kind === "browser" ? (
+                  <PreviewPanel
+                    mode="embedded"
+                    threadRef={panelRef}
+                    visible
+                    onAttachAnnotation={canEdit ? attachPreview : null}
+                  />
+                ) : (
+                  <DiffPanel
+                    mode="embedded"
+                    visible
+                    workspaceMutationId={null}
+                    composerDraftTarget={panelRef}
+                    canvas={{
+                      ref: panelRef,
+                      projectId: board.projectId,
+                      version: panel.version,
+                      reviewTarget,
+                    }}
+                  />
+                )}
+              </Suspense>
+            </div>
+          </PreviewPanelShell>
+        )}
         {importOpen && canEdit && canImport && (
           <ImportSessionDialog
             board={board}

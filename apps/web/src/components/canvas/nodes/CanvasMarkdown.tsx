@@ -1,3 +1,6 @@
+import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
+import { nextFileCommentId } from "~/components/files/fileCommentAnnotations";
+import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { CanvasAstBlockNode, CanvasNode, CanvasSliceSelector } from "@t3tools/contracts";
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 import { T, useGT } from "gt-react";
@@ -23,6 +26,8 @@ const GRIPS: Record<CanvasAstBlockNode["type"], string> = {
 export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeight: boolean }) {
   const gt = useGT();
   const canvas = useCanvas();
+  const [editing, setEditing] = useState<ReviewCommentContext>();
+  const comments = canvas.commentsFor(card);
   const [hideUnpulled, setHideUnpulled] = useState(false);
   const [restoringCode, setRestoringCode] = useState(false);
   const [hovered, setHovered] = useState<readonly string[]>([]);
@@ -94,6 +99,8 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
           </p>
         )}
         {blocks.map((block, index) => {
+          const sectionId = `passage:${card.id}:${block.blockId}`;
+          const saved = comments.filter((c) => c.sectionId === sectionId);
           const unpulled = unpulledCount > 0 && !pulledIds.has(block.blockId);
           if (unpulled && hideUnpulled) return null;
           const locked = running && index === blocks.length - 1;
@@ -170,7 +177,9 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
             <div
               key={block.blockId}
               data-brief-block={block.blockId}
-              data-highlighted={covered || hovered.includes(block.blockId) || undefined}
+              data-highlighted={
+                saved.length > 0 || covered || hovered.includes(block.blockId) || undefined
+              }
               className={cn(
                 "group/canvas-block flex items-start gap-2 border-b border-border/60 py-2 pr-2 last:border-b-0 data-highlighted:bg-accent/70",
                 unpulled && "opacity-60 hover:opacity-100 focus-within:opacity-100",
@@ -263,8 +272,79 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
                     streamingId={`${card.id}:${block.blockId}`}
                   />
                 </div>
+                {saved.map(
+                  (c) =>
+                    c.id !== editing?.id && (
+                      <div
+                        key={c.id}
+                        className="mt-1 flex items-start gap-1 border-l-2 border-primary pl-2"
+                      >
+                        <button
+                          type="button"
+                          disabled={!canSelect}
+                          className="min-w-0 flex-1 cursor-pointer text-left text-xs wrap-anywhere"
+                          onClick={() => setEditing(c)}
+                        >
+                          <mark className="bg-primary/15 text-foreground">{c.diff}</mark>
+                          <span className="mt-1 block">{c.text}</span>
+                        </button>
+                        {canSelect && (
+                          <Button
+                            size="xs"
+                            variant="ghost-muted"
+                            onClick={() => canvas.removeComment(card, c.id)}
+                          >
+                            <T>Delete</T>
+                          </Button>
+                        )}
+                      </div>
+                    ),
+                )}
+                {editing?.sectionId === sectionId && canSelect && (
+                  <div className="mt-2 rounded-md border border-border">
+                    <blockquote className="px-3 pt-2 text-xs text-muted-foreground">
+                      {editing.diff}
+                    </blockquote>
+                    <DiffCommentAnnotation
+                      kind="draft"
+                      environmentId={canvas.environmentId}
+                      projectId={canvas.projectId}
+                      ownerKey={editing.id}
+                      rangeLabel={editing.rangeLabel}
+                      text={editing.text}
+                      onTextChange={(text) => setEditing({ ...editing, text })}
+                      onCancel={() => setEditing(undefined)}
+                      onComment={async (text) => {
+                        if (await canvas.comment(card, { ...editing, text })) setEditing(undefined);
+                      }}
+                    />
+                  </div>
+                )}
                 {spanSlice && canSelect && (
                   <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <Button
+                      size="xs"
+                      variant="ghost-muted"
+                      onClick={() => {
+                        setEditing({
+                          id: nextFileCommentId(),
+                          sectionId,
+                          // oxlint-disable-next-line t3code/no-untranslated-copy -- Source identification in the provider context.
+                          sectionTitle: `Canvas ${card.kind} ${card.id}`,
+                          filePath:
+                            card.title?.trim() || (card.kind === "note" ? "Note" : "Response"),
+                          rangeLabel: `§ ${index + 1}`,
+                          startIndex: index,
+                          endIndex: index,
+                          text: "",
+                          diff: spanSlice.selector.selectedText,
+                          fenceLanguage: "markdown",
+                        });
+                        setActiveSpan(null);
+                      }}
+                    >
+                      <T>Comment</T>
+                    </Button>
                     <Button
                       size="xs"
                       variant="outline"

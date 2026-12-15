@@ -1,4 +1,6 @@
+import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type {
+  CanvasDiffVersionCheckpoint,
   CanvasEdge,
   CanvasNode,
   CanvasNodeId,
@@ -33,6 +35,16 @@ export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 
 export const CanvasContext = createContext<{
   briefCount: number;
+  panelTargetId: CanvasNodeId | undefined;
+  activateCard: (id: CanvasNodeId) => void;
+  openPanel: (
+    kind: "browser" | "diff",
+    card?: CanvasNode,
+    version?: CanvasDiffVersionCheckpoint,
+  ) => void;
+  commentsFor: (source: CanvasNode) => readonly ReviewCommentContext[];
+  comment: (source: CanvasNode, comment: ReviewCommentContext) => Promise<boolean>;
+  removeComment: (source: CanvasNode, id: string) => void;
   environmentId: EnvironmentId;
   projectId: ProjectId;
   cwd: string | undefined;
@@ -89,7 +101,7 @@ export const CanvasContext = createContext<{
   ) => Promise<boolean>;
   savePrompt: (
     nodeId: CanvasNodeId,
-    changes: Pick<CanvasNode, "promptText" | "modelSelection" | "imageAspectRatio">,
+    changes: Pick<CanvasNode, "annotations" | "promptText" | "modelSelection" | "imageAspectRatio">,
   ) => Promise<boolean>;
   runPrompt: (
     nodeId: CanvasNodeId,

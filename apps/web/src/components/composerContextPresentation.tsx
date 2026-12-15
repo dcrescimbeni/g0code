@@ -78,7 +78,7 @@ export type ComposerDraftContextRecord =
   | {
       kind: "preview-annotation";
       record: PreviewAnnotationPayload;
-      screenshot?: ComposerImageAttachment | undefined;
+      screenshot?: Pick<ComposerImageAttachment, "previewUrl"> | undefined;
     }
   | {
       kind: "image";
@@ -117,6 +117,7 @@ export function composerContextRecordsFromDraft(input: {
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments?: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations?: ReadonlyArray<PreviewAnnotationPayload>;
+  screenshotUrls?: ReadonlyMap<string, string>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   images?: ReadonlyArray<ComposerImageAttachment>;
@@ -181,10 +182,11 @@ export function composerContextRecordsFromDraft(input: {
   }
   const imagesById = new Map((input.images ?? []).map((image) => [image.id, image]));
   for (const record of input.previewAnnotations ?? []) {
+    const previewUrl = input.screenshotUrls?.get(record.id);
     records.set(previewAnnotationContextId(record.id), {
       kind: "preview-annotation",
       record,
-      screenshot: imagesById.get(record.id),
+      screenshot: previewUrl ? { previewUrl } : imagesById.get(record.id),
     });
   }
   for (const record of input.threadContexts ?? []) {
@@ -468,7 +470,7 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
 
 function PreviewAnnotationContextChip(props: {
   annotation: PreviewAnnotationPayload;
-  screenshot: ComposerImageAttachment | undefined;
+  screenshot: Pick<ComposerImageAttachment, "previewUrl"> | undefined;
   detailsMode: ContextPresentationCapability["details"];
 }) {
   const m = useMessages();
@@ -494,7 +496,7 @@ function ComposerPreviewAnnotationDetails({
   screenshot,
 }: {
   annotation: PreviewAnnotationPayload;
-  screenshot: ComposerImageAttachment | undefined;
+  screenshot: Pick<ComposerImageAttachment, "previewUrl"> | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();

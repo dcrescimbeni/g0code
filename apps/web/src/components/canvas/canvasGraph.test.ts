@@ -2,12 +2,33 @@ import { hotResumeSource, placeCanvasCard, placeCanvasChild } from "@t3tools/sha
 import { CanvasId, RunId, ThreadId, type CanvasNode } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { bundleCanvasSlices, makeCanvasNode, makeContextEdge, wholeCard } from "./canvasGraph";
+import {
+  annotationDraft,
+  bundleCanvasSlices,
+  makeCanvasNode,
+  makeContextEdge,
+  wholeCard,
+} from "./canvasGraph";
 
 const canvasId = CanvasId.make("test-canvas");
 const position = { x: 0, y: 0 };
 
 describe("canvas context", () => {
+  it("routes comments only to a unique unsent child even with multiple wires", () => {
+    const source = makeCanvasNode(canvasId, "response", position);
+    const a = makeCanvasNode(canvasId, "prompt", position);
+    const b = makeCanvasNode(canvasId, "prompt", position);
+    const nodes = new Map([source, a, b].map((n) => [n.id, n]));
+    const edges = [
+      makeContextEdge(a, source.id, wholeCard),
+      makeContextEdge(a, source.id, wholeCard),
+    ];
+    const outgoing = new Map([[source.id, edges]]);
+    expect(annotationDraft(source, nodes, outgoing, new Map())).toBe(a);
+    edges.push(makeContextEdge(b, source.id, wholeCard));
+    expect(annotationDraft(source, nodes, outgoing, new Map())).toBeUndefined();
+    expect(annotationDraft(source, nodes, outgoing, new Map([[a.id, edges]]))).toBe(b);
+  });
   it("merges nonadjacent blocks from one response without introducing unselected content", () => {
     const prompt = makeCanvasNode(canvasId, "prompt", position);
     const response = makeCanvasNode(canvasId, "response", position);

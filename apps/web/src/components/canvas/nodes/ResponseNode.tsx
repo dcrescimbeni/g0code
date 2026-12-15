@@ -1,3 +1,4 @@
+import { CanvasPanelButtons } from "../CanvasPanelButtons";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
 import { ArrowRightToLineIcon, PlusIcon, SquareIcon } from "lucide-react";
@@ -40,6 +41,7 @@ export const ResponseNode = memo(function ResponseNode({
       changesInput
       actions={
         <>
+          <CanvasPanelButtons card={card} />
           {running && (
             <>
               <span

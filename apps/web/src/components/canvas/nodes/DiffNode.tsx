@@ -1,3 +1,7 @@
+import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
+import { nextFileCommentId } from "~/components/files/fileCommentAnnotations";
+import { buildDiffReviewComment, type ReviewCommentContext } from "~/reviewCommentContext";
+import { CanvasPanelButtons } from "../CanvasPanelButtons";
 import { canvasDiffRange, diffThreadId } from "@t3tools/shared/canvasGraph";
 import type { CanvasDiffVersionCheckpoint, CanvasNode } from "@t3tools/contracts";
 import { diffChangeMarker } from "@t3tools/shared/diffExcerpt";
@@ -38,11 +42,13 @@ type FilePatch = NonNullable<ReturnType<ReturnType<typeof parseCanvasDiff>["get"
 
 function DiffPatch({
   card,
+  sectionId,
   filePath,
   patch,
   canPull,
 }: {
   card: CanvasNode;
+  sectionId: string;
   filePath: string;
   patch: FilePatch;
   canPull: boolean;
@@ -50,6 +56,24 @@ function DiffPatch({
   const canvas = useCanvas();
   const label = useCanvasSelectorLabel();
   const [range, setRange] = useState<{ anchor: number; end: number }>();
+  const [draft, setDraft] = useState<ReviewCommentContext>();
+  const comments = canvas
+    .commentsFor(card)
+    .filter((c) => c.sectionId === sectionId && c.filePath === filePath);
+  const commentsByLine = new Map<number, ReviewCommentContext[]>();
+  for (const comment of draft ? [...comments, draft] : comments) {
+    const selection = comment.selection;
+    const row = selection
+      ? patch.lines.findIndex(
+          (line) =>
+            (selection.endSide === "deletions" ? line.oldLineNumber : line.newLineNumber) ===
+            selection.end,
+        )
+      : comment.endIndex;
+    const entries = commentsByLine.get(row) ?? [];
+    entries.push(comment);
+    commentsByLine.set(row, entries);
+  }
   const first = range ? Math.min(range.anchor, range.end) : -1;
   const last = range ? Math.max(range.anchor, range.end) : -1;
   const makeSlice = (start: number, end: number): CanvasSlice | null => {
@@ -57,6 +81,27 @@ function DiffPatch({
     return selector ? { nodeId: card.id, selector, label: label(selector, card) } : null;
   };
   const slice = range && makeSlice(first, last);
+  const beginComment = () => {
+    const start = patch.lines[first];
+    const end = patch.lines[last];
+    if (!start || !end) return;
+    const value = buildDiffReviewComment({
+      id: nextFileCommentId(),
+      sectionId,
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Section title sent to the provider.
+      sectionTitle: card.title ?? "Canvas diff",
+      filePath,
+      fileDiff: patch.file,
+      text: "",
+      range: {
+        start: start.newLineNumber ?? start.oldLineNumber!,
+        side: start.change === "delete" ? "deletions" : "additions",
+        end: end.newLineNumber ?? end.oldLineNumber!,
+        endSide: end.change === "delete" ? "deletions" : "additions",
+      },
+    });
+    if (value) setDraft(value);
+  };
   return (
     <div className="border-t border-border">
       <div className="overflow-x-auto">
@@ -79,31 +124,57 @@ function DiffPatch({
               {patch.lines.slice(hunk.start, hunk.end + 1).map((line, index) => {
                 const row = hunk.start + index;
                 return (
-                  <button
-                    key={row}
-                    type="button"
-                    disabled={!canPull}
-                    aria-pressed={row >= first && row <= last}
-                    onClick={(event) =>
-                      setRange({ anchor: event.shiftKey ? (range?.anchor ?? row) : row, end: row })
-                    }
-                    className={cn(
-                      "flex w-full gap-2 px-2 py-0.5 text-left enabled:cursor-pointer enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-primary/15",
-                      line.change === "add" && "bg-accent/50 text-primary",
-                      line.change === "delete" && "bg-destructive/10 text-destructive",
-                    )}
-                  >
-                    <span className="w-8 shrink-0 text-right text-muted-foreground">
-                      {line.oldLineNumber}
-                    </span>
-                    <span className="w-8 shrink-0 text-right text-muted-foreground">
-                      {line.newLineNumber}
-                    </span>
-                    <span className="whitespace-pre">
-                      {diffChangeMarker(line.change)}
-                      {line.content}
-                    </span>
-                  </button>
+                  <div key={row}>
+                    <button
+                      type="button"
+                      disabled={!canPull}
+                      aria-pressed={row >= first && row <= last}
+                      onClick={(event) =>
+                        setRange({
+                          anchor: event.shiftKey ? (range?.anchor ?? row) : row,
+                          end: row,
+                        })
+                      }
+                      className={cn(
+                        "flex w-full gap-2 px-2 py-0.5 text-left enabled:cursor-pointer enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-primary/15",
+                        line.change === "add" && "bg-accent/50 text-primary",
+                        line.change === "delete" && "bg-destructive/10 text-destructive",
+                      )}
+                    >
+                      <span className="w-8 shrink-0 text-right text-muted-foreground">
+                        {line.oldLineNumber}
+                      </span>
+                      <span className="w-8 shrink-0 text-right text-muted-foreground">
+                        {line.newLineNumber}
+                      </span>
+                      <span className="whitespace-pre">
+                        {diffChangeMarker(line.change)}
+                        {line.content}
+                      </span>
+                    </button>
+                    {commentsByLine.get(row)?.map((c) => (
+                      <div key={c.id} className="sticky left-0 max-w-80 whitespace-normal">
+                        <DiffCommentAnnotation
+                          environmentId={canvas.environmentId}
+                          projectId={canvas.projectId}
+                          ownerKey={c.id}
+                          kind={c === draft ? "draft" : "comment"}
+                          rangeLabel={c.rangeLabel}
+                          text={c.text}
+                          onCancel={() => setDraft(undefined)}
+                          onComment={async (text) => {
+                            if (await canvas.comment(card, { ...c, text })) {
+                              setDraft(undefined);
+                              setRange(undefined);
+                            }
+                          }}
+                          {...(canvas.canEdit && {
+                            onDelete: () => canvas.removeComment(card, c.id),
+                          })}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 );
               })}
             </div>
@@ -115,6 +186,9 @@ function DiffPatch({
           <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
             {slice.label}
           </span>
+          <Button size="xs" variant="ghost-muted" onClick={beginComment}>
+            <T>Comment</T>
+          </Button>
           <Button
             size="xs"
             variant="outline"
@@ -269,7 +343,13 @@ function DiffVersion({
               </div>
               {open &&
                 (patch?.lines.length ? (
-                  <DiffPatch card={card} filePath={path} patch={patch} canPull={canPull} />
+                  <DiffPatch
+                    sectionId={`turn:${version.runId}`}
+                    card={card}
+                    filePath={path}
+                    patch={patch}
+                    canPull={canPull}
+                  />
                 ) : (
                   <p className="px-3 py-2 text-xs text-muted-foreground" role="status">
                     {checkpoint.isPending && threadId ? (
@@ -346,21 +426,24 @@ export const DiffNode = memo(function DiffNode({
       contextSource={canPull}
       changesInput
       actions={
-        canvas.canEdit && (
-          <Button
-            size="xs"
-            variant="ghost-muted"
-            disabled={!canPull}
-            onClick={() =>
-              void canvas.pullSlices([
-                { nodeId: card.id, selector: wholeCard, label: card.title ?? gt`Diff` },
-              ])
-            }
-          >
-            <ArrowRightToLineIcon />
-            <T>Pull diff</T>
-          </Button>
-        )
+        <>
+          <CanvasPanelButtons card={card} version={version} />
+          {canvas.canEdit && (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={!canPull}
+              onClick={() =>
+                void canvas.pullSlices([
+                  { nodeId: card.id, selector: wholeCard, label: card.title ?? gt`Diff` },
+                ])
+              }
+            >
+              <ArrowRightToLineIcon />
+              <T>Pull diff</T>
+            </Button>
+          )}
+        </>
       }
     >
       <div

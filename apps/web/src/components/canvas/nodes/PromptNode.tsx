@@ -1,3 +1,13 @@
+import { useAssetUrls } from "~/assets/assetUrls";
+import { canvasReviewComments } from "../canvasAnnotations";
+import { previewAnnotationFromRecord } from "~/lib/composerContextRecords";
+import {
+  collectInlineContextIds,
+  ensureInlineContextReferences,
+  removeInlineContextReference,
+  stripInlineContextReferences,
+} from "~/lib/composerContextReferences";
+import { CanvasPanelButtons } from "../CanvasPanelButtons";
 import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
@@ -15,7 +25,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpIcon, PencilIcon, ImagePlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { memo, useState } from "react";
 
-import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "~/components/composerContextPresentation";
+import { composerContextRecordsFromDraft } from "~/components/composerContextPresentation";
 import { CollapsedComposerPromptPreview } from "~/components/chat/CollapsedComposerPromptPreview";
 import {
   ComposerEffortColumn,
@@ -109,7 +119,36 @@ export const PromptNode = memo(function PromptNode({
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const prompt = draft ?? card.promptText ?? "";
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
+  const annotations = (card.annotations ?? []).filter((a) => !removed.has(a.record.contextId));
+  const screenshots = annotations.flatMap(({ record, screenshot }) =>
+    record.kind === "preview-annotation" && screenshot
+      ? [{ id: record.annotationId, attachmentId: screenshot.id }]
+      : [],
+  );
+  const urls = useAssetUrls(
+    canvas.environmentId,
+    screenshots.map(({ attachmentId }) => ({ _tag: "attachment", attachmentId })),
+  );
+  const contextRecords = composerContextRecordsFromDraft({
+    screenshotUrls: new Map(screenshots.flatMap(({ id }, i) => (urls[i] ? [[id, urls[i]]] : []))),
+    terminalContexts: [],
+    reviewComments: canvasReviewComments({ ...card, annotations }),
+    previewAnnotations: annotations.flatMap(({ record }) =>
+      record.kind === "preview-annotation" ? [previewAnnotationFromRecord(record)] : [],
+    ),
+  });
+  const raw = draft ?? card.promptText ?? "";
+  const current = collectInlineContextIds(raw).reduce(
+    (text, id) => (contextRecords.has(id) ? text : removeInlineContextReference(text, id).prompt),
+    raw,
+  );
+  const prompt = ensureInlineContextReferences(
+    current,
+    annotations.map(({ record }) => record),
+  );
+  const plainText = (text: string) =>
+    collectInlineContextIds(text).length > 0 ? stripInlineContextReferences(text).trimEnd() : text;
   const incoming = canvas.incomingById.get(card.id) ?? [];
   const imagePrompt = card.imageAspectRatio !== undefined;
   const references = incoming.some(
@@ -199,7 +238,7 @@ export const PromptNode = memo(function PromptNode({
     if (!ready || !selection) return;
     setDispatching(true);
     setError(null);
-    const runError = await canvas.runPrompt(card.id, prompt, selection);
+    const runError = await canvas.runPrompt(card.id, plainText(prompt), selection);
     setError(runError);
     setDispatching(false);
     if (runError === null) {
@@ -219,44 +258,52 @@ export const PromptNode = memo(function PromptNode({
     if (stopped && outputs.length > 1) setEditing(true);
   };
 
+  const isPanelTarget = !isSent && canvas.panelTargetId === card.id;
   return (
     <CanvasCard
-      copyText={prompt}
-      label={<Badge variant="outline">{imagePrompt ? <T>Image prompt</T> : <T>Prompt</T>}</Badge>}
+      copyText={plainText(prompt)}
+      label={
+        <Badge variant={isPanelTarget ? "default" : "outline"}>
+          {imagePrompt ? <T>Image prompt</T> : <T>Prompt</T>}
+        </Badge>
+      }
       actions={
-        card.imageAspectRatio ? (
-          <Select
-            value={card.imageAspectRatio}
-            disabled={!canvas.canEdit || !showEditor || running}
-            onValueChange={(value) => {
-              if (value) void canvas.savePrompt(card.id, { imageAspectRatio: value });
-            }}
-          >
-            <SelectTrigger size="compact" variant="ghost" aria-label={gt`Aspect ratio`}>
-              <SelectValue>
-                {card.imageAspectRatio === "auto" ? gt`Auto` : card.imageAspectRatio}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              {CANVAS_IMAGE_ASPECT_RATIOS.map((ratio) => (
-                <SelectItem key={ratio} value={ratio}>
-                  {ratio === "auto" ? gt`Auto` : ratio}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        ) : (
-          <Badge variant={resume ? "default" : "secondary"}>
-            {source &&
-            (backing.status === "empty" ||
-              backing.status === "cached" ||
-              backing.status === "synchronizing")
-              ? gt`Checking context…`
-              : resume
-                ? gt`Resume Hot`
-                : gt`Fresh Scoped`}
-          </Badge>
-        )
+        <>
+          {!isSent && <CanvasPanelButtons card={card} />}
+          {card.imageAspectRatio ? (
+            <Select
+              value={card.imageAspectRatio}
+              disabled={!canvas.canEdit || !showEditor || running}
+              onValueChange={(value) => {
+                if (value) void canvas.savePrompt(card.id, { imageAspectRatio: value });
+              }}
+            >
+              <SelectTrigger size="compact" variant="ghost" aria-label={gt`Aspect ratio`}>
+                <SelectValue>
+                  {card.imageAspectRatio === "auto" ? gt`Auto` : card.imageAspectRatio}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {CANVAS_IMAGE_ASPECT_RATIOS.map((ratio) => (
+                  <SelectItem key={ratio} value={ratio}>
+                    {ratio === "auto" ? gt`Auto` : ratio}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : (
+            <Badge variant={resume ? "default" : "secondary"}>
+              {source &&
+              (backing.status === "empty" ||
+                backing.status === "cached" ||
+                backing.status === "synchronizing")
+                ? gt`Checking context…`
+                : resume
+                  ? gt`Resume Hot`
+                  : gt`Fresh Scoped`}
+            </Badge>
+          )}
+        </>
       }
       nodeId={card.id}
       kind="prompt"
@@ -325,16 +372,35 @@ export const PromptNode = memo(function PromptNode({
             richTextEnabled={canvas.richTextEnabled}
             showSkillsInSlashMenu={canvas.showSkillsInSlashMenu}
             resolvedTheme={resolvedTheme}
-            onChange={(nextValue) => setDraft(nextValue)}
+            contextRecords={contextRecords}
+            onChange={(nextValue) => {
+              setDraft(nextValue);
+              if (!annotations.length) return;
+              const ids = new Set(collectInlineContextIds(nextValue));
+              const remaining = annotations.filter((a) => ids.has(a.record.contextId));
+              if (remaining.length === annotations.length) return;
+              const deleted: string[] = annotations
+                .filter((a) => !ids.has(a.record.contextId))
+                .map((a) => a.record.contextId);
+              setRemoved(new Set([...removed, ...deleted]));
+              void canvas.savePrompt(card.id, { annotations: remaining }).then(() => {
+                setRemoved(
+                  (current) => new Set([...current].filter((id) => !deleted.includes(id))),
+                );
+              });
+            }}
             onBlurSave={(currentValue) => {
               if (running || draft === undefined) return;
-              if (currentValue === (card.promptText ?? "")) {
+              if (plainText(currentValue) === (card.promptText ?? "")) {
                 setDraft(undefined);
                 return;
               }
-              void canvas.savePrompt(card.id, { promptText: currentValue }).then((saved) => {
-                if (saved) setDraft((current) => (current === currentValue ? undefined : current));
-              });
+              void canvas
+                .savePrompt(card.id, { promptText: plainText(currentValue) })
+                .then((saved) => {
+                  if (saved)
+                    setDraft((current) => (current === currentValue ? undefined : current));
+                });
             }}
             onSubmit={() => void run()}
             {...(isSent ? { onCancel: cancelEdit } : {})}
@@ -352,7 +418,7 @@ export const PromptNode = memo(function PromptNode({
               canvas
               prompt={prompt}
               skills={skills}
-              contextRecords={EMPTY_COMPOSER_CONTEXT_RECORDS}
+              contextRecords={contextRecords}
               theme={resolvedTheme}
             />
           </div>

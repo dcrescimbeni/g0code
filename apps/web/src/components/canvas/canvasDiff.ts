@@ -48,7 +48,7 @@ export function parseCanvasDiff(patch: string, prefix = "") {
               end: lines.length - 1,
             };
           });
-          return [prefix + file.name, { hunks, lines }] as const;
+          return [prefix + file.name, { hunks, lines, file }] as const;
         }),
       ),
     );

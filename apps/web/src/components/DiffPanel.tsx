@@ -1,3 +1,5 @@
+import type { ReviewCommentTarget } from "./diffs/AnnotatableCodeView";
+import { canvasDiffRange } from "@t3tools/shared/canvasGraph";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -11,6 +13,8 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
+  type CanvasDiffVersionCheckpoint,
+  type ProjectId,
   type ReviewBranchCommitsResult,
   type ScopedThreadRef,
   type RunId,
@@ -268,6 +272,12 @@ function useRetainedScopedValue<T>(
 }
 
 interface DiffPanelProps {
+  canvas?: {
+    ref: ScopedThreadRef;
+    projectId: ProjectId;
+    version?: CanvasDiffVersionCheckpoint | undefined;
+    reviewTarget: ReviewCommentTarget;
+  };
   mode?: DiffPanelMode;
   composerDraftTarget: ScopedThreadRef | DraftId;
   workspaceMutationId: string | null;
@@ -275,6 +285,7 @@ interface DiffPanelProps {
 }
 
 export default function DiffPanel({
+  canvas,
   mode = "inline",
   composerDraftTarget,
   workspaceMutationId,
@@ -308,7 +319,7 @@ export default function DiffPanel({
   const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
 
   const routeThreadRef = useThreadRouteRef();
-  const activeThreadId = routeThreadRef?.threadId ?? null;
+  const activeThreadId = canvas?.version?.threadId ?? routeThreadRef?.threadId ?? null;
   const serverThread = useQuietThreadShell(routeThreadRef);
   // A new thread has no server thread yet; its draft names the checkout to diff.
   const draftThread = useComposerDraftStore((store) =>
@@ -316,8 +327,11 @@ export default function DiffPanel({
       ? store.getDraftSession(composerDraftTarget)
       : null,
   );
-  const activeThread = serverThread ?? draftThread;
+  const activeThread = canvas
+    ? { environmentId: canvas.ref.environmentId, projectId: canvas.projectId, worktreePath: null }
+    : (serverThread ?? draftThread);
   const panelThreadRef =
+    canvas?.ref ??
     routeThreadRef ??
     (draftThread ? scopeThreadRef(draftThread.environmentId, draftThread.threadId) : null);
   const fileAccess = useFilesystemReadAccess(activeThread?.environmentId ?? null, messages);
@@ -422,7 +436,18 @@ export default function DiffPanel({
     savedGitRepository ?? (threadFolderIsRepo ? null : (gitRepositories[0] ?? null));
   const gitCwd = gitRepositoryResolving ? null : (gitRepository?.cwd ?? activeCwd);
   const isGitRepo = threadFolderIsRepo || gitRepository !== null;
-  const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadRef);
+  const threadSummaries = useThreadCheckpointSummaries(routeThreadRef);
+  const version = canvas?.version;
+  const turnDiffSummaries = version
+    ? [
+        {
+          runId: version.runId,
+          checkpointTurnCount: canvasDiffRange(version).toTurnCount,
+          completedAt: version.createdAt,
+          repositories: undefined,
+        },
+      ]
+    : threadSummaries;
   const orderedTurnDiffSummaries = turnDiffSummaries.toSorted((left, right) => {
     if (left.checkpointTurnCount !== right.checkpointTurnCount) {
       return right.checkpointTurnCount - left.checkpointTurnCount;
@@ -430,9 +455,8 @@ export default function DiffPanel({
     return right.completedAt.localeCompare(left.completedAt);
   });
   const latestTurn = orderedTurnDiffSummaries[0];
-  const hasRepositoryChanges = turnDiffSummaries.some(
-    (summary) => summary.repositories !== undefined,
-  );
+  const hasRepositoryChanges =
+    !!version || turnDiffSummaries.some((summary) => summary.repositories !== undefined);
   // A plain folder holding tracked repositories has no branch or working tree of its own; every
   // way into the panel lands on its latest turn.
   const turnDiffsOnly = !isGitRepo && hasRepositoryChanges;
@@ -1169,8 +1193,8 @@ export default function DiffPanel({
   const openDiffFile = (filePath: string) => {
     const repositoryFile = repositoryFileTarget(filePath);
     openDiffFilePrimaryAction({
-      // The file viewer reads below the thread's folder; a repository outside it opens in the editor.
-      threadRef: repositoryFile?.threadPath === null ? null : panelThreadRef,
+      // The file viewer reads below the thread's folder; Canvas and external repositories open in the editor.
+      threadRef: canvas || repositoryFile?.threadPath === null ? null : panelThreadRef,
       filePath:
         repositoryFile === null ? filePath : (repositoryFile.threadPath ?? repositoryFile.path),
       activeCwd: repositoryFile?.threadPath === null ? repositoryFile.cwd : activeCwd,
@@ -1224,8 +1248,8 @@ export default function DiffPanel({
   };
 
   const selectTurn = (runId: RunId) => {
-    if (!routeThreadRef) return;
-    useDiffPanelStore.getState().selectTurn(routeThreadRef, runId);
+    if (!panelThreadRef) return;
+    useDiffPanelStore.getState().selectTurn(panelThreadRef, runId);
   };
   const selectGitScope = (scope: "branch" | "unstaged") => {
     if (!panelThreadRef) return;
@@ -1254,11 +1278,11 @@ export default function DiffPanel({
         ? "latest"
         : selectedTurnValue;
   const selectRepository = (key: string) => {
-    if (!routeThreadRef || !selectedTurn) return;
+    if (!panelThreadRef || !selectedTurn) return;
     useDiffPanelStore
       .getState()
       .selectTurnRepository(
-        routeThreadRef,
+        panelThreadRef,
         selectedTurn.runId,
         key === ALL_REPOSITORIES ? null : key,
       );
@@ -2007,6 +2031,7 @@ export default function DiffPanel({
                     sectionId={reviewSectionId}
                     sectionTitle={reviewSectionTitle}
                     composerDraftTarget={composerDraftTarget}
+                    reviewTarget={canvas?.reviewTarget}
                     renderHeaderFilenameSuffix={(fileDiff) => {
                       const path = resolveFileDiffPath(fileDiff);
                       const state = fileStates.get(path);

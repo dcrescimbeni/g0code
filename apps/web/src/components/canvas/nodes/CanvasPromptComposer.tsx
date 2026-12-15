@@ -18,7 +18,7 @@ import { useGT, useMessages } from "gt-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "~/components/composerContextPresentation";
+import type { ComposerDraftContextRecords } from "~/components/composerContextPresentation";
 import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
   type ComposerPromptEditorHandle,
@@ -182,6 +182,7 @@ export function CanvasPromptComposer({
   showSkillsInSlashMenu,
   resolvedTheme,
   onChange,
+  contextRecords,
   onBlurSave,
   onSubmit,
   onCancel,
@@ -205,6 +206,7 @@ export function CanvasPromptComposer({
   showSkillsInSlashMenu: boolean;
   resolvedTheme: "light" | "dark";
   onChange: (nextValue: string) => void;
+  contextRecords: ComposerDraftContextRecords;
   onBlurSave: (currentValue: string) => void;
   onSubmit: () => void;
   onCancel?: () => void;
@@ -541,7 +543,7 @@ export function CanvasPromptComposer({
         value={value}
         cursor={cursor}
         richTextEnabled={richTextEnabled}
-        contextRecords={EMPTY_COMPOSER_CONTEXT_RECORDS}
+        contextRecords={contextRecords}
         skills={skills}
         disabled={disabled || readOnly}
         workspaceUnavailable={!cwd}

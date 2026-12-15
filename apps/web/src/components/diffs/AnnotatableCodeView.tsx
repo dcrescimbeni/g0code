@@ -85,7 +85,16 @@ function appendAnnotationEntry(
   );
 }
 
+export interface ReviewCommentTarget {
+  canEdit: boolean;
+  comments: readonly ReviewCommentContext[];
+  add: (comment: ReviewCommentContext) => Promise<boolean>;
+  remove: (id: string) => void;
+  replace: (comments: readonly ReviewCommentContext[]) => void;
+}
+
 interface AnnotatableCodeViewProps {
+  reviewTarget?: ReviewCommentTarget | undefined;
   environmentId?: EnvironmentId | undefined;
   projectId?: ProjectId | null | undefined;
   codeViewKey: string;
@@ -132,6 +141,7 @@ export function AnnotatableCodeView({
   sectionId,
   sectionTitle,
   composerDraftTarget,
+  reviewTarget,
   options,
   viewerRef,
   onScroll,
@@ -148,9 +158,10 @@ export function AnnotatableCodeView({
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
   const setReviewComments = useComposerDraftStore((store) => store.setReviewComments);
-  const reviewComments = useComposerDraftStore(
+  const storedComments = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.reviewComments ?? EMPTY_REVIEW_COMMENTS,
   );
+  const reviewComments = reviewTarget?.comments ?? storedComments;
   const [selectedLines, setSelectedLines] = useState<{
     id: string;
     range: SelectedLineRange;
@@ -205,8 +216,10 @@ export function AnnotatableCodeView({
       moved = true;
       return { ...comment, ...relocated };
     });
-    if (moved) setReviewComments(composerDraftTarget, next);
-  }, [composerDraftTarget, files, reviewComments, sectionId, setReviewComments]);
+    if (!moved || reviewTarget?.canEdit === false) return;
+    if (reviewTarget) reviewTarget.replace(next);
+    else setReviewComments(composerDraftTarget, next);
+  }, [composerDraftTarget, files, reviewComments, sectionId, setReviewComments, reviewTarget]);
 
   const draftEntry = draft ? draftAnnotation(draft.comment) : null;
   const items: CodeViewDiffItem<DiffCommentAnnotationGroup>[] = files.map(
@@ -262,13 +275,17 @@ export function AnnotatableCodeView({
       setDraft(null);
       setDraftText("");
     } else {
-      removeReviewComment(composerDraftTarget, entryId);
+      if (reviewTarget) reviewTarget.remove(entryId);
+      else removeReviewComment(composerDraftTarget, entryId);
     }
   };
 
-  const submitEntry = (entryId: string, text: string) => {
+  const submitEntry = async (entryId: string, text: string) => {
     if (draft?.comment.id !== entryId) return;
-    addReviewComment(composerDraftTarget, { ...draft.comment, text: text.trim() });
+    const comment = { ...draft.comment, text: text.trim() };
+    if (reviewTarget) {
+      if (!(await reviewTarget.add(comment))) return;
+    } else addReviewComment(composerDraftTarget, comment);
     setSelectedLines(null);
     setDraft(null);
     setDraftText("");
@@ -320,7 +337,7 @@ export function AnnotatableCodeView({
       onSelectedLinesChange={setSelectedLines}
       options={{
         ...options,
-        enableGutterUtility: draft === null,
+        enableGutterUtility: draft === null && reviewTarget?.canEdit !== false,
         enableLineSelection: draft === null,
         onGutterUtilityClick: beginComment,
         onItemCollapsedChange: (_item, nextItem) =>
@@ -359,8 +376,8 @@ export function AnnotatableCodeView({
                 text={entry.kind === "draft" ? draftText : entry.text}
                 onTextChange={setDraftText}
                 onCancel={() => removeEntry(entry.id)}
-                onComment={(text) => submitEntry(entry.id, text)}
-                onDelete={() => removeEntry(entry.id)}
+                onComment={(text) => void submitEntry(entry.id, text)}
+                {...(reviewTarget?.canEdit !== false && { onDelete: () => removeEntry(entry.id) })}
               />
             ))}
           </div>
