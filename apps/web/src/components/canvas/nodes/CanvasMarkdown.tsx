@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
 import { nextFileCommentId } from "~/components/files/fileCommentAnnotations";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
@@ -267,6 +268,11 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
                   <ChatMarkdown
                     text={block.markdown}
                     cwd={canvas.cwd}
+                    threadRef={
+                      card.backingThreadId
+                        ? scopeThreadRef(canvas.environmentId, card.backingThreadId)
+                        : undefined
+                    }
                     environmentId={canvas.environmentId}
                     isStreaming={locked}
                     streamingId={`${card.id}:${block.blockId}`}

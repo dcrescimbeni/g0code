@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { NodeProps } from "@xyflow/react";
 import { Plural, T, Var, useGT } from "gt-react";
 import { ArrowRightToLineIcon, GripVerticalIcon, Maximize2Icon } from "lucide-react";
@@ -131,6 +132,11 @@ export const ZettelNode = memo(function ZettelNode({
               <ChatMarkdown
                 text={card.zettelSummary}
                 cwd={canvas.cwd}
+                threadRef={
+                  card.backingThreadId
+                    ? scopeThreadRef(canvas.environmentId, card.backingThreadId)
+                    : undefined
+                }
                 environmentId={canvas.environmentId}
               />
             </div>

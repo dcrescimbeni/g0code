@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
 import { nextFileCommentId } from "~/components/files/fileCommentAnnotations";
 import { buildDiffReviewComment, type ReviewCommentContext } from "~/reviewCommentContext";
@@ -266,6 +267,7 @@ function DiffVersion({
               <ChatMarkdown
                 text={version.summaryMarkdown}
                 cwd={canvas.cwd}
+                threadRef={threadId ? scopeThreadRef(canvas.environmentId, threadId) : undefined}
                 environmentId={canvas.environmentId}
               />
             </div>

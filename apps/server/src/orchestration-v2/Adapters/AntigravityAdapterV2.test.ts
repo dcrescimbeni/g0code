@@ -3492,6 +3492,7 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
                 name: "run_command",
                 args: { CommandLine: '"pnpm test"', toolSummary: '"Run tests"' },
               },
+              { name: "generate_image", args: { toolSummary: '"Draw a tree"' } },
             ],
           },
           {
@@ -3514,6 +3515,12 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
           },
           {
             step_index: 5,
+            type: "GENERIC",
+            status: "DONE",
+            content: "Generated image is saved at /tmp/a tree.jpg.",
+          },
+          {
+            step_index: 6,
             type: "PLANNER_RESPONSE",
             status: "DONE",
             content: "Updated README.md and verified all tests pass.",
@@ -3549,6 +3556,7 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
             "dynamic_tool",
             "file_change",
             "command_execution",
+            "dynamic_tool",
             "assistant_message",
           ],
         );
@@ -3580,7 +3588,11 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
           "All tests passed.",
         );
         assert.equal(command?.status, "completed");
-        const assistant = childItems[5];
+        const image = childItems[5];
+        assert.deepEqual(image?.type === "dynamic_tool" ? image.generatedImage : null, {
+          path: "/tmp/a tree.jpg",
+        });
+        const assistant = childItems[6];
         assert.equal(
           assistant?.type === "assistant_message" ? assistant.text : null,
           "Updated README.md and verified all tests pass.",

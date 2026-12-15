@@ -103,7 +103,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import { diffSelectionEdges, isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
 import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
-import { makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
+import { canvasDelegation, makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
 
 export class CanvasOrchestrationService extends Context.Service<
   CanvasOrchestrationService,
@@ -432,13 +432,41 @@ const make = Effect.gen(function* () {
     threadId: ThreadId;
     afterSequence?: number;
   };
+  const readDelegation = Effect.fn("CanvasOrchestrationService.readDelegation")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const records = yield* threads.getThreadRecords(threadId, ["runs", "messages", "subagents"], {
+      delegatedTaskMessagesOnly: true,
+      omitSettledSubagents: true,
+    });
+    return { ...canvasDelegation(runId, records), projectId: records.thread.projectId };
+  });
+
   const observe = Effect.fn("CanvasOrchestrationService.observe")(function* (input: Observation) {
     const { canvasId, node, edge, threadId } = input;
-    const runId =
+    let runId =
       input.afterSequence === undefined
         ? yield* threads.resolveRestartRunId(threadId, input.runId)
         : input.runId;
-    const turn = makeCanvasTurn(runId);
+    let turn = makeCanvasTurn(runId);
+    let pending = false;
+    let stopped = false;
+    const refreshDelegation = Effect.fnUntraced(function* (restore: boolean) {
+      const work = yield* readDelegation(threadId, runId);
+      pending = work.pending;
+      stopped = work.stopped;
+      if (!restore && (!work.current || work.current.id === runId)) return;
+      runId = work.current?.id ?? runId;
+      turn = makeCanvasTurn(runId);
+      const records = yield* threads.getThreadRecords(
+        threadId,
+        ["runs", "messages", "turnItems", "providerThreads", "providerTurns"],
+        { runIds: [runId], messageRunIds: [runId], turnItemRunId: runId },
+      );
+      turn.restore(records);
+    });
+    const finished = () => stopped || (turn.finished && (turn.status !== "completed" || !pending));
     let previousMarkdown: string | undefined;
     let previousSummary: CanvasArrowToolSummary | undefined;
 
@@ -448,6 +476,7 @@ const make = Effect.gen(function* () {
       if (
         markdown === previousMarkdown &&
         previousSummary &&
+        toolSummary.runId === previousSummary.runId &&
         toolSummary.turnId === previousSummary.turnId &&
         toolSummary.totalCalls === previousSummary.totalCalls &&
         sameStrings(toolSummary.filesRead, previousSummary.filesRead) &&
@@ -487,24 +516,31 @@ const make = Effect.gen(function* () {
       if (afterSequence === undefined) {
         // Read the cursor first. Replaying an update already in the projection is idempotent.
         afterSequence = yield* threads.getThreadEventSequence(threadId);
-        const records = yield* threads.getThreadRecords(
-          threadId,
-          ["runs", "messages", "turnItems", "providerThreads", "providerTurns"],
-          { runIds: [runId], messageRunIds: [runId], turnItemRunId: runId },
-        );
-        turn.restore(records);
-        if (!records.runs.some((run) => run.id === runId)) return;
-        if (!(yield* saveProgress()) || turn.finished) return;
+        yield* refreshDelegation(true);
+        if (!(yield* saveProgress()) || finished()) return;
       }
       yield* threads.streamStoredEventsFrom({ threadId, afterSequence }).pipe(
         Stream.groupedWithin(64, "120 millis"),
         Stream.runForEachWhile((batch) =>
           Effect.gen(function* () {
             let changed = false;
-            for (const { event } of batch) changed = turn.apply(event) || changed;
+            let delegationChanged = false;
+            for (const { event } of batch) {
+              if (
+                (event.type === "subagent.updated" && event.payload.origin === "app_owned") ||
+                (event.type === "message.updated" && event.payload.delegatedCompletion) ||
+                (event.type === "run.updated" && (pending || event.payload.delegatedCompletion))
+              )
+                delegationChanged = true;
+              changed = turn.apply(event) || changed;
+            }
+            if (delegationChanged) {
+              yield* refreshDelegation(false);
+              changed = true;
+            }
             if (!changed) return true;
             const present = yield* saveProgress();
-            return present && !turn.finished;
+            return present && !finished();
           }),
         ),
       );
@@ -533,7 +569,18 @@ const make = Effect.gen(function* () {
         );
       for (const payload of turnItems) turn.apply({ type: "turn-item.updated", payload });
     }
-    const generated = turn.generatedImages();
+    const children = yield* Effect.forEach(turn.imageChildThreads(), (childThreadId) =>
+      threads
+        .getThreadRecords(childThreadId, ["turnItems"], {
+          turnItemTypes: ["dynamic_tool"],
+          turnItemStatuses: ["completed"],
+        })
+        .pipe(
+          Effect.map(({ turnItems }) => turnItems),
+          Effect.orElseSucceed(() => []),
+        ),
+    );
+    const generated = turn.generatedImages(children.flat());
     const images = (yield* Effect.forEach(generated, (source, index) =>
       storeGeneratedImage(canvasId, runId, source, index).pipe(
         Effect.orElseSucceed(() => undefined),
@@ -560,8 +607,9 @@ const make = Effect.gen(function* () {
         const updatedAt = yield* nowIso;
         const missingImage =
           images.length < generated.length || (prompt?.imageAspectRatio && images.length === 0);
-        const status =
-          turn.status === "running" || (turn.status === "completed" && missingImage)
+        const status = stopped
+          ? "interrupted"
+          : turn.status === "running" || (turn.status === "completed" && missingImage)
             ? "failed"
             : turn.status;
         const { pendingTarget, ...settled } = live;
@@ -1572,12 +1620,33 @@ const make = Effect.gen(function* () {
       const threadId = response?.backingThreadId ?? edge?.toolSummary?.threadId;
       const runId = response?.latestRunId ?? edge?.toolSummary?.runId;
       if (!threadId || !runId) return { stopped: false };
+      const work = yield* readDelegation(threadId, runId).pipe(
+        Effect.mapError((cause) => new CanvasError({ operation: "cancelRun", canvasId, cause })),
+      );
+      if (work.pending) {
+        if (work.otherActive || work.projectId !== snapshot.board.projectId)
+          return { stopped: false };
+        // A completed parent has no active turn to interrupt. Stop also cancels its children.
+        yield* threads
+          .dispatch({
+            type: "thread.stop",
+            threadId,
+            commandId: CommandId.make(yield* randomUuidV4),
+            reason: "Stopped from canvas",
+          })
+          .pipe(
+            Effect.mapError(
+              (cause) => new CanvasError({ operation: "cancelRun", canvasId, cause }),
+            ),
+          );
+        return { stopped: true };
+      }
       const result = yield* threads
         .interruptThread({
           projectId: snapshot.board.projectId,
           commandId: CommandId.make(yield* randomUuidV4),
           threadId,
-          runId,
+          runId: work.current?.id ?? runId,
           followRestart: true,
           reason: "Stopped from canvas",
         })

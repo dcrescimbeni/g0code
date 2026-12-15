@@ -9,6 +9,7 @@ import {
   extractAntigravityUserInputQuestion,
   antigravityApprovalOptions,
   antigravityApprovalPresentation,
+  antigravityGeneratedImagePath,
   antigravitySubagentOutput,
   antigravityToolOutlivesPrompt,
   classifyAntigravitySubagentToolCall,
@@ -847,6 +848,33 @@ describe("Antigravity tool results", () => {
     expect(antigravityToolOutlivesPrompt(normalizeAntigravityToolCall(event.toolCall))).toBe(
       outlives,
     );
+  });
+
+  it("recognizes only the generated output of a native image call", () => {
+    const call = normalizeAntigravityToolCall({
+      toolCallId: "image",
+      title: "generate_image",
+      status: "completed",
+      data: {
+        rawInput: { path: "/work/reference.png" },
+        rawOutput: "Generated image is saved at /work/result.jpg.",
+      },
+    });
+    expect(antigravityGeneratedImagePath(call)).toBe("/work/result.jpg");
+    expect(
+      antigravityGeneratedImagePath({
+        ...call,
+        title: "Running generate_image",
+        data: { imagePath: "/work/result.jpg" },
+      }),
+    ).toBe("/work/result.jpg");
+    expect(antigravityGeneratedImagePath({ ...call, title: "read_file" })).toBeUndefined();
+    expect(
+      antigravityGeneratedImagePath({
+        ...call,
+        data: { rawOutput: "Reference: /work/reference.png" },
+      }),
+    ).toBeUndefined();
   });
 
   it("removes inline images while preserving valid tool content and the local image path", () => {

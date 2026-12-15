@@ -720,7 +720,11 @@ function transcriptToolCallToAcpState(input: {
     };
   }
 
-  const title = name.startsWith("mcp_") ? `Run ${name}` : (toolSummary ?? name);
+  const title = name.startsWith("mcp_")
+    ? `Run ${name}`
+    : lower === "generate_image"
+      ? lower
+      : (toolSummary ?? name);
   return {
     projectedStatus,
     toolCall: {

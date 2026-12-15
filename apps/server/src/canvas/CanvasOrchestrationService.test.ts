@@ -107,6 +107,8 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
     read?: string;
     images?: Array<{ path: string } | { data: string }>;
     pending?: boolean;
+    delegate?: boolean;
+    imageChild?: boolean;
   }> = [];
   const workspace: { worktreePath: string | null } = { worktreePath: null };
   const diffQueries: OrchestrationGetTurnDiffInput[] = [];
@@ -141,6 +143,19 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
       userMessageId: messageId,
       rootNodeId: nodeId,
       activeAttemptId: null,
+      ...(reply.delegate
+        ? {
+            delegatedCompletion: {
+              disposition: "open" as const,
+              nextGeneration: 2,
+              delivery: {
+                generation: 1,
+                messageId: MessageId.make(id + ":wake"),
+                taskIds: [nodeId],
+              },
+            },
+          }
+        : {}),
       status: reply.pending ? "running" : "completed",
       requestedAt: time,
       startedAt: time,
@@ -150,9 +165,11 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
     };
     runs.set(threadId, [...previous, run]);
     const base = { threadId, runId: id, nodeId, occurredAt: time };
-    if (reply.pending) {
+    if (reply.pending || reply.delegate) {
       const deferred = Deferred.makeUnsafe<void>();
       pendingEvents.set(id, { deferred, threadId, run });
+    }
+    if (reply.pending) {
       if (reply.markdown) {
         stored.push({
           sequence: stored.length + 1,
@@ -280,10 +297,101 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
         },
       },
     ];
+    if (reply.imageChild) {
+      const image = events.find((event) => event.type === "turn-item.updated");
+      if (!image || image.payload.type !== "dynamic_tool") throw new Error("Missing image tool");
+      const childThreadId = ThreadId.make(id + ":child");
+      const item = image.payload;
+      events[events.indexOf(image)] = {
+        ...image,
+        id: EventId.make(id + ":child"),
+        payload: {
+          ...item,
+          id: TurnItemId.make(id + ":child"),
+          type: "subagent",
+          subagentId: nodeId,
+          origin: "provider_native",
+          driver: ProviderDriverKind.make("antigravity"),
+          providerInstanceId: modelSelection.instanceId,
+          childThreadId,
+          prompt: "Draw",
+          title: "image-generator",
+          result: null,
+        },
+      };
+      imported.set(childThreadId, {
+        ...projection(childThreadId),
+        turnItems: [
+          { ...image.payload, threadId: childThreadId, runId: null, toolName: "generate_image" },
+        ],
+      });
+    }
     for (const event of events)
       stored.push({ sequence: stored.length + 1, commandId: null, event });
     return run;
   };
+
+  const deliver = Effect.fnUntraced(function* (parentRunId: RunId, stop = false) {
+    const entry = pendingEvents.get(parentRunId);
+    const delivery = entry?.run.delegatedCompletion?.delivery;
+    if (!entry || !delivery) throw new Error("No pending delivery");
+    const { threadId, run } = entry;
+    pendingEvents.delete(parentRunId);
+    const updated: OrchestrationV2Run = {
+      ...run,
+      delegatedCompletion: {
+        disposition: stop ? "stopped" : "open",
+        nextGeneration: 2,
+        delivery: null,
+      },
+    };
+    runs.set(
+      threadId,
+      (runs.get(threadId) ?? []).map((r) => (r.id === run.id ? updated : r)),
+    );
+    stored.push({
+      sequence: stored.length + 1,
+      commandId: null,
+      event: {
+        id: EventId.make(run.id + ":released"),
+        threadId,
+        runId: run.id,
+        occurredAt: time,
+        type: "run.updated",
+        payload: updated,
+      },
+    });
+    const wake = stop ? undefined : start(threadId, delivery.messageId);
+    if (wake)
+      stored.push({
+        sequence: stored.length + 1,
+        commandId: null,
+        event: {
+          id: EventId.make(wake.id + ":delivery"),
+          threadId,
+          runId: wake.id,
+          occurredAt: time,
+          type: "message.updated",
+          payload: {
+            id: delivery.messageId,
+            role: "user",
+            threadId,
+            runId: wake.id,
+            nodeId: wake.rootNodeId,
+            text: "Child finished",
+            attachments: [],
+            streaming: false,
+            createdBy: "agent",
+            creationSource: "server",
+            createdAt: time,
+            updatedAt: time,
+            delegatedCompletion: { parentRunId, generation: 1, taskIds: delivery.taskIds },
+          },
+        },
+      });
+    yield* Deferred.succeed(entry.deferred, undefined);
+    return wake;
+  });
 
   const layer = Canvas.layer.pipe(
     Layer.provideMerge(CanvasRepository.layer),
@@ -409,35 +517,27 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
               } as const;
             }),
           streamStoredEventsFrom: (inlet) =>
-            Stream.suspend(() => {
-              const snapshotEvents = () =>
+            Stream.suspend(function read(
+              after = inlet?.afterSequence ?? 0,
+            ): Stream.Stream<OrchestrationV2StoredEvent> {
+              const events = Stream.fromIterable(
                 stored
                   .filter(
                     ({ sequence, event }) =>
-                      sequence > (inlet?.afterSequence ?? 0) &&
+                      sequence > after &&
                       (inlet?.threadId === undefined || event.threadId === inlet.threadId),
                   )
-                  .map(projectStoredEventForWire);
+                  .map(projectStoredEventForWire),
+              );
               const pending = [...pendingEvents.values()].find(
                 (entry) => inlet?.threadId === undefined || entry.threadId === inlet.threadId,
               );
-              if (!pending) return Stream.fromIterable(snapshotEvents());
+              if (!pending) return events;
+              const cursor = stored.length;
               return Stream.concat(
-                Stream.fromIterable(snapshotEvents()),
+                events,
                 Stream.unwrap(
-                  Deferred.await(pending.deferred).pipe(
-                    Effect.map(() =>
-                      Stream.fromIterable(
-                        stored
-                          .filter(
-                            ({ sequence, event }) =>
-                              sequence > (inlet?.afterSequence ?? 0) &&
-                              (inlet?.threadId === undefined || event.threadId === inlet.threadId),
-                          )
-                          .map(projectStoredEventForWire),
-                      ),
-                    ),
-                  ),
+                  Deferred.await(pending.deferred).pipe(Effect.map(() => read(cursor))),
                 ),
               );
             }),
@@ -479,7 +579,13 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
               };
             }),
           dispatch: (command) =>
-            Effect.sync(() => {
+            Effect.gen(function* () {
+              if (command.type === "thread.stop") {
+                const entry = [...pendingEvents.values()].find(
+                  (e) => e.threadId === command.threadId,
+                );
+                if (entry) yield* deliver(entry.run.id, true);
+              }
               if (command.type === "checkpoint.rollback") rollbacks.push(command);
               return { sequence: stored.length, storedEvents: [] };
             }),
@@ -503,6 +609,7 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
   );
   return {
     layer,
+    deliver,
     imported,
     native,
     scans,
@@ -1431,6 +1538,113 @@ describe("CanvasOrchestrationService", () => {
     },
   );
 
+  it.effect("follows a live delegation and restores its next wake with the final artifacts", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const { canvasId, started, wake } = yield* Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const {
+          board: { id: canvasId },
+        } = yield* service.create({ projectId });
+        const prompt = card(canvasId, "delegate", "Delegate this");
+        yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+        fixture.replies.push(
+          { markdown: "Delegating", delegate: true },
+          { markdown: "Checking", delegate: true },
+        );
+        const started = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
+        yield* TestClock.adjust("1 second");
+        expect(
+          (yield* service.get({ canvasId })).nodes.find((n) => n.id === started.targetNodeId),
+        ).toMatchObject({ markdown: "Delegating", runStatus: "running" });
+        const wake = yield* fixture.deliver(started.runId);
+        if (!wake) throw new Error("Missing wake");
+        yield* TestClock.adjust("1 second");
+        const progress = yield* service.get({ canvasId });
+        expect(progress.nodes.find((n) => n.id === started.targetNodeId)).toMatchObject({
+          markdown: "Checking",
+          latestRunId: wake.id,
+          runStatus: "running",
+        });
+        expect(progress.edges.find((e) => e.id === started.edgeId)?.toolSummary?.runId).toBe(
+          wake.id,
+        );
+        return { canvasId, started, wake };
+      }).pipe(Effect.provide(Layer.fresh(Canvas.layer)), Effect.scoped);
+      fixture.replies.push({
+        markdown: "Finished",
+        file: "final.ts",
+        images: [{ data: "iVBORw0KGgo=" }],
+      });
+      const final = yield* fixture.deliver(wake.id);
+      const service = yield* Canvas.CanvasOrchestrationService;
+      yield* service.get({ canvasId });
+      const done = yield* settle(service, started);
+      expect(done.nodes.find((n) => n.id === started.targetNodeId)).toMatchObject({
+        markdown: "Finished",
+        latestRunId: final?.id,
+        runStatus: "completed",
+      });
+      expect(done.nodes.find((n) => n.kind === "diff")?.diffVersions?.[0]?.runId).toBe(final?.id);
+      expect(done.nodes.filter((n) => n.kind === "image")).toHaveLength(1);
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
+  it.effect("stops a delegated cohort between turns without waiting for another wake", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const {
+        board: { id: canvasId },
+      } = yield* service.create({ projectId });
+      const prompt = card(canvasId, "stop", "Delegate this");
+      yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+      fixture.replies.push({ markdown: "Delegating", delegate: true });
+      const started = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: prompt.id,
+        modelSelection,
+      });
+      yield* TestClock.adjust("1 second");
+      expect(yield* service.cancelRun({ canvasId, nodeId: prompt.id })).toEqual({ stopped: true });
+      const done = yield* settle(service, started);
+      expect(done.nodes.find((n) => n.id === started.targetNodeId)?.runStatus).toBe("interrupted");
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
+  it.effect("interrupts the active wake even before Canvas has saved its new run id", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const {
+        board: { id: canvasId },
+      } = yield* service.create({ projectId });
+      const prompt = card(canvasId, "stop-wake", "Delegate this");
+      yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+      fixture.replies.push(
+        { markdown: "Delegating", delegate: true },
+        { markdown: "Following up", pending: true },
+      );
+      const started = yield* service.runPrompt({
+        canvasId,
+        promptNodeId: prompt.id,
+        modelSelection,
+      });
+      const wake = yield* fixture.deliver(started.runId);
+      expect(yield* service.cancelRun({ canvasId, nodeId: prompt.id })).toEqual({ stopped: true });
+      expect(fixture.interrupts[0]?.runId).toBe(wake?.id);
+      const done = yield* settle(service, started);
+      expect(done.nodes.find((n) => n.id === started.targetNodeId)).toMatchObject({
+        runStatus: "interrupted",
+        markdown: "Following up",
+      });
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect(
     "recovers a pending turn after server restart and waits for its late checkpoint exactly once",
     () => {
@@ -1722,7 +1936,11 @@ describe("CanvasOrchestrationService", () => {
       const direct = { ...card(canvasId, "direct", "An oak"), imageAspectRatio: "auto" as const };
       yield* service.saveGraph({ canvasId, createNodes: [direct] });
       yield* fs.writeFile(file, Buffer.from(data, "base64"));
-      fixture.replies.push({ markdown: "![](<" + file + ">)", images: [{ path: file }] });
+      fixture.replies.push({
+        markdown: "![](<" + file + ">)",
+        images: [{ path: file }],
+        imageChild: true,
+      });
       const generated = yield* service.runPrompt({
         canvasId,
         promptNodeId: direct.id,

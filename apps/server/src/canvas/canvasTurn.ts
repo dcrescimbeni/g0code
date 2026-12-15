@@ -7,6 +7,9 @@ import type {
   OrchestrationV2TurnItem,
   RunId,
 } from "@t3tools/contracts";
+import { subagentHoldsCompletion } from "@t3tools/provider-core/server/subagentProjection";
+import { isActiveRun } from "../orchestration-v2/CommandPolicy.ts";
+import { delegatedTaskResultRun } from "../orchestration-v2/RestartBackgroundNote.ts";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 
 export type CanvasGeneratedImage = { path: string } | { data: string };
@@ -46,6 +49,41 @@ type TurnEvent = {
   [E in OrchestrationV2DomainEvent as E["type"]]: Pick<E, "type" | "payload" | "runId">;
 }[OrchestrationV2DomainEvent["type"]];
 
+export function canvasDelegation(
+  runId: RunId,
+  records: Pick<OrchestrationV2ThreadProjection, "runs" | "messages" | "subagents">,
+) {
+  // A restored card can point at a wake whose siblings still belong to the original run.
+  const owned = new Set([runId]);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const { runId: wake, delegatedCompletion } of records.messages) {
+      if (!wake || !delegatedCompletion) continue;
+      const parent = delegatedCompletion.parentRunId;
+      if (owned.has(parent) === owned.has(wake)) continue;
+      owned.add(parent).add(wake);
+      changed = true;
+    }
+  }
+  const runs = records.runs.filter((run) => owned.has(run.id));
+  const current = delegatedTaskResultRun(runs);
+  const stopped = runs.some((run) => run.delegatedCompletion?.disposition === "stopped");
+  // A cohort can stay open after delivery, and active children predate its first reservation.
+  const pending = runs.some((run) => {
+    const cohort = run.delegatedCompletion;
+    if (cohort && cohort.disposition !== "open") return false;
+    return (
+      cohort?.delivery != null ||
+      records.subagents.some(
+        (task) =>
+          task.origin === "app_owned" && task.runId === run.id && subagentHoldsCompletion(task),
+      )
+    );
+  });
+  const otherActive = records.runs.some((run) => !owned.has(run.id) && isActiveRun(run));
+  return { current, pending, stopped, otherActive };
+}
+
 export function makeCanvasTurn(runId: RunId) {
   const assistant = new Map<string, { text: string; ordinal: number }>();
   const messageText = new Map<string, string>();
@@ -81,10 +119,20 @@ export function makeCanvasTurn(runId: RunId) {
           item.type === "dynamic_tool" && item.generatedImage === "output" && item.outputOmitted,
       );
     },
-    generatedImages() {
+    imageChildThreads() {
+      return [...tools.values()].flatMap((item) =>
+        item.type === "subagent" &&
+        item.origin === "provider_native" &&
+        item.driver === "antigravity" &&
+        item.childThreadId
+          ? [item.childThreadId]
+          : [],
+      );
+    },
+    generatedImages(children: readonly OrchestrationV2TurnItem[]) {
       const images: CanvasGeneratedImage[] = [];
       const paths = new Set<string>();
-      for (const item of tools.values()) {
+      for (const item of [...tools.values(), ...children]) {
         if (item.type !== "dynamic_tool" || item.status !== "completed" || !item.generatedImage)
           continue;
         if (item.generatedImage === "output") {

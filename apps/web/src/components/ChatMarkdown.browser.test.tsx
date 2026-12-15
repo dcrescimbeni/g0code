@@ -1,4 +1,10 @@
-import { DEFAULT_READ_ALOUD_SETTINGS, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  CanvasId,
+  CanvasNodeId,
+  DEFAULT_READ_ALOUD_SETTINGS,
+  EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import { readAloudText } from "@t3tools/shared/read-aloud";
 import { AsyncResult } from "effect/reactivity";
@@ -186,6 +192,16 @@ vi.mock(import("../speech/readAloud"), async () => {
     ),
   };
 });
+
+import { CanvasMarkdown } from "./canvas/nodes/CanvasMarkdown";
+import { CanvasContext, type useCanvas } from "./canvas/canvasContext";
+
+const canvasAsset = vi.hoisted(() => vi.fn());
+vi.mock(import("../assets/assetUrls"), async (original) => ({
+  ...(await original()),
+  useAssetUrlState: (environmentId, resource) =>
+    canvasAsset(environmentId, resource) ?? { _tag: "Loading" },
+}));
 
 import ChatMarkdown from "./ChatMarkdown";
 import { ChunkedMarkdown } from "./files/ChunkedMarkdown";
@@ -445,10 +461,50 @@ function buttonsLabelled(container: HTMLElement, label: string) {
 
 const USER_MESSAGE = { userMessage: true };
 
+const pixel =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+it("loads a Canvas host image through the response's backing thread", async () => {
+  setup();
+  const environmentId = EnvironmentId.make("canvas");
+  const threadId = ThreadId.make("backing");
+  canvasAsset.mockReturnValue({ _tag: "Success", url: pixel, expiresAt: 4102444800000 });
+  const canvas = {
+    environmentId,
+    cwd: "/work",
+    commentsFor: () => [],
+    selectedSlices: [],
+    outgoingContextById: new Map(),
+  } as unknown as ReturnType<typeof useCanvas>;
+  const now = "2026-12-15T00:00:00.000Z";
+  await using screen = await render(
+    <CanvasContext value={canvas}>
+      <CanvasMarkdown
+        hasHeight={false}
+        card={{
+          id: CanvasNodeId.make("response"),
+          canvasId: CanvasId.make("canvas"),
+          kind: "response",
+          position: { x: 0, y: 0 },
+          createdAt: now,
+          updatedAt: now,
+          backingThreadId: threadId,
+          markdown: "![Tree](</work/my tree.png>)",
+        }}
+      />
+    </CanvasContext>,
+  );
+  await expect.element(screen.getByAltText("Tree")).toHaveAttribute("src", pixel);
+  expect(canvasAsset).toHaveBeenCalledWith(environmentId, {
+    _tag: "media-file",
+    threadId,
+    path: "/work/my tree.png",
+  });
+  canvasAsset.mockReset();
+});
+
 it("loads a host image through the page's own route when there is no environment", async () => {
   setup();
-  const pixel =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
   const hostImageUrl = vi.fn((_path: string) => pixel);
   await using screen = await render(
     <HostImageUrlContext value={hostImageUrl}>

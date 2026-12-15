@@ -728,6 +728,19 @@ function localImagePath(imagePath: string | undefined): string | undefined {
   return /^[a-z][a-z\d+.-]*:/i.test(path) && !/^[a-z]:[\\/]/i.test(path) ? undefined : path;
 }
 
+export function antigravityGeneratedImagePath(toolCall: AcpToolCallState) {
+  if (
+    !/^(?:generate_image|Running generate_image|Run generate_image\??)$/.test(toolCall.title ?? "")
+  )
+    return;
+  const meta = readToolMeta(toolCall);
+  if (Predicate.isObject(meta) && meta.is_mcp_tool_call === true) return;
+  if (typeof toolCall.data.imagePath === "string") return localImagePath(toolCall.data.imagePath);
+  const output = antigravitySubagentOutput(toolCall);
+  const path = output?.match(/^Generated image is saved at (.+?)\.?\s*$/m)?.[1];
+  return path && /^(?:\/|[a-z]:[\\/])/i.test(path) ? localImagePath(path) : undefined;
+}
+
 function hasTruncatedText(value: unknown): boolean {
   if (typeof value === "string") return value.startsWith(TOOL_TEXT_TRUNCATED);
   return Predicate.isObject(value) && Object.values(value).some(hasTruncatedText);

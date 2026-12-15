@@ -757,6 +757,7 @@ export interface AcpAdapterV2Flavor {
   readonly isProvisionalSubagentTool?: (toolCall: AcpToolCallState) => boolean;
   readonly normalizeToolCall?: (toolCall: AcpToolCallState) => AcpToolCallState;
   readonly isCancelledToolCall?: (payload: unknown) => boolean;
+  readonly extractGeneratedImagePath?: (toolCall: AcpToolCallState) => string | undefined;
   readonly extractProposedPlanMarkdown?: (toolCall: AcpToolCallState) => string | undefined;
   readonly extractBackgroundTaskId?: (toolCall: AcpToolCallState) => string | undefined;
   /** Distinguishes commands from monitors when lifecycle notifications omit their kind. */
@@ -2400,6 +2401,7 @@ const ACP_SUBAGENT_TRAILING_DRAIN_POLL_MS = [
 ] as const;
 
 function buildAcpStandardToolTurnItem(input: {
+  readonly extractGeneratedImagePath: AcpAdapterV2Flavor["extractGeneratedImagePath"];
   readonly base: {
     readonly id: OrchestrationV2TurnItem["id"];
     readonly threadId: ThreadId;
@@ -2578,9 +2580,12 @@ function buildAcpStandardToolTurnItem(input: {
           ...(inputVariant === "monitor" ? { monitor: true } : {}),
         };
       }
+      const generatedPath =
+        status === "completed" ? input.extractGeneratedImagePath?.(toolCall) : undefined;
       return {
         ...base,
         type: "dynamic_tool",
+        ...(generatedPath ? { generatedImage: { path: generatedPath } } : {}),
         toolName: toolCall.title ?? toolCall.kind ?? null,
         input: rawInput ?? {},
         ...(rawOutput === undefined ? {} : { output: rawOutput }),
@@ -4996,6 +5001,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                         : { output: acpMcpToolCallOutput(rawOutput) }),
                     }
                   : buildAcpStandardToolTurnItem({
+                      extractGeneratedImagePath: flavor.extractGeneratedImagePath,
                       base,
                       toolCall,
                       status,
@@ -6811,6 +6817,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             return;
           } else {
             turnItem = buildAcpStandardToolTurnItem({
+              extractGeneratedImagePath: flavor.extractGeneratedImagePath,
               base,
               toolCall,
               status,
