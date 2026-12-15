@@ -11,6 +11,7 @@ import { canvasReviewAnnotation, canvasReviewComments } from "./canvasAnnotation
 import { ImportSessionDialog } from "./ImportSessionDialog";
 import { CanvasImageAnnotatorDialog } from "./CanvasImageAnnotatorDialog";
 import { CameraCaptureDialog } from "./CameraCaptureDialog";
+import { tidyCanvas } from "./canvasTidy";
 import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
@@ -20,7 +21,6 @@ import {
   CARD_WIDTH,
   isCanvasHandleSide,
   isCanvasNodeVisible,
-  normalizeCanvasHandle,
   placeCanvasCard,
   placeCanvasChild,
 } from "@t3tools/shared/canvasGraph";
@@ -80,6 +80,7 @@ import {
   CameraIcon,
   HandIcon,
   LayersIcon,
+  LayoutGridIcon,
   ImagePlusIcon,
   MaximizeIcon,
   MousePointer2Icon,
@@ -124,6 +125,7 @@ import {
 import {
   annotationDraft,
   bundleCanvasSlices,
+  canvasEdgeHandles,
   CANVAS_SLICE_DRAG_TYPE,
   DEFAULT_PROMPT_HEIGHT,
   makeCanvasNode,
@@ -443,6 +445,10 @@ function CanvasSurface({
       (noteBody === undefined || noteBody === nodesById.get(nodeId)?.markdown) &&
       (diffVersion === undefined || diffVersion === nodesById.get(nodeId)?.activeDiffVersion),
   );
+  const tidySelection = new Set(
+    visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
+  );
+  const tidyLabel = tidySelection.size >= 2 ? gt`Tidy selection` : gt`Tidy`;
   const selectedCards = visibleCards.filter(
     ({ id, kind }) => kind !== "zettel" && nodeViews.get(id)?.selected,
   );
@@ -482,10 +488,9 @@ function CanvasSurface({
         type: "canvasArrow",
         source: edge.sourceNodeId,
         target: edge.targetNodeId,
-        sourceHandle: isChanges
-          ? "changes-out"
-          : normalizeCanvasHandle(edge.sourceHandle, "bottom"),
-        targetHandle: isChanges ? "changes-in" : normalizeCanvasHandle(edge.targetHandle, "top"),
+        ...(isChanges
+          ? { sourceHandle: "changes-out", targetHandle: "changes-in" }
+          : canvasEdgeHandles(edge, nodesById.get(edge.targetNodeId)?.kind)),
         reconnectable: canEdit && !isChanges && !isRunning,
         markerEnd: edge.edgeKind === "context" ? CONTEXT_MARKER : OUTPUT_MARKER,
         data: { edge },
@@ -504,9 +509,24 @@ function CanvasSurface({
     viewportTimer.current = undefined;
     pendingViewport.current = undefined;
   };
+  const tidyUndo = useRef<{ input: CanvasSaveGraphInput; toastId?: string } | undefined>(undefined);
+  const [tidying, setTidying] = useState(false);
+  const clearTidyUndo = useStableCallback(() => {
+    if (tidyUndo.current?.toastId) toastManager.close(tidyUndo.current.toastId);
+    tidyUndo.current = undefined;
+  });
   const saveChanges = async (input: Omit<CanvasSaveGraphInput, "canvasId">) => {
     if (!canEdit) return;
     if (input.viewport) cancelViewportSave();
+    if (
+      input.layout?.length ||
+      input.upsertEdges ||
+      input.deleteEdgeIds ||
+      input.deleteNodeIds ||
+      input.createNodes ||
+      input.edit?.type === "tuckPrompt"
+    )
+      clearTidyUndo();
     const result = await saveGraph({ environmentId, input: { canvasId: board.id, ...input } });
     if (result._tag === "Success") {
       acceptDelta(result.value);
@@ -519,6 +539,7 @@ function CanvasSurface({
 
   const acceptCanvasUpdate = (result: AtomCommandResult<CanvasDelta, unknown>) => {
     if (result._tag === "Success") {
+      clearTidyUndo();
       acceptDelta(result.value);
       return true;
     }
@@ -573,12 +594,13 @@ function CanvasSurface({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes pending geometry and clears stop timers on unmount
   useEffect(
     () => () => {
+      clearTidyUndo();
       for (const timer of cancelTimers.current.values()) clearTimeout(timer);
       cancelTimers.current.clear();
       void flushLayout();
       flushViewport(true);
     },
-    [flushLayout, flushViewport],
+    [flushLayout, flushViewport, clearTidyUndo],
   );
 
   const rollbackDiff = useStableCallback(
@@ -654,6 +676,44 @@ function CanvasSurface({
       height: measured?.height ?? height ?? flow.getInternalNode(id)?.measured.height ?? 360,
     }));
 
+  const undoTidy = useStableCallback(() => {
+    const entry = tidyUndo.current;
+    if (!canEdit || !entry?.toastId || entry.input.canvasId !== board.id) return false;
+    clearTidyUndo();
+    void save(entry.input);
+    return true;
+  });
+
+  const tidy = useStableCallback(async () => {
+    if (!canEdit || tidying) return;
+    const plan = tidyCanvas(snapshot.nodes, occupied(), snapshot.edges, tidySelection);
+    if (!plan) return;
+    setTidying(true);
+    if (queuedLayout.current.size && !(await flushLayout())) {
+      setTidying(false);
+      return;
+    }
+    const saved = save(plan.changes);
+    const entry = { input: { canvasId: board.id, ...plan.undo } };
+    tidyUndo.current = entry;
+    const success = await saved;
+    setTidying(false);
+    if (tidyUndo.current !== entry) return;
+    if (!success) return clearTidyUndo();
+    const toastId = toastManager.add({
+      type: "success",
+      title: gt`Tidied ${{ count: plan.count }} cards`,
+      timeout: 8_000,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          if (tidyUndo.current?.toastId === toastId) undoTidy();
+        },
+      },
+    });
+    tidyUndo.current = { ...entry, toastId };
+  });
+
   const saveVisibleCard = async (
     card: CanvasNode,
     changes: Omit<CanvasSaveGraphInput, "canvasId"> = { createNodes: [card] },
@@ -701,6 +761,7 @@ function CanvasSurface({
   });
 
   const onNodeResize = useStableCallback((nodeId: CanvasNodeId) => {
+    clearTidyUndo();
     resizingNodes.current.set(nodeId, true);
   });
 
@@ -749,6 +810,7 @@ function CanvasSurface({
       const { height: _height, ...rest } = view;
       return new Map(current).set(nodeId, rest);
     });
+    clearTidyUndo();
     queuedLayout.current.set(nodeId, { ...queuedLayout.current.get(nodeId), height: null });
     return flushLayout();
   });
@@ -821,6 +883,7 @@ function CanvasSurface({
         if (change.type !== "position" || !change.position || !canEdit) continue;
         const card = nodesById.get(change.id as CanvasNodeId);
         if (!card) continue;
+        clearTidyUndo();
         const isResizePosition =
           resizingNodes.current.has(card.id) ||
           batch.some(
@@ -1389,8 +1452,6 @@ function CanvasSurface({
       const space = event.code === "Space";
       if (
         event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
         event.altKey ||
         (target instanceof view.HTMLElement && target.isContentEditable) ||
         (target instanceof view.Element &&
@@ -1403,6 +1464,11 @@ function CanvasSurface({
         return;
       }
 
+      if (event.metaKey || event.ctrlKey) {
+        if (!event.shiftKey && event.key.toLowerCase() === "z" && undoTidy())
+          event.preventDefault();
+        return;
+      }
       if (!event.shiftKey) {
         const key = event.key.toLowerCase();
         if (key === "v") setMode("select");
@@ -1429,7 +1495,7 @@ function CanvasSurface({
       owner.removeEventListener("visibilitychange", visibilityChange);
       view.removeEventListener("blur", release);
     };
-  }, [mode]);
+  }, [mode, undoTidy]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receive board paste events unless an editor or dialog owns the paste
   useEffect(() => {
@@ -1653,6 +1719,16 @@ function CanvasSurface({
           <Button
             size="sm"
             variant="ghost-muted"
+            aria-label={tidyLabel}
+            disabled={!canEdit || visibleCards.length < 2 || tidying}
+            onClick={tidy}
+          >
+            <LayoutGridIcon />
+            <span className="hidden sm:inline">{tidyLabel}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost-muted"
             onClick={async () => {
               if (await flow.fitView({ maxZoom: 1 })) void save({ viewport: flow.getViewport() });
             }}
@@ -1834,9 +1910,8 @@ function CanvasSurface({
               if (
                 existing.sourceNodeId === nextSource &&
                 existing.targetNodeId === nextTarget &&
-                normalizeCanvasHandle(existing.sourceHandle, "bottom") ===
-                  connection.sourceHandle &&
-                normalizeCanvasHandle(existing.targetHandle, "top") === connection.targetHandle
+                oldEdge.sourceHandle === connection.sourceHandle &&
+                oldEdge.targetHandle === connection.targetHandle
               ) {
                 return;
               }
