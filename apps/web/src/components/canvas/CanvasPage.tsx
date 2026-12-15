@@ -1407,9 +1407,11 @@ function CanvasSurface({
         )
       )
         return;
-      void addPrompt(placeCanvasCard(position, occupied()), selectedSlices).then((saved) => {
-        if (saved) setSlices([]);
-      });
+      void addPrompt({ x: position.x - CARD_WIDTH / 2, y: position.y }, selectedSlices).then(
+        (saved) => {
+          if (saved) setSlices([]);
+        },
+      );
       return;
     }
     const files = [...event.dataTransfer.files];
@@ -1653,7 +1655,11 @@ function CanvasSurface({
               (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
                 if (!pinned) setTargetId(undefined);
                 if (effectiveMode === "select" && canEdit && event.detail === 2) {
-                  void addPrompt(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+                  const position = flow.screenToFlowPosition({
+                    x: event.clientX,
+                    y: event.clientY,
+                  });
+                  void addPrompt({ x: position.x - CARD_WIDTH / 2, y: position.y });
                 }
               },
             )}
@@ -1686,7 +1692,7 @@ function CanvasSurface({
               const point = "changedTouches" in event ? event.changedTouches[0] : event;
               if (!source || source.kind === "prompt" || !point) return;
               const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
-              void addPrompt(placeCanvasCard(position, occupied()), [
+              void addPrompt({ x: position.x - CARD_WIDTH / 2, y: position.y }, [
                 {
                   nodeId: source.id,
                   selector: wholeCard,
