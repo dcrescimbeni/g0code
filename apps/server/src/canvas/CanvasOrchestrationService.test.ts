@@ -1986,6 +1986,39 @@ describe("CanvasOrchestrationService", () => {
     }).pipe(Effect.scoped, Effect.provide(fixture.layer));
   });
 
+  it.effect("keeps running card layout through progress and image-only completion", () => {
+    const hold = Deferred.makeUnsafe<void>();
+    const fixture = makeFixture(Deferred.await(hold));
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const {
+        board: { id: canvasId },
+      } = yield* service.create({ projectId });
+      const prompt = { ...card(canvasId, "draw", "An oak"), imageAspectRatio: "auto" as const };
+      yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+      fixture.replies.push({ markdown: "", images: [{ data: "iVBORw0KGgo=" }] });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: prompt.id, modelSelection });
+      const moved = { id: prompt.id, position: { x: 20, y: 30 }, width: 420 };
+      const resized = {
+        id: run.targetNodeId,
+        position: { x: 510, y: 70 },
+        width: 460,
+        height: 340,
+      };
+      yield* service.saveGraph({ canvasId, layout: [moved, resized] });
+      yield* Deferred.succeed(hold, undefined);
+      const done = yield* settle(service, run);
+      expect(done.nodes.find(({ id }) => id === prompt.id)).toMatchObject({
+        ...moved,
+        tuckedIntoNodeId: run.targetNodeId,
+      });
+      expect(done.nodes.find(({ id }) => id === run.targetNodeId)).toMatchObject({
+        ...resized,
+        kind: "image",
+      });
+    }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+  });
+
   it.effect(
     "attaches generated images and diffs beside the response and preserves upstream hints",
     () => {
@@ -2271,6 +2304,12 @@ describe("CanvasOrchestrationService", () => {
         const settled = yield* settle(service, started);
         expect(settled.nodes.map((node) => node.id)).toEqual([prompt.id]);
         expect(settled.edges).toHaveLength(0);
+
+        const late = yield* service.saveGraph({
+          canvasId,
+          layout: [{ id: started.targetNodeId, width: 480 }],
+        });
+        expect(late.layout).toEqual([]);
 
         const idleCancel = yield* service.cancelRun({ canvasId, nodeId: prompt.id });
         expect(idleCancel).toEqual({ stopped: false });

@@ -46,6 +46,7 @@ import {
   type CanvasLayoutPatch,
   type CanvasSnapshot,
   type CanvasDelta,
+  type CanvasViewport,
   type EnvironmentId,
   type ModelSelection,
   type ProviderInstanceId,
@@ -166,6 +167,7 @@ const OUTPUT_MARKER = {
 };
 const HIDDEN_ATTRIBUTION = { hideAttribution: true };
 const LAYOUT_SAVE_DELAY = 160;
+const VIEWPORT_SAVE_DELAY = 500;
 const STOP_PENDING_MAX_MS = 10_000;
 
 type Position = CanvasNode["position"];
@@ -264,6 +266,8 @@ function CanvasSurface({
   const surface = useRef<HTMLDivElement>(null);
   const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
   const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pendingViewport = useRef<CanvasViewport | undefined>(undefined);
+  const viewportTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const resizingNodes = useRef(new Map<CanvasNodeId, boolean>());
   const rememberedModelOptions = useRef(new Map<string, ProviderOptionSelections>());
   const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
@@ -372,6 +376,30 @@ function CanvasSurface({
   const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
   const visibleCards = snapshot.nodes.filter(isCanvasNodeVisible);
   const visibleIds = new Set(visibleCards.map(({ id }) => id));
+  // A save can acknowledge a revision before the stream delivers the preceding progress delta.
+  const [layoutResults, setLayoutResults] = useState<
+    { revision: number; layout: CanvasLayoutPatch[] }[]
+  >([]);
+  const applied = layoutResults.filter(({ revision }) => revision <= snapshot.revision);
+  const hidden = [...nodeViews.keys()].filter((id) => !visibleIds.has(id as CanvasNodeId));
+  if (applied.length || hidden.length) {
+    const next = new Map(nodeViews);
+    for (const id of hidden) next.delete(id);
+    for (const { layout } of applied) {
+      for (const patch of layout) {
+        const view = next.get(patch.id);
+        if (!view) continue;
+        const updated = { ...view };
+        if (patch.position === view.position) delete updated.position;
+        if (patch.width === view.width) delete updated.width;
+        if (patch.height === view.height) delete updated.height;
+        next.set(patch.id, updated);
+      }
+    }
+    setNodeViews(next);
+    if (applied.length)
+      setLayoutResults(layoutResults.filter(({ revision }) => revision > snapshot.revision));
+  }
   const incomingById = new Map<CanvasNodeId, CanvasEdge[]>();
   const outgoingContextById = new Map<CanvasNodeId, CanvasEdge[]>();
   const artifactEdgesById = new Map<CanvasNodeId, CanvasEdge[]>();
@@ -438,7 +466,7 @@ function CanvasSurface({
     width: card.width ?? CARD_WIDTH,
     ...(card.height !== undefined ? { height: card.height } : {}),
     dragHandle: "[data-canvas-card-header]",
-    draggable: canEdit && !runningNodes.has(card.id),
+    draggable: canEdit,
     ...nodeViews.get(card.id),
   }));
   const edges: FlowCanvasEdge[] = snapshot.edges
@@ -465,21 +493,29 @@ function CanvasSurface({
       };
     });
 
-  const acceptDelta = (delta: CanvasDelta) =>
+  const acceptDelta = useStableCallback((delta: CanvasDelta) =>
     setCommitted((current) => {
       const base = current && current.revision > streamed.revision ? current : streamed;
       return applyCanvasDelta(base, delta) ?? current;
-    });
-  const save = async (input: Omit<CanvasSaveGraphInput, "canvasId">) => {
-    if (!canEdit) return false;
+    }),
+  );
+  const cancelViewportSave = () => {
+    clearTimeout(viewportTimer.current);
+    viewportTimer.current = undefined;
+    pendingViewport.current = undefined;
+  };
+  const saveChanges = async (input: Omit<CanvasSaveGraphInput, "canvasId">) => {
+    if (!canEdit) return;
+    if (input.viewport) cancelViewportSave();
     const result = await saveGraph({ environmentId, input: { canvasId: board.id, ...input } });
     if (result._tag === "Success") {
       acceptDelta(result.value);
-      return true;
+      return result.value;
     }
     toastManager.add({ type: "error", title: gt`Could not save canvas changes` });
-    return false;
   };
+  const save = async (input: Omit<CanvasSaveGraphInput, "canvasId">) =>
+    Boolean(await saveChanges(input));
 
   const acceptCanvasUpdate = (result: AtomCommandResult<CanvasDelta, unknown>) => {
     if (result._tag === "Success") {
@@ -497,34 +533,15 @@ function CanvasSurface({
 
   const flushLayout = useStableCallback(async (edit?: CanvasNodeEdit) => {
     clearTimeout(layoutTimer.current);
-    const pending = [...queuedLayout.current];
+    const pending = [...queuedLayout.current].filter(([id]) => visibleIds.has(id));
     queuedLayout.current.clear();
     const layout = pending.map(([id, patch]) => ({ id, ...patch }));
     if (!layout.length && !edit) return true;
-    const saved = await save({ layout, ...(edit && { edit }) });
-    setNodeViews((current) => {
-      const next = new Map(current);
-      for (const [id, patch] of pending) {
-        const view = next.get(id);
-        if (!view) continue;
-        const nextView = { ...view };
-        if (patch.position !== undefined && nextView.position === patch.position) {
-          delete nextView.position;
-        }
-        if (patch.width !== undefined && nextView.width === patch.width) {
-          delete nextView.width;
-        }
-        if (
-          patch.height === null ||
-          (patch.height !== undefined && nextView.height === patch.height)
-        ) {
-          delete nextView.height;
-        }
-        next.set(id, nextView);
-      }
-      return next;
-    });
-    return saved;
+    const saved = await saveChanges({ layout, ...(edit && { edit }) });
+    if (layout.length) {
+      setLayoutResults((current) => [...current, { revision: saved?.revision ?? 0, layout }]);
+    }
+    return Boolean(saved);
   });
 
   const scheduleLayoutSave = () => {
@@ -534,14 +551,34 @@ function CanvasSurface({
     }, LAYOUT_SAVE_DELAY);
   };
 
+  const flushViewport = useStableCallback((silent = false) => {
+    const viewport = pendingViewport.current;
+    cancelViewportSave();
+    if (!viewport || !canEdit) return;
+    if (silent) {
+      void saveGraph({ environmentId, input: { canvasId: board.id, viewport } });
+    } else {
+      void save({ viewport });
+    }
+  });
+
+  const scheduleViewportSave = (viewport: CanvasViewport) => {
+    clearTimeout(viewportTimer.current);
+    pendingViewport.current = viewport;
+    viewportTimer.current = setTimeout(() => {
+      flushViewport();
+    }, VIEWPORT_SAVE_DELAY);
+  };
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- flushes pending geometry and clears stop timers on unmount
   useEffect(
     () => () => {
       for (const timer of cancelTimers.current.values()) clearTimeout(timer);
       cancelTimers.current.clear();
       void flushLayout();
+      flushViewport(true);
     },
-    [flushLayout],
+    [flushLayout, flushViewport],
   );
 
   const rollbackDiff = useStableCallback(
@@ -569,7 +606,6 @@ function CanvasSurface({
     setCollapsing(false);
     if (!acceptCanvasUpdate(result)) return;
     const ids = new Set(selectedNodeIds);
-    setNodeViews((current) => new Map([...current].filter(([id]) => !ids.has(id as CanvasNodeId))));
     setSlices((current) => current.filter(({ nodeId }) => !ids.has(nodeId)));
   });
 
@@ -677,7 +713,7 @@ function CanvasSurface({
     ) => {
       const didResize = resizingNodes.current.get(nodeId) === true;
       resizingNodes.current.delete(nodeId);
-      if (!didResize || !canEdit || runningNodes.has(nodeId)) return;
+      if (!didResize || !canEdit || !visibleIds.has(nodeId)) return;
       if (params.width <= 0 || params.height <= 0) return;
       const position: Position = { x: params.x, y: params.y };
       const width = direction !== "vertical" ? Math.round(params.width) : undefined;
@@ -706,25 +742,15 @@ function CanvasSurface({
   );
 
   const resetNodeHeight = useStableCallback(async (nodeId: CanvasNodeId) => {
-    if (!canEdit || runningNodes.has(nodeId)) return false;
-    const node = nodesById.get(nodeId);
-    if (!node) return false;
-    const existing = queuedLayout.current.get(nodeId);
-    if (existing) {
-      queuedLayout.current.set(nodeId, { ...existing, height: null });
-      await flushLayout();
-      return true;
-    }
+    if (!canEdit || !visibleIds.has(nodeId)) return false;
     setNodeViews((current) => {
       const view = current.get(nodeId);
-      if (!view || view.height === undefined) return current;
-      const next = new Map(current);
+      if (view?.height === undefined) return current;
       const { height: _height, ...rest } = view;
-      next.set(nodeId, rest);
-      return next;
+      return new Map(current).set(nodeId, rest);
     });
-    if (node.height === undefined) return true;
-    return save({ layout: [{ id: nodeId, height: null }] });
+    queuedLayout.current.set(nodeId, { ...queuedLayout.current.get(nodeId), height: null });
+    return flushLayout();
   });
 
   const [panel, setPanel] = useState<{
@@ -794,7 +820,7 @@ function CanvasSurface({
       for (const change of batch) {
         if (change.type !== "position" || !change.position || !canEdit) continue;
         const card = nodesById.get(change.id as CanvasNodeId);
-        if (!card || runningNodes.has(card.id)) continue;
+        if (!card) continue;
         const isResizePosition =
           resizingNodes.current.has(card.id) ||
           batch.some(
@@ -1747,11 +1773,18 @@ function CanvasSurface({
                 }
               },
             )}
+            onMoveStart={useStableCallback(() => {
+              cancelViewportSave();
+            })}
             onMoveEnd={useStableCallback<
               Parameters<NonNullable<CanvasFlowProps["onMoveEnd"]>>,
               void
             >((event, viewport) => {
-              if (event && canEdit) void save({ viewport });
+              if (!event) {
+                cancelViewportSave();
+                return;
+              }
+              if (canEdit) scheduleViewportSave(viewport);
             })}
             isValidConnection={useStableCallback(isValidConnection)}
             onConnect={useStableCallback<

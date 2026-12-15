@@ -657,6 +657,7 @@ const make = Effect.gen(function* () {
               other.id !== edge.id &&
               (other.sourceNodeId === prompt.id || other.targetNodeId === prompt.id),
           );
+        const moved = live.position.x !== node.position.x || live.position.y !== node.position.y;
         const visibleBoxes = () =>
           snapshot.nodes
             .filter((entry) => entry.id !== live.id && isCanvasNodeVisible(entry))
@@ -674,13 +675,16 @@ const make = Effect.gen(function* () {
               id,
               canvasId,
               kind: "image",
-              position: tuck
-                ? prompt.position
-                : reuse
-                  ? live.position
-                  : parent
-                    ? placeCanvasArtifact(cardBox(parent), occupied, estimatedNodeHeight("image"))
-                    : placeCanvasCard(live.position, occupied, estimatedNodeHeight("image")),
+              position:
+                tuck && !moved
+                  ? prompt.position
+                  : reuse
+                    ? live.position
+                    : parent
+                      ? placeCanvasArtifact(cardBox(parent), occupied, estimatedNodeHeight("image"))
+                      : placeCanvasCard(live.position, occupied, estimatedNodeHeight("image")),
+              ...(reuse && live.width !== undefined && { width: live.width }),
+              ...(reuse && live.height !== undefined && { height: live.height }),
               imageAttachmentId: attachment.id,
               imageName: attachment.name,
               imageMimeType: attachment.mimeType,

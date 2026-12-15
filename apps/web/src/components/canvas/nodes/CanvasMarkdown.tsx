@@ -79,6 +79,7 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
           // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection to the card.
           "nodrag nopan overflow-auto rounded-b-xl",
           hasHeight ? "min-h-0 flex-1" : "max-h-128",
+          running && "opacity-75",
         )}
       >
         {card.kind === "response" && card.runError && (

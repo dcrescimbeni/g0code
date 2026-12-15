@@ -31,53 +31,66 @@ export const ResponseNode = memo(function ResponseNode({
   return (
     <CanvasCard
       copyText={card.markdown}
-      label={card.title ?? <T>Response</T>}
+      label={
+        running ? (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-card-foreground/80">
+              {card.title ?? <T>Response</T>}
+            </span>
+            <span
+              role="status"
+              aria-label={stopping ? gt`Stopping response` : gt`Streaming response`}
+              className="inline-flex shrink-0 items-center gap-1.5 font-normal text-info-foreground/80"
+            >
+              <Spinner size="xs" aria-hidden="true" role="presentation" />
+              {stopping ? <T>Stopping…</T> : <T>Running</T>}
+            </span>
+          </span>
+        ) : (
+          (card.title ?? <T>Response</T>)
+        )
+      }
       nodeId={card.id}
       kind="response"
       selected={selected || hasSelection}
+      running={running}
       explicitHeight={hasHeight}
       input
       contextSource
       changesInput
       actions={
-        <>
-          <CanvasPanelButtons card={card} />
-          {running && (
-            <>
-              <span
-                className="size-2 rounded-full bg-primary"
-                role="status"
-                aria-label={stopping ? gt`Stopping response` : gt`Streaming response`}
-              />
-              {canvas.canCancelRun && (
-                <Button
-                  size="xs"
-                  variant="ghost-destructive"
-                  disabled={stopping}
-                  onClick={() => void canvas.cancelRun(card.id)}
-                >
-                  {stopping ? (
-                    <Spinner size="xs" />
-                  ) : (
-                    <SquareIcon className="size-2.5 fill-current" />
-                  )}
-                  {stopping ? <T>Stopping…</T> : <T>Stop</T>}
-                </Button>
-              )}
-            </>
-          )}
-          {interrupted && (
-            <Badge variant="secondary">
-              <T>Stopped</T>
-            </Badge>
-          )}
-          {canvas.canEdit && (
-            <Button size="xs" variant="ghost-muted" onClick={() => void canvas.pullSlices([slice])}>
-              <ArrowRightToLineIcon />
-              <T>Pull card</T>
+        running ? (
+          canvas.canCancelRun && (
+            <Button
+              size="xs"
+              variant="ghost-destructive"
+              disabled={stopping}
+              onClick={() => void canvas.cancelRun(card.id)}
+            >
+              {stopping ? <Spinner size="xs" /> : <SquareIcon className="size-2.5 fill-current" />}
+              {stopping ? <T>Stopping…</T> : <T>Stop</T>}
             </Button>
-          )}
-        </>
+          )
+        ) : (
+          <>
+            <CanvasPanelButtons card={card} />
+            {interrupted && (
+              <Badge variant="secondary">
+                <T>Stopped</T>
+              </Badge>
+            )}
+            {canvas.canEdit && (
+              <Button
+                size="xs"
+                variant="ghost-muted"
+                onClick={() => void canvas.pullSlices([slice])}
+              >
+                <ArrowRightToLineIcon />
+                <T>Pull card</T>
+              </Button>
+            )}
+          </>
+        )
       }
     >
       <CanvasMarkdown card={card} hasHeight={hasHeight} />

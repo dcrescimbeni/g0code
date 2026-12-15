@@ -41,6 +41,7 @@ export function CanvasCard({
   nodeId,
   kind,
   selected,
+  running = false,
   explicitHeight = false,
   input = false,
   contextSource = false,
@@ -55,6 +56,7 @@ export function CanvasCard({
   nodeId: CanvasNodeId;
   kind: CanvasNode["kind"];
   selected: boolean;
+  running?: boolean;
   explicitHeight?: boolean;
   input?: boolean;
   contextSource?: boolean;
@@ -78,7 +80,6 @@ export function CanvasCard({
   } = useCanvas();
   const hasHiddenCards =
     nodesById.get(nodeId)?.zettelChildNodeIds?.length || tuckedPromptsById.has(nodeId);
-  const canResize = canEdit && !runningNodes.has(nodeId);
   const limits = CARD_SIZE_LIMITS[kind];
   const targetInteractive = kind === "prompt";
   const sourceConnectable = canEdit && (contextSource || kind === "prompt");
@@ -90,7 +91,7 @@ export function CanvasCard({
   }, [updateNodeInternals, nodeId, handleSignature]);
 
   const handleDoubleClick = (event: MouseEvent) => {
-    if (!canResize || !explicitHeight) return;
+    if (!canEdit || !explicitHeight) return;
     if (
       event.target instanceof Element &&
       event.target.closest(".react-flow__resize-control.top, .react-flow__resize-control.bottom")
@@ -105,13 +106,17 @@ export function CanvasCard({
       onPointerDownCapture={() => activateCard(nodeId)}
       onFocusCapture={() => activateCard(nodeId)}
       data-selected={selected || undefined}
+      data-running={running || undefined}
       onDoubleClick={handleDoubleClick}
       className={cn(
-        "rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
+        "rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary",
+        !running && "data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
+        running && "border-2 border-dashed",
+        running && !selected && "border-info/50 dark:border-info-foreground/45",
         explicitHeight && "flex h-full flex-col",
       )}
     >
-      {canResize && (
+      {canEdit && (
         <>
           {EDGE_CONTROLS.map(({ position, direction }) => (
             <NodeResizeControl
@@ -190,7 +195,10 @@ export function CanvasCard({
       )}
       <header
         data-canvas-card-header
-        className="flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b border-border bg-muted/35 px-3 py-1"
+        className={cn(
+          "flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b border-border px-3 py-1",
+          running ? "bg-info/10 dark:bg-info/12" : "bg-muted/35",
+        )}
       >
         <div className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</div>
         <div
