@@ -66,6 +66,7 @@ export const CanvasContext = createContext<{
   canRun: boolean;
   canCancelRun: boolean;
   canUpload: boolean;
+  annotateImage: (card: CanvasNode, pinId?: string) => void;
   capturePhoto: (target?: CanvasNode) => void;
   uploadImages: (
     files: readonly File[],

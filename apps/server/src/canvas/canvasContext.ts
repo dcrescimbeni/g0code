@@ -193,8 +193,23 @@ export function contextSlices(
     switch (source.kind) {
       case "prompt":
         return [slice("whole_card", source.promptText ?? "")];
-      case "image":
-        return [slice("image", source.imageName ?? "Image")];
+      case "image": {
+        const name = source.imageName ?? "Image";
+        const comments = source.imageSketch?.comments
+          .map(({ text }) => text.trim())
+          .filter(Boolean);
+        return [
+          slice(
+            "image",
+            comments?.length
+              ? [
+                  "Image comments on " + name + ":",
+                  ...comments.map((text, index) => "[" + (index + 1) + "] " + text),
+                ].join("\n")
+              : name,
+          ),
+        ];
+      }
       case "response":
       case "note":
         return [slice("whole_card", source.markdown ?? "")];

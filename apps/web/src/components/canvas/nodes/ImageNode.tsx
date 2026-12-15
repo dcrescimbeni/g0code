@@ -1,13 +1,15 @@
 import type { NodeProps } from "@xyflow/react";
-import { T, useGT } from "gt-react";
+import { T, useGT, Plural, Var } from "gt-react";
 import {
   ArrowRightToLineIcon,
   CameraIcon,
+  PencilIcon,
+  MessageCircleIcon,
   DownloadIcon,
   ImagesIcon,
   UploadIcon,
 } from "lucide-react";
-import { memo, useRef } from "react";
+import { memo, useRef, useState } from "react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { AttachmentImage } from "~/components/media/AttachmentImage";
@@ -19,6 +21,7 @@ import { cn } from "~/lib/utils";
 
 import { useCanvas, type FlowCanvasNode } from "../canvasContext";
 import { wholeCard } from "../canvasGraph";
+import { pinRadius } from "../imageSketch";
 import { CanvasCard } from "./CanvasCard";
 import { TuckedPromptChips } from "./TuckedPromptChips";
 
@@ -28,6 +31,10 @@ export const ImageNode = memo(function ImageNode({
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
+  const [size, setSize] = useState<{ width: number; height: number }>();
+  const canAnnotate = canvas.canEdit && canvas.canUpload;
+  const blank = card.imageSketch?.blankCanvas;
+  const comments = card.imageSketch?.comments;
   const fileInput = useRef<HTMLInputElement>(null);
   const asset = useAssetUrlState(
     canvas.environmentId,
@@ -62,6 +69,15 @@ export const ImageNode = memo(function ImageNode({
             <CameraIcon />
             <T>Camera</T>
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canAnnotate}
+            onClick={() => canvas.annotateImage(card)}
+          >
+            <PencilIcon />
+            <T>Sketch</T>
+          </Button>
           <input
             ref={fileInput}
             type="file"
@@ -92,15 +108,21 @@ export const ImageNode = memo(function ImageNode({
 
   return (
     <CanvasCard
-      label={<T>Image</T>}
+      label={blank ? <T>Sketch</T> : <T>Image</T>}
       nodeId={card.id}
       kind="image"
       selected={selected || canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
       explicitHeight={hasHeight}
-      input={producer?.targetHandle === "artifact-in" ? "artifact-in" : !!producer}
+      input={!!producer}
       contextSource
       actions={
         <>
+          {canAnnotate && (
+            <Button size="xs" variant="ghost-muted" onClick={() => canvas.annotateImage(card)}>
+              <PencilIcon />
+              {blank ? gt`Edit sketch` : gt`Annotate`}
+            </Button>
+          )}
           {asset._tag === "Success" && (
             <Button
               size="icon-xs"
@@ -133,36 +155,105 @@ export const ImageNode = memo(function ImageNode({
       <figure
         className={cn("overflow-hidden rounded-b-xl", hasHeight && "flex min-h-0 flex-1 flex-col")}
       >
-        <button
-          type="button"
-          className={cn(
-            "grid w-full place-items-center bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            hasHeight && "min-h-0 flex-1 overflow-hidden",
+        <div className={cn("relative", hasHeight && "flex min-h-0 flex-1")}>
+          <button
+            type="button"
+            className={cn(
+              "grid w-full grid-rows-[minmax(0,1fr)] place-items-center bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              hasHeight && "min-h-0 flex-1 overflow-hidden",
+            )}
+            aria-label={gt`Select image ${{ name }}`}
+            aria-pressed={canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
+            disabled={!canvas.canEdit}
+            onClick={() => canvas.selectSlice(slice, true)}
+          >
+            {asset._tag === "Success" ? (
+              <AttachmentImage
+                src={asset.url}
+                name={name}
+                mimeType={card.imageMimeType}
+                alt={name}
+                draggable={false}
+                onLoad={
+                  comments?.length
+                    ? (e) =>
+                        setSize({
+                          width: e.currentTarget.naturalWidth,
+                          height: e.currentTarget.naturalHeight,
+                        })
+                    : undefined
+                }
+                className={cn("w-full object-contain", hasHeight ? "h-full" : "max-h-80")}
+              />
+            ) : (
+              <span className="p-4 text-sm text-muted-foreground">
+                {asset.waiting ? gt`Loading image…` : gt`Image unavailable`}
+              </span>
+            )}
+          </button>
+          {size && !!comments?.length && (
+            <svg
+              className="pointer-events-none absolute inset-0 size-full"
+              viewBox={`0 0 ${size.width} ${size.height}`}
+            >
+              {comments.map((pin) => {
+                const r = pinRadius(size, !!blank);
+                return (
+                  <foreignObject
+                    key={pin.id}
+                    x={pin.x - r}
+                    y={pin.y - r}
+                    width={r * 2}
+                    height={r * 2}
+                    className="pointer-events-auto"
+                  >
+                    <SharedTooltipTrigger
+                      label={pin.text}
+                      render={
+                        <button
+                          type="button"
+                          aria-label={pin.text}
+                          className="size-full cursor-pointer rounded-full rounded-bl-sm bg-transparent transition-shadow hover:ring-2 hover:ring-white/90 hover:ring-inset focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
+                          onClick={() =>
+                            canAnnotate
+                              ? canvas.annotateImage(card, pin.id)
+                              : canvas.selectSlice(slice, true)
+                          }
+                        />
+                      }
+                    />
+                  </foreignObject>
+                );
+              })}
+            </svg>
           )}
-          aria-label={gt`Select image ${{ name }}`}
-          aria-pressed={canvas.selectedSlices.some((entry) => entry.nodeId === card.id)}
-          disabled={!canvas.canEdit}
-          onClick={() => canvas.selectSlice(slice, true)}
-        >
-          {asset._tag === "Success" ? (
-            <AttachmentImage
-              src={asset.url}
-              name={name}
-              mimeType={card.imageMimeType}
-              alt={name}
-              draggable={false}
-              className={cn("w-full object-contain", hasHeight ? "h-full" : "max-h-80")}
-            />
-          ) : (
-            <span className="p-4 text-sm text-muted-foreground">
-              {asset.waiting ? gt`Loading image…` : gt`Image unavailable`}
-            </span>
-          )}
-        </button>
+        </div>
         <figcaption className="@container flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground">
           <SharedTooltipTrigger render={<span className="truncate" />} label={name}>
             {name}
           </SharedTooltipTrigger>
+          {!!comments?.length && (
+            <Button
+              size="xs-pill"
+              variant="secondary"
+              disabled={!canAnnotate}
+              onClick={() => canvas.annotateImage(card, comments[0]?.id)}
+            >
+              <MessageCircleIcon />
+              <T>
+                <Plural
+                  n={comments.length}
+                  one={
+                    <>
+                      <Var>{comments.length}</Var> comment
+                    </>
+                  }
+                >
+                  <Var>{comments.length}</Var> comments
+                </Plural>
+              </T>
+            </Button>
+          )}
           {canvas.canEdit && canvas.canRun && (
             <Button
               size="xs"

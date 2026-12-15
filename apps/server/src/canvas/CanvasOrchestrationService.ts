@@ -1295,6 +1295,26 @@ const make = Effect.gen(function* () {
             return { ...node, annotations };
           }
           if (
+            input.edit?.id === node.id &&
+            node.imageAttachmentId &&
+            snapshot.nodes.find(({ id }) => id === node.id)?.sourceImageAttachmentId ===
+              node.imageAttachmentId
+          ) {
+            const path = resolveAttachmentPathById({
+              attachmentsDir: config.attachmentsDir,
+              attachmentId: node.imageAttachmentId,
+            });
+            const imageMimeType = path && Option.getOrUndefined(Mime.getType(path));
+            if (imageMimeType)
+              return {
+                ...node,
+                imageMimeType,
+                imageName:
+                  (node.imageName ?? "Image").replace(/\.[^.]+$/, "") +
+                  inferImageExtension({ mimeType: imageMimeType }),
+              };
+          }
+          if (
             node.kind !== "image" ||
             !node.imageAttachmentId ||
             parseThreadSegmentFromAttachmentId(node.imageAttachmentId) !==

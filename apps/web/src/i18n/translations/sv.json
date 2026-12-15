@@ -9449,6 +9449,34 @@
   "8b34ad9c27a7baa7": "Sammanfatta beslut, konflikter och öppna frågor på den här arbetsytan.",
   "60fd72fa174a58f1": "Lägg till en anteckning eller en prompt för att skapa en sammanfattning.",
   "e1697193070552d5": "Använd @brief i en prompt för att inkludera den här sammanfattningen.",
+  "9a0ac34f1d8f0881": "Skiss",
+  "9ba5da0b751bfa62": "Rektangel",
+  "626bb49b99ec3ab9": "Cirkel",
+  "68e178d0ad5e4929": "Pil",
+  "9af41779502534ed": "Text",
+  "30f6db03422ec848": "Kommentar",
+  "1cc0f3ddca490b5f": "Blå",
+  "b32b65fa2a092bf0": "Röd",
+  "2df2a81364669977": "Orange",
+  "4765c26f3c0df655": "Grön",
+  "ca8c7a366594193f": "Vit",
+  "14396c427016cfc8": "Svart",
+  "1c1816957772651f": "Kunde inte rendera bilden",
+  "3b21b80d19724f33": "Redigera skiss",
+  "e55e993c46080291": "Kommentera bild",
+  "d2f1ec3806af9f3e": "Skissnamn",
+  "beb5e887d05e6b3a": "Gör om",
+  "9fee73fef652b246": "Kommentarer",
+  "e97a2d246812a23c": "Bilden är inte tillgänglig",
+  "b2c0f3e7631946a4": "Läser in bild…",
+  "dda0b75fc5854fda": "Ta bort",
+  "af7899e312a4e8a6": "Lägg till en kommentar…",
+  "245c389868369590": "Klicka för att lägga till en kommentar",
+  "02814883917d21ce": "Dra för att flytta",
+  "fb4516dffeebe159": "Klar",
+  "aba29e77e52bca46": "Ta bort",
+  "d31dc412ebd02566": "Kommentarer",
+  "e691953e3f85c22a": "Begränsa",
   "c4216edf5ff60177": "Markera (V)",
   "37f8dd0262c62255": "Panorera (H)",
   "df2d8a43428742cd": "Det gick inte att spara ändringarna på arbetsytan",
@@ -9485,6 +9513,7 @@
   "57f9dcd77146f987": "Importera session",
   "86d681e02962bb29": "Prompt",
   "88f023eca629b60d": "Nytt promptkort",
+  "a9cf0307b74d1ead": "Kunde inte förbereda PNG-filen. Prova en mindre bild.",
   "03fddeaabe389f94": "Arbetsyta",
   "95e95c2913a689fd": "Arbetsytan har tagits bort",
   "63588ee704fe5ea6": "Det gick inte att öppna arbetsytan",
@@ -9678,7 +9707,6 @@
   "8efcc803cb1c777c": "Förhandsvisa bild",
   "83d23a73a0803165": "Ljudet är inte tillgängligt",
   "7695b309fcb3dad0": "Videon är inte tillgänglig",
-  "e97a2d246812a23c": "Bilden är inte tillgänglig",
   "8ad0c5cca6bc8209": "Läser in bild",
   "b0869ddd3f0cf8c2": "Den här anslutningen kan inte läsa värdens filer. Parkoppla igen med en ny länk för att visa den.",
   "1651eb07eccaf7ce": [
@@ -10082,9 +10110,7 @@
   "c2dd19b9617988e9": "Rita på fri hand (D)",
   "96c3e86b433a1516": "Rita",
   "63d4a03aa577bc10": "Rita en pil (A)",
-  "68e178d0ad5e4929": "Pil",
   "6d4a636057dee7f2": "Lägg till en textetikett (T)",
-  "9af41779502534ed": "Text",
   "ab278e51c22e201a": "Sudda ett streck (E)",
   "39aaa5d9fd739713": "Sudda",
   "ad422c0ee1a91555": "Streckfärg",
@@ -12072,7 +12098,6 @@
   "24cb12984b89efcc": "Enheter som loggar in på ditt T3 Connect-konto väntar tills någon som redan är ansluten här godkänner dem.",
   "830c0d59f168e295": "Knyt ihop dina enheter. Publicera den här miljön och anslut resten, allt på ett ställe.",
   "caaf2ca5395728f5": "Visa inte det här igen",
-  "fb4516dffeebe159": "Klar",
   "a4461ecfdea68985": "Inga andra miljöer är publicerade på ditt konto än. Publicera en från en annan enhet så visas den här.",
   "f86e7e678621647e": "Det gick inte att lägga till datorn",
   "8b883c038d6b98a6": "Det gick inte att avvisa datorn",
@@ -12449,7 +12474,6 @@
   "d42b8c628ac8a27d": "Oväntat vikningssvar från Android.",
   "c586847a4804bd0e": ["Vikkommandot misslyckades (", ["status"], ")."],
   "f3722f25e8b86480": "Ta bort kommentar",
-  "af7899e312a4e8a6": "Lägg till en kommentar…",
   "2460963f1dc69e20": ["Kommentera raderna ", ["rangeLabel"]],
   "be7ff035ead03fdb": [["shortcut"], " för att skicka"],
   "fb7f161a96a63695": "Läser in diff…",
@@ -12776,7 +12800,6 @@
   "8b66f7a0e87bdd36": "Anpassa bredd",
   "7a7a8dede71dc0db": "Sök i PDF",
   "c1c52ebba3cc943a": "Nästa matchande sida",
-  "b2c0f3e7631946a4": "Läser in bild…",
   "d97b3b273277772c": "Anpassa bild",
   "ad44ecf88755e999": "Faktisk bildstorlek",
   "e45372c7581bd054": ["Zooma ", ["name"]],
@@ -23049,7 +23072,6 @@
   "886efac758093a44": "Dölj 1 oanvänt block",
   "59be69bd0e54f833": ["Dölj ", ["count"], " oanvända block"],
   "53f0eab06d76e7fb": "Förfina koden",
-  "aba29e77e52bca46": "Ta bort",
   "32ad6b9868508897": "Kommentera",
   "630983f4f3ea443a": "Lägg till textutdrag",
   "94588433f84d195a": "Använd textutdraget",
@@ -23081,7 +23103,35 @@
   "cd952471dc434651": ["Välj bilden ", ["name"]],
   "6213bf4da65dd1b2": "Generera variant",
   "0fb7d77d920191f9": "Ladda upp",
+  "933eca567bd9d5cb": "Skiss",
   "5ed8dee5d0dc0a58": "Generera",
+  "9cb0be584c257bb7": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " kommentar"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " kommentarer"
+        ]
+      },
+      "t": "p"
+    }
+  },
   "cce49a6819116ac9": "Redigera anteckning",
   "6eef8b0f32d6e512": "Anteckningens rubrik",
   "1de3e8864439227d": "Anteckningens text",

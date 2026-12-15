@@ -59,6 +59,29 @@ function editNode(
       return node.kind === "image" && !node.imageAttachmentId
         ? { ...node, kind: "prompt", imageAspectRatio: "auto" }
         : undefined;
+    case "saveSketch":
+    case "restoreImage": {
+      if (node.kind !== "image") return;
+      if (
+        edit.type === "restoreImage" ||
+        (!edit.imageSketch.blankCanvas &&
+          !edit.imageSketch.elements.length &&
+          !edit.imageSketch.comments.length)
+      ) {
+        const { sourceImageAttachmentId, imageSketch: _, ...photo } = node;
+        return sourceImageAttachmentId
+          ? { ...photo, imageAttachmentId: sourceImageAttachmentId }
+          : node;
+      }
+      const { type: _, ...fields } = edit;
+      if (fields.imageSketch.blankCanvas) {
+        if (node.imageAttachmentId && !node.imageSketch?.blankCanvas) return;
+        return { ...node, ...fields };
+      }
+      const sourceImageAttachmentId = node.sourceImageAttachmentId ?? node.imageAttachmentId;
+      if (!sourceImageAttachmentId || node.imageSketch?.blankCanvas) return;
+      return { ...node, ...fields, sourceImageAttachmentId };
+    }
     case "attachImage": {
       if (node.kind !== "image" || node.imageAttachmentId) return;
       const { type: _, ...fields } = edit;
@@ -81,6 +104,8 @@ export function resolveCanvasChanges(
       node.canvasId !== input.canvasId ||
       nodes.has(node.id) ||
       removed.has(node.id) ||
+      (node.imageSketch &&
+        (node.kind !== "image" || !node.imageAttachmentId || !node.imageSketch.blankCanvas)) ||
       node.kind === "diff" ||
       node.kind === "zettel"
     )

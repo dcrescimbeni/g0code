@@ -9501,6 +9501,34 @@
   "8b34ad9c27a7baa7": "Resume las decisiones, los conflictos y las preguntas pendientes de este lienzo.",
   "60fd72fa174a58f1": "Añade una nota o un prompt para generar un resumen.",
   "e1697193070552d5": "Usa @brief en un prompt para incluir este resumen.",
+  "9a0ac34f1d8f0881": "Boceto",
+  "9ba5da0b751bfa62": "Rectángulo",
+  "626bb49b99ec3ab9": "Círculo",
+  "68e178d0ad5e4929": "Flecha",
+  "9af41779502534ed": "Texto",
+  "30f6db03422ec848": "Comentario",
+  "1cc0f3ddca490b5f": "Azul",
+  "b32b65fa2a092bf0": "Rojo",
+  "2df2a81364669977": "Naranja",
+  "4765c26f3c0df655": "Verde",
+  "ca8c7a366594193f": "Blanco",
+  "14396c427016cfc8": "Negro",
+  "1c1816957772651f": "No se pudo generar la imagen",
+  "3b21b80d19724f33": "Editar boceto",
+  "e55e993c46080291": "Anotar",
+  "d2f1ec3806af9f3e": "Nombre del boceto",
+  "beb5e887d05e6b3a": "Rehacer",
+  "9fee73fef652b246": "Comentarios",
+  "e97a2d246812a23c": "Imagen no disponible",
+  "b2c0f3e7631946a4": "Cargando la imagen…",
+  "dda0b75fc5854fda": "Eliminar",
+  "af7899e312a4e8a6": "Añade un comentario…",
+  "245c389868369590": "Haz clic para añadir un comentario",
+  "02814883917d21ce": "Arrastra para mover",
+  "fb4516dffeebe159": "Terminado",
+  "aba29e77e52bca46": "Eliminar",
+  "d31dc412ebd02566": "Comentarios",
+  "e691953e3f85c22a": "Restringir",
   "c4216edf5ff60177": "Seleccionar (V)",
   "37f8dd0262c62255": "Desplazar (H)",
   "df2d8a43428742cd": "No se pudieron guardar los cambios del lienzo",
@@ -9529,6 +9557,7 @@
   "57f9dcd77146f987": "Importar sesión",
   "86d681e02962bb29": "Prompt",
   "88f023eca629b60d": "Nueva tarjeta de prompt",
+  "a9cf0307b74d1ead": "No se pudo preparar el PNG. Prueba con una imagen más pequeña.",
   "03fddeaabe389f94": "Lienzo",
   "95e95c2913a689fd": "Se eliminó este lienzo",
   "63588ee704fe5ea6": "No se pudo abrir el lienzo",
@@ -9722,7 +9751,6 @@
   "8efcc803cb1c777c": "Vista previa de la imagen",
   "83d23a73a0803165": "Audio no disponible",
   "7695b309fcb3dad0": "Vídeo no disponible",
-  "e97a2d246812a23c": "Imagen no disponible",
   "8ad0c5cca6bc8209": "Cargando imagen",
   "b0869ddd3f0cf8c2": "Esta conexión no puede leer archivos del host. Vuelve a emparejar con un enlace nuevo para verlo.",
   "1651eb07eccaf7ce": [
@@ -10126,9 +10154,7 @@
   "c2dd19b9617988e9": "Dibujar a mano alzada (D)",
   "96c3e86b433a1516": "Dibujar",
   "63d4a03aa577bc10": "Dibujar una flecha (A)",
-  "68e178d0ad5e4929": "Flecha",
   "6d4a636057dee7f2": "Añadir una etiqueta de texto (T)",
-  "9af41779502534ed": "Texto",
   "ab278e51c22e201a": "Borrar un trazo (E)",
   "39aaa5d9fd739713": "Borrar",
   "ad422c0ee1a91555": "Color del trazo",
@@ -12116,7 +12142,6 @@
   "24cb12984b89efcc": "Los dispositivos que inician sesión en tu cuenta de T3 Connect esperan hasta que alguien ya conectado aquí los apruebe.",
   "830c0d59f168e295": "Conecta tus dispositivos entre sí. Publica este entorno y conecta el resto, todo en un mismo lugar.",
   "caaf2ca5395728f5": "No volver a mostrar",
-  "fb4516dffeebe159": "Terminado",
   "a4461ecfdea68985": "Aún no hay otros entornos publicados en tu cuenta. Publica uno desde otro dispositivo y aparecerá aquí.",
   "f86e7e678621647e": "No se pudo añadir el equipo",
   "8b883c038d6b98a6": "No se pudo rechazar el equipo",
@@ -12503,7 +12528,6 @@
   "d42b8c628ac8a27d": "Respuesta de plegado de Android inesperada.",
   "c586847a4804bd0e": ["Falló el comando de plegado (", ["status"], ")."],
   "f3722f25e8b86480": "Eliminar comentario",
-  "af7899e312a4e8a6": "Añade un comentario…",
   "2460963f1dc69e20": ["Comentar las líneas ", ["rangeLabel"]],
   "be7ff035ead03fdb": [["shortcut"], " para enviar"],
   "fb7f161a96a63695": "Cargando el diff…",
@@ -12822,7 +12846,6 @@
   "8b66f7a0e87bdd36": "Ajustar al ancho",
   "7a7a8dede71dc0db": "Buscar en el PDF",
   "c1c52ebba3cc943a": "Siguiente página con coincidencias",
-  "b2c0f3e7631946a4": "Cargando la imagen…",
   "d97b3b273277772c": "Ajustar imagen",
   "ad44ecf88755e999": "Tamaño real de la imagen",
   "e45372c7581bd054": ["Zoom de ", ["name"]],
@@ -23193,7 +23216,6 @@
   "886efac758093a44": "Ocultar 1 bloque sin usar",
   "59be69bd0e54f833": ["Ocultar ", ["count"], " bloques sin usar"],
   "53f0eab06d76e7fb": "Refinar código",
-  "aba29e77e52bca46": "Eliminar",
   "32ad6b9868508897": "Comentar",
   "630983f4f3ea443a": "Agregar fragmento",
   "94588433f84d195a": "Pasar fragmento",
@@ -23225,7 +23247,35 @@
   "cd952471dc434651": ["Seleccionar la imagen ", ["name"]],
   "6213bf4da65dd1b2": "Generar variación",
   "0fb7d77d920191f9": "Subir",
+  "933eca567bd9d5cb": "Boceto",
   "5ed8dee5d0dc0a58": "Generar",
+  "9cb0be584c257bb7": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " comentario"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " comentarios"
+        ]
+      },
+      "t": "p"
+    }
+  },
   "cce49a6819116ac9": "Editar nota",
   "6eef8b0f32d6e512": "Título de la nota",
   "1de3e8864439227d": "Texto de la nota",

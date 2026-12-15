@@ -9587,6 +9587,34 @@
   "8b34ad9c27a7baa7": "Fasse Entscheidungen, Konflikte und offene Fragen auf dieser Arbeitsfläche zusammen.",
   "60fd72fa174a58f1": "Füge eine Notiz oder einen Prompt hinzu, um ein Briefing zu erstellen.",
   "e1697193070552d5": "Verwende @brief in einem Prompt, um dieses Briefing einzufügen.",
+  "9a0ac34f1d8f0881": "Skizze",
+  "9ba5da0b751bfa62": "Rechteck",
+  "626bb49b99ec3ab9": "Kreis",
+  "68e178d0ad5e4929": "Pfeil",
+  "9af41779502534ed": "Text",
+  "30f6db03422ec848": "Kommentar",
+  "1cc0f3ddca490b5f": "Blau",
+  "b32b65fa2a092bf0": "Rot",
+  "2df2a81364669977": "Orange",
+  "4765c26f3c0df655": "Grün",
+  "ca8c7a366594193f": "Weiß",
+  "14396c427016cfc8": "Schwarz",
+  "1c1816957772651f": "Bild konnte nicht gerendert werden",
+  "3b21b80d19724f33": "Skizze bearbeiten",
+  "e55e993c46080291": "Markieren",
+  "d2f1ec3806af9f3e": "Skizzenname",
+  "beb5e887d05e6b3a": "Wiederholen",
+  "9fee73fef652b246": "Kommentare",
+  "e97a2d246812a23c": "Bild nicht verfügbar",
+  "b2c0f3e7631946a4": "Bild wird geladen…",
+  "dda0b75fc5854fda": "Löschen",
+  "af7899e312a4e8a6": "Kommentar hinzufügen…",
+  "245c389868369590": "Klicken, um einen Kommentar hinzuzufügen",
+  "02814883917d21ce": "Zum Verschieben ziehen",
+  "fb4516dffeebe159": "Fertig",
+  "aba29e77e52bca46": "Löschen",
+  "d31dc412ebd02566": "Kommentare",
+  "e691953e3f85c22a": "Einschränken",
   "c4216edf5ff60177": "Auswählen (V)",
   "37f8dd0262c62255": "Verschieben (H)",
   "df2d8a43428742cd": "Änderungen der Leinwand konnten nicht gespeichert werden",
@@ -9623,6 +9651,7 @@
   "57f9dcd77146f987": "Sitzung importieren",
   "86d681e02962bb29": "Prompt",
   "88f023eca629b60d": "Neue Prompt-Karte",
+  "a9cf0307b74d1ead": "PNG konnte nicht vorbereitet werden. Versuche es mit einem kleineren Bild.",
   "03fddeaabe389f94": "Leinwand",
   "95e95c2913a689fd": "Diese Leinwand wurde gelöscht",
   "63588ee704fe5ea6": "Leinwand konnte nicht geöffnet werden",
@@ -9816,7 +9845,6 @@
   "8efcc803cb1c777c": "Bildvorschau",
   "83d23a73a0803165": "Audio nicht verfügbar",
   "7695b309fcb3dad0": "Video nicht verfügbar",
-  "e97a2d246812a23c": "Bild nicht verfügbar",
   "8ad0c5cca6bc8209": "Bild wird geladen",
   "b0869ddd3f0cf8c2": "Diese Verbindung kann keine Dateien des Hosts lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
   "1651eb07eccaf7ce": [
@@ -10225,9 +10253,7 @@
   "c2dd19b9617988e9": "Freihand zeichnen (D)",
   "96c3e86b433a1516": "Zeichnen",
   "63d4a03aa577bc10": "Pfeil zeichnen (A)",
-  "68e178d0ad5e4929": "Pfeil",
   "6d4a636057dee7f2": "Textbeschriftung hinzufügen (T)",
-  "9af41779502534ed": "Text",
   "ab278e51c22e201a": "Strich entfernen (E)",
   "39aaa5d9fd739713": "Radieren",
   "ad422c0ee1a91555": "Strichfarbe",
@@ -12252,7 +12278,6 @@
   "24cb12984b89efcc": "Geräte, die sich bei deinem T3-Connect-Konto anmelden, warten, bis jemand, der hier bereits verbunden ist, sie genehmigt.",
   "830c0d59f168e295": "Vernetze deine Geräte. Veröffentliche diese Umgebung und verbinde die übrigen, alles an einem Ort.",
   "caaf2ca5395728f5": "Nicht mehr anzeigen",
-  "fb4516dffeebe159": "Fertig",
   "a4461ecfdea68985": "In deinem Konto sind noch keine anderen Umgebungen veröffentlicht. Veröffentliche eine von einem anderen Gerät, dann erscheint sie hier.",
   "f86e7e678621647e": "Rechner konnte nicht hinzugefügt werden",
   "8b883c038d6b98a6": "Rechner konnte nicht abgelehnt werden",
@@ -12634,7 +12659,6 @@
   "d42b8c628ac8a27d": "Unerwartete Antwort auf den Android-Faltbefehl.",
   "c586847a4804bd0e": ["Faltbefehl fehlgeschlagen (", ["status"], ")."],
   "f3722f25e8b86480": "Kommentar löschen",
-  "af7899e312a4e8a6": "Kommentar hinzufügen…",
   "2460963f1dc69e20": ["Zeilen ", ["rangeLabel"], " kommentieren"],
   "be7ff035ead03fdb": [["shortcut"], " zum Senden"],
   "fb7f161a96a63695": "Diff wird geladen…",
@@ -12961,7 +12985,6 @@
   "8b66f7a0e87bdd36": "Breite anpassen",
   "7a7a8dede71dc0db": "Im PDF suchen",
   "c1c52ebba3cc943a": "Nächste Seite mit Treffer",
-  "b2c0f3e7631946a4": "Bild wird geladen…",
   "d97b3b273277772c": "Bild einpassen",
   "ad44ecf88755e999": "Tatsächliche Bildgröße",
   "e45372c7581bd054": [["name"], " zoomen"],
@@ -23280,7 +23303,6 @@
   "886efac758093a44": "1 nicht übernommenen Block ausblenden",
   "59be69bd0e54f833": [["count"], " nicht übernommene Blöcke ausblenden"],
   "53f0eab06d76e7fb": "Code verfeinern",
-  "aba29e77e52bca46": "Löschen",
   "32ad6b9868508897": "Kommentieren",
   "630983f4f3ea443a": "Textausschnitt hinzufügen",
   "94588433f84d195a": "Textausschnitt übernehmen",
@@ -23312,7 +23334,35 @@
   "cd952471dc434651": ["Bild ", ["name"], " auswählen"],
   "6213bf4da65dd1b2": "Variante generieren",
   "0fb7d77d920191f9": "Hochladen",
+  "933eca567bd9d5cb": "Skizze",
   "5ed8dee5d0dc0a58": "Generieren",
+  "9cb0be584c257bb7": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " Kommentar"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " Kommentare"
+        ]
+      },
+      "t": "p"
+    }
+  },
   "cce49a6819116ac9": "Notiz bearbeiten",
   "6eef8b0f32d6e512": "Notiztitel",
   "1de3e8864439227d": "Notiztext",

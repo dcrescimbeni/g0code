@@ -10452,6 +10452,34 @@
   "8b34ad9c27a7baa7": "Podsumuj decyzje, konflikty i otwarte pytania z tej tablicy.",
   "60fd72fa174a58f1": "Dodaj notatkę lub prompt, aby wygenerować podsumowanie.",
   "e1697193070552d5": "Użyj @brief w prompcie, aby dołączyć to podsumowanie.",
+  "9a0ac34f1d8f0881": "Szkic",
+  "9ba5da0b751bfa62": "Prostokąt",
+  "626bb49b99ec3ab9": "Koło",
+  "68e178d0ad5e4929": "Strzałka",
+  "9af41779502534ed": "Tekst",
+  "30f6db03422ec848": "Komentarz",
+  "1cc0f3ddca490b5f": "Niebieski",
+  "b32b65fa2a092bf0": "Czerwony",
+  "2df2a81364669977": "Pomarańczowy",
+  "4765c26f3c0df655": "Zielony",
+  "ca8c7a366594193f": "Biały",
+  "14396c427016cfc8": "Czarny",
+  "1c1816957772651f": "Nie udało się wyrenderować obrazu",
+  "3b21b80d19724f33": "Edytuj szkic",
+  "e55e993c46080291": "Dodaj adnotację",
+  "d2f1ec3806af9f3e": "Nazwa szkicu",
+  "beb5e887d05e6b3a": "Ponów",
+  "9fee73fef652b246": "Komentarze",
+  "e97a2d246812a23c": "Obraz niedostępny",
+  "b2c0f3e7631946a4": "Wczytywanie obrazu…",
+  "dda0b75fc5854fda": "Usuń",
+  "af7899e312a4e8a6": "Dodaj komentarz…",
+  "245c389868369590": "Kliknij, aby dodać komentarz",
+  "02814883917d21ce": "Przeciągnij, aby przesunąć",
+  "fb4516dffeebe159": "Gotowe",
+  "aba29e77e52bca46": "Usuń",
+  "d31dc412ebd02566": "Komentarze",
+  "e691953e3f85c22a": "Ogranicz",
   "c4216edf5ff60177": "Zaznacz (V)",
   "37f8dd0262c62255": "Przesuń widok (H)",
   "df2d8a43428742cd": "Nie udało się zapisać zmian na tablicy",
@@ -10488,6 +10516,7 @@
   "57f9dcd77146f987": "Importuj sesję",
   "86d681e02962bb29": "Prompt",
   "88f023eca629b60d": "Nowa karta promptu",
+  "a9cf0307b74d1ead": "Nie udało się przygotować pliku PNG. Spróbuj użyć mniejszego obrazu.",
   "03fddeaabe389f94": "Tablica",
   "95e95c2913a689fd": "Ta tablica została usunięta",
   "63588ee704fe5ea6": "Nie udało się otworzyć tablicy",
@@ -10689,7 +10718,6 @@
   "8efcc803cb1c777c": "Podgląd obrazu",
   "83d23a73a0803165": "Dźwięk niedostępny",
   "7695b309fcb3dad0": "Wideo niedostępne",
-  "e97a2d246812a23c": "Obraz niedostępny",
   "8ad0c5cca6bc8209": "Wczytywanie obrazu",
   "b0869ddd3f0cf8c2": "To połączenie nie może odczytać plików hosta. Sparuj ponownie z nowym linkiem, aby go wyświetlić.",
   "1651eb07eccaf7ce": [
@@ -11113,9 +11141,7 @@
   "c2dd19b9617988e9": "Rysuj odręcznie (D)",
   "96c3e86b433a1516": "Rysuj",
   "63d4a03aa577bc10": "Narysuj strzałkę (A)",
-  "68e178d0ad5e4929": "Strzałka",
   "6d4a636057dee7f2": "Dodaj etykietę tekstową (T)",
-  "9af41779502534ed": "Tekst",
   "ab278e51c22e201a": "Usuń linię (E)",
   "39aaa5d9fd739713": "Gumka",
   "ad422c0ee1a91555": "Kolor linii",
@@ -13179,7 +13205,6 @@
   "24cb12984b89efcc": "Urządzenia, które logują się na Twoje konto T3 Connect, czekają, aż ktoś już połączony tutaj je zatwierdzi.",
   "830c0d59f168e295": "Połącz swoje urządzenia w siatkę. Opublikuj to środowisko i podłącz pozostałe, wszystko w jednym miejscu.",
   "caaf2ca5395728f5": "Nie pokazuj tego ponownie",
-  "fb4516dffeebe159": "Gotowe",
   "a4461ecfdea68985": "Żadne inne środowiska nie są jeszcze publikowane na Twoje konto. Opublikuj jedno z innego urządzenia, a pojawi się tutaj.",
   "f86e7e678621647e": "Nie udało się dodać komputera",
   "8b883c038d6b98a6": "Nie udało się odrzucić komputera",
@@ -13559,7 +13584,6 @@
   "d42b8c628ac8a27d": "Nieoczekiwana odpowiedź Androida na polecenie złożenia.",
   "c586847a4804bd0e": ["Polecenie złożenia nie powiodło się (", ["status"], ")."],
   "f3722f25e8b86480": "Usuń komentarz",
-  "af7899e312a4e8a6": "Dodaj komentarz…",
   "2460963f1dc69e20": ["Skomentuj wiersze ", ["rangeLabel"]],
   "be7ff035ead03fdb": [["shortcut"], ", aby wysłać"],
   "fb7f161a96a63695": "Wczytywanie różnic…",
@@ -13914,7 +13938,6 @@
   "8b66f7a0e87bdd36": "Dopasuj szerokość",
   "7a7a8dede71dc0db": "Znajdź w pliku PDF",
   "c1c52ebba3cc943a": "Następna pasująca strona",
-  "b2c0f3e7631946a4": "Wczytywanie obrazu…",
   "d97b3b273277772c": "Dopasuj obraz",
   "ad44ecf88755e999": "Rzeczywisty rozmiar obrazu",
   "e45372c7581bd054": ["Powiększenie ", ["name"]],
@@ -24837,7 +24860,6 @@
   "886efac758093a44": "Ukryj 1 nieużywany blok",
   "59be69bd0e54f833": ["Ukryj nieużywane bloki (", ["count"], ")"],
   "53f0eab06d76e7fb": "Dopracuj kod",
-  "aba29e77e52bca46": "Usuń",
   "32ad6b9868508897": "Skomentuj",
   "630983f4f3ea443a": "Dodaj fragment tekstu",
   "94588433f84d195a": "Użyj fragmentu tekstu",
@@ -24869,7 +24891,42 @@
   "cd952471dc434651": ["Wybierz obraz ", ["name"]],
   "6213bf4da65dd1b2": "Wygeneruj wariant",
   "0fb7d77d920191f9": "Prześlij",
+  "933eca567bd9d5cb": "Szkic",
   "5ed8dee5d0dc0a58": "Generuj",
+  "9cb0be584c257bb7": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " komentarz"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " komentarzy"
+        ],
+        "few": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " komentarze"
+        ]
+      },
+      "t": "p"
+    }
+  },
   "cce49a6819116ac9": "Edytuj notatkę",
   "6eef8b0f32d6e512": "Tytuł notatki",
   "1de3e8864439227d": "Treść notatki",

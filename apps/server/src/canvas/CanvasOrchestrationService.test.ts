@@ -2167,6 +2167,29 @@ describe("CanvasOrchestrationService", () => {
       expect(savedImageId).not.toBe(uploadedId);
       yield* fs.remove(uploadedPath);
       for (const prompt of [first, second]) {
+        if (prompt === second) {
+          const flattened = ChatAttachmentId.make(createPendingAttachmentId());
+          yield* fs.writeFile(path.join(attachmentsDir, flattened + ".png"), Uint8Array.of(4, 5));
+          const edit = {
+            type: "saveSketch",
+            id: image.id,
+            imageAttachmentId: flattened,
+            imageName: "mockup.png",
+            imageMimeType: "image/png",
+            imageSketch: {
+              elements: [],
+              comments: [
+                { id: "a", x: 10, y: 10, text: " Move this " },
+                { id: "b", x: 15, y: 15, text: " " },
+                { id: "c", x: 20, y: 20, text: "Keep this" },
+              ],
+            },
+          } as const;
+          const changed = yield* service.saveGraph({ canvasId, edit });
+          expect(changed.upsertNodes[0]?.imageAttachmentId).not.toBe(flattened);
+          const reopened = yield* service.saveGraph({ canvasId, edit });
+          expect(reopened.upsertNodes[0]?.sourceImageAttachmentId).toBe(savedImageId);
+        }
         const run = yield* service.runPrompt({
           canvasId,
           promptNodeId: prompt.id,
@@ -2180,7 +2203,7 @@ describe("CanvasOrchestrationService", () => {
       );
       expect(attachments).toMatchObject([
         { type: "image", name: "mockup.png", mimeType: "image/png", sizeBytes: 3 },
-        { type: "image", name: "mockup.png", mimeType: "image/png", sizeBytes: 3 },
+        { type: "image", name: "mockup.png", mimeType: "image/png", sizeBytes: 2 },
       ]);
       expect(attachments[0]?.id).not.toBe(attachments[1]?.id);
       expect(attachments[0]?.id).not.toBe(savedImageId);
@@ -2196,6 +2219,16 @@ describe("CanvasOrchestrationService", () => {
       const message = fixture.launches[1]?.initialMessage;
       expect(message?.attachments).toHaveLength(2);
       expect(message?.attachments[0]).toMatchObject({ name: "page.png", sizeBytes: 3 });
+      expect(message?.text).toContain(
+        "Image comments on mockup.png:\n[1] Move this\n[2] Keep this",
+      );
+      const restored = yield* service.saveGraph({
+        canvasId,
+        edit: { type: "restoreImage", id: image.id },
+      });
+      expect(restored.upsertNodes[0]?.imageAttachmentId).toBe(savedImageId);
+      expect(restored.upsertNodes[0]?.imageSketch).toBeUndefined();
+      expect(restored.upsertNodes[0]?.sourceImageAttachmentId).toBeUndefined();
       expect(message?.text).toContain("https://example.org");
       expect(message?.text).toContain("Change this header");
       expect(message?.text).toContain("src/header.ts");

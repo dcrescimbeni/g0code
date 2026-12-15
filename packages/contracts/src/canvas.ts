@@ -149,6 +149,46 @@ export const CanvasAnnotation = Schema.Struct({
 });
 export type CanvasAnnotation = typeof CanvasAnnotation.Type;
 
+const sketchStroke = { id: Schema.String, color: Schema.String, strokeWidth: Schema.Number };
+const sketchBox = {
+  ...sketchStroke,
+  ...CanvasPosition.fields,
+  width: Schema.Number,
+  height: Schema.Number,
+};
+const sketchLabel = { id: Schema.String, ...CanvasPosition.fields, text: Schema.String };
+
+export const CanvasImageSketch = Schema.Struct({
+  elements: Schema.Array(
+    Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("rect"), ...sketchBox }),
+      Schema.Struct({ kind: Schema.Literal("ellipse"), ...sketchBox }),
+      Schema.Struct({
+        kind: Schema.Literal("arrow"),
+        ...sketchStroke,
+        x1: Schema.Number,
+        y1: Schema.Number,
+        x2: Schema.Number,
+        y2: Schema.Number,
+      }),
+      Schema.Struct({
+        kind: Schema.Literal("text"),
+        ...sketchLabel,
+        color: Schema.String,
+        fontSize: Schema.Number,
+      }),
+    ]),
+  ),
+  comments: Schema.Array(Schema.Struct(sketchLabel)),
+  blankCanvas: Schema.optionalKey(
+    Schema.Struct({
+      width: Schema.Number,
+      height: Schema.Number,
+    }),
+  ),
+});
+export type CanvasImageSketch = typeof CanvasImageSketch.Type;
+
 export const CanvasNode = Schema.Struct({
   id: CanvasNodeId,
   canvasId: CanvasId,
@@ -178,6 +218,8 @@ export const CanvasNode = Schema.Struct({
   modelSelection: Schema.optionalKey(ModelSelection),
   imageAspectRatio: Schema.optionalKey(Schema.Literals(CANVAS_IMAGE_ASPECT_RATIOS)),
   imageAttachmentId: Schema.optionalKey(ChatAttachmentId),
+  sourceImageAttachmentId: Schema.optionalKey(ChatAttachmentId),
+  imageSketch: Schema.optionalKey(CanvasImageSketch),
   imageName: Schema.optionalKey(Schema.String),
   imageMimeType: Schema.optionalKey(Schema.String),
   markdown: Schema.optionalKey(Schema.String),
@@ -485,6 +527,15 @@ const CanvasNodeEdit = Schema.Union([
   }),
   Schema.Struct({ type: Schema.Literal("generateImage"), id: CanvasNodeId }),
   Schema.Struct({
+    type: Schema.Literal("saveSketch"),
+    id: CanvasNodeId,
+    imageAttachmentId: ChatAttachmentId,
+    imageName: Schema.String,
+    imageMimeType: Schema.String,
+    imageSketch: CanvasImageSketch,
+  }),
+  Schema.Struct({ type: Schema.Literal("restoreImage"), id: CanvasNodeId }),
+  Schema.Struct({
     type: Schema.Literal("attachImage"),
     id: CanvasNodeId,
     imageAttachmentId: ChatAttachmentId,
@@ -507,6 +558,7 @@ const CanvasNewNode = Schema.Struct({
   modelSelection: CanvasNode.fields.modelSelection,
   imageAspectRatio: CanvasNode.fields.imageAspectRatio,
   imageAttachmentId: CanvasNode.fields.imageAttachmentId,
+  imageSketch: CanvasNode.fields.imageSketch,
   imageName: CanvasNode.fields.imageName,
   imageMimeType: CanvasNode.fields.imageMimeType,
   markdown: CanvasNode.fields.markdown,

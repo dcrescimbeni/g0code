@@ -9533,6 +9533,34 @@
   "8b34ad9c27a7baa7": "Resuma as decisões, os conflitos e as perguntas em aberto deste quadro.",
   "60fd72fa174a58f1": "Adicione uma nota ou um prompt para gerar um resumo.",
   "e1697193070552d5": "Use @brief em um prompt para incluir este resumo.",
+  "9a0ac34f1d8f0881": "Esboço",
+  "9ba5da0b751bfa62": "Retângulo",
+  "626bb49b99ec3ab9": "Círculo",
+  "68e178d0ad5e4929": "Seta",
+  "9af41779502534ed": "Texto",
+  "30f6db03422ec848": "Comentário",
+  "1cc0f3ddca490b5f": "Azul",
+  "b32b65fa2a092bf0": "Vermelho",
+  "2df2a81364669977": "Laranja",
+  "4765c26f3c0df655": "Verde",
+  "ca8c7a366594193f": "Branco",
+  "14396c427016cfc8": "Preto",
+  "1c1816957772651f": "Não foi possível renderizar a imagem",
+  "3b21b80d19724f33": "Editar esboço",
+  "e55e993c46080291": "Anotar",
+  "d2f1ec3806af9f3e": "Nome do esboço",
+  "beb5e887d05e6b3a": "Refazer",
+  "9fee73fef652b246": "Comentários",
+  "e97a2d246812a23c": "Imagem indisponível",
+  "b2c0f3e7631946a4": "Carregando a imagem…",
+  "dda0b75fc5854fda": "Excluir",
+  "af7899e312a4e8a6": "Adicione um comentário…",
+  "245c389868369590": "Clique para adicionar um comentário",
+  "02814883917d21ce": "Arraste para mover",
+  "fb4516dffeebe159": "Concluído",
+  "aba29e77e52bca46": "Excluir",
+  "d31dc412ebd02566": "Comentários",
+  "e691953e3f85c22a": "Restringir",
   "c4216edf5ff60177": "Selecionar (V)",
   "37f8dd0262c62255": "Mover visualização (H)",
   "df2d8a43428742cd": "Não foi possível salvar as alterações da tela",
@@ -9569,6 +9597,7 @@
   "57f9dcd77146f987": "Importar sessão",
   "86d681e02962bb29": "Prompt",
   "88f023eca629b60d": "Novo cartão de prompt",
+  "a9cf0307b74d1ead": "Não foi possível preparar o PNG. Tente uma imagem menor.",
   "03fddeaabe389f94": "Tela",
   "95e95c2913a689fd": "Esta tela foi excluída",
   "63588ee704fe5ea6": "Não foi possível abrir a tela",
@@ -9762,7 +9791,6 @@
   "8efcc803cb1c777c": "Pré-visualizar imagem",
   "83d23a73a0803165": "Áudio indisponível",
   "7695b309fcb3dad0": "Vídeo indisponível",
-  "e97a2d246812a23c": "Imagem indisponível",
   "8ad0c5cca6bc8209": "Carregando imagem",
   "b0869ddd3f0cf8c2": "Esta conexão não consegue ler arquivos do host. Pareie novamente com um novo link para vê-lo.",
   "1651eb07eccaf7ce": [
@@ -10166,9 +10194,7 @@
   "c2dd19b9617988e9": "Desenhar à mão livre (D)",
   "96c3e86b433a1516": "Desenhar",
   "63d4a03aa577bc10": "Desenhar uma seta (A)",
-  "68e178d0ad5e4929": "Seta",
   "6d4a636057dee7f2": "Adicionar um rótulo de texto (T)",
-  "9af41779502534ed": "Texto",
   "ab278e51c22e201a": "Apagar um traço (E)",
   "39aaa5d9fd739713": "Apagar",
   "ad422c0ee1a91555": "Cor do traço",
@@ -12156,7 +12182,6 @@
   "24cb12984b89efcc": "Dispositivos que entram na sua conta do T3 Connect aguardam até que alguém já conectado aqui os aprove.",
   "830c0d59f168e295": "Conecte seus dispositivos em rede. Publique este ambiente e conecte os demais, tudo em um só lugar.",
   "caaf2ca5395728f5": "Não mostrar novamente",
-  "fb4516dffeebe159": "Concluído",
   "a4461ecfdea68985": "Nenhum outro ambiente foi publicado na sua conta ainda. Publique um a partir de outro dispositivo e ele aparecerá aqui.",
   "f86e7e678621647e": "Não foi possível adicionar a máquina",
   "8b883c038d6b98a6": "Não foi possível rejeitar a máquina",
@@ -12537,7 +12562,6 @@
   "d42b8c628ac8a27d": "Resposta inesperada da dobra do Android.",
   "c586847a4804bd0e": ["Falha no comando de dobrar (", ["status"], ")."],
   "f3722f25e8b86480": "Excluir comentário",
-  "af7899e312a4e8a6": "Adicione um comentário…",
   "2460963f1dc69e20": ["Comentar as linhas ", ["rangeLabel"]],
   "be7ff035ead03fdb": [["shortcut"], " para enviar"],
   "fb7f161a96a63695": "Carregando o diff…",
@@ -12864,7 +12888,6 @@
   "8b66f7a0e87bdd36": "Ajustar largura",
   "7a7a8dede71dc0db": "Localizar no PDF",
   "c1c52ebba3cc943a": "Próxima página correspondente",
-  "b2c0f3e7631946a4": "Carregando a imagem…",
   "d97b3b273277772c": "Ajustar imagem",
   "ad44ecf88755e999": "Tamanho real da imagem",
   "e45372c7581bd054": ["Zoom em ", ["name"]],
@@ -23215,7 +23238,6 @@
   "886efac758093a44": "Ocultar 1 bloco não utilizado",
   "59be69bd0e54f833": ["Ocultar ", ["count"], " blocos não utilizados"],
   "53f0eab06d76e7fb": "Refinar código",
-  "aba29e77e52bca46": "Excluir",
   "32ad6b9868508897": "Comentar",
   "630983f4f3ea443a": "Adicionar trecho",
   "94588433f84d195a": "Levar trecho",
@@ -23247,7 +23269,35 @@
   "cd952471dc434651": ["Selecionar imagem ", ["name"]],
   "6213bf4da65dd1b2": "Gerar variação",
   "0fb7d77d920191f9": "Enviar",
+  "933eca567bd9d5cb": "Esboço",
   "5ed8dee5d0dc0a58": "Gerar",
+  "9cb0be584c257bb7": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " comentário"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " comentários"
+        ]
+      },
+      "t": "p"
+    }
+  },
   "cce49a6819116ac9": "Editar nota",
   "6eef8b0f32d6e512": "Título da nota",
   "1de3e8864439227d": "Texto da nota",

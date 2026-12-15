@@ -9350,6 +9350,34 @@
   "8b34ad9c27a7baa7": "Summarize decisions, conflicts and open questions from this canvas.",
   "60fd72fa174a58f1": "Add a note or prompt to generate a brief.",
   "e1697193070552d5": "Use @brief in a prompt to include this brief.",
+  "9a0ac34f1d8f0881": "Sketch",
+  "9ba5da0b751bfa62": "Box",
+  "626bb49b99ec3ab9": "Circle",
+  "68e178d0ad5e4929": "Arrow",
+  "9af41779502534ed": "Text",
+  "30f6db03422ec848": "Comment",
+  "1cc0f3ddca490b5f": "Blue",
+  "b32b65fa2a092bf0": "Red",
+  "2df2a81364669977": "Orange",
+  "4765c26f3c0df655": "Green",
+  "ca8c7a366594193f": "White",
+  "14396c427016cfc8": "Black",
+  "1c1816957772651f": "Could not render image",
+  "3b21b80d19724f33": "Edit sketch",
+  "e55e993c46080291": "Annotate",
+  "d2f1ec3806af9f3e": "Sketch name",
+  "beb5e887d05e6b3a": "Redo",
+  "9fee73fef652b246": "Comments",
+  "e97a2d246812a23c": "Image unavailable",
+  "b2c0f3e7631946a4": "Loading image…",
+  "dda0b75fc5854fda": "Delete",
+  "af7899e312a4e8a6": "Add a comment…",
+  "245c389868369590": "Click to add a comment",
+  "02814883917d21ce": "Drag to move",
+  "fb4516dffeebe159": "Done",
+  "aba29e77e52bca46": "Delete",
+  "d31dc412ebd02566": "Comments",
+  "e691953e3f85c22a": "Constrain",
   "c4216edf5ff60177": "Select (V)",
   "37f8dd0262c62255": "Pan (H)",
   "df2d8a43428742cd": "Could not save canvas changes",
@@ -9378,6 +9406,7 @@
   "57f9dcd77146f987": "Import session",
   "86d681e02962bb29": "Prompt",
   "88f023eca629b60d": "New prompt card",
+  "a9cf0307b74d1ead": "Could not prepare PNG. Try a smaller image.",
   "03fddeaabe389f94": "Canvas",
   "95e95c2913a689fd": "This canvas was deleted",
   "63588ee704fe5ea6": "Could not open canvas",
@@ -9571,7 +9600,6 @@
   "8efcc803cb1c777c": "Preview image",
   "83d23a73a0803165": "Audio unavailable",
   "7695b309fcb3dad0": "Video unavailable",
-  "e97a2d246812a23c": "Image unavailable",
   "8ad0c5cca6bc8209": "Loading image",
   "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
   "1651eb07eccaf7ce": [
@@ -9963,9 +9991,7 @@
   "c2dd19b9617988e9": "Draw freehand (D)",
   "96c3e86b433a1516": "Draw",
   "63d4a03aa577bc10": "Draw an arrow (A)",
-  "68e178d0ad5e4929": "Arrow",
   "6d4a636057dee7f2": "Add a text label (T)",
-  "9af41779502534ed": "Text",
   "ab278e51c22e201a": "Erase a stroke (E)",
   "39aaa5d9fd739713": "Erase",
   "ad422c0ee1a91555": "Stroke color",
@@ -11926,7 +11952,6 @@
   "24cb12984b89efcc": "Devices that sign in to your T3 Connect account wait until someone already connected here approves them.",
   "830c0d59f168e295": "Mesh your devices together. Publish this environment and connect the rest, all in one place.",
   "caaf2ca5395728f5": "Don't show this again",
-  "fb4516dffeebe159": "Done",
   "a4461ecfdea68985": "No other environments are published to your account yet. Publish one from another device and it will show up here.",
   "f86e7e678621647e": "Could not add machine",
   "8b883c038d6b98a6": "Could not reject machine",
@@ -12303,7 +12328,6 @@
   "d42b8c628ac8a27d": "Unexpected Android fold response.",
   "c586847a4804bd0e": ["Fold command failed (", ["status"], ")."],
   "f3722f25e8b86480": "Delete comment",
-  "af7899e312a4e8a6": "Add a comment…",
   "2460963f1dc69e20": ["Comment on lines ", ["rangeLabel"]],
   "be7ff035ead03fdb": [["shortcut"], " to send"],
   "fb7f161a96a63695": "Loading diff…",
@@ -12622,7 +12646,6 @@
   "8b66f7a0e87bdd36": "Fit width",
   "7a7a8dede71dc0db": "Find in PDF",
   "c1c52ebba3cc943a": "Next matching page",
-  "b2c0f3e7631946a4": "Loading image…",
   "d97b3b273277772c": "Fit image",
   "ad44ecf88755e999": "Actual image size",
   "e45372c7581bd054": ["Zoom ", ["name"]],
@@ -22900,7 +22923,6 @@
   "886efac758093a44": "Hide 1 unpulled block",
   "59be69bd0e54f833": ["Hide ", ["count"], " unpulled blocks"],
   "53f0eab06d76e7fb": "Refine code",
-  "aba29e77e52bca46": "Delete",
   "32ad6b9868508897": "Comment",
   "630983f4f3ea443a": "Add span",
   "94588433f84d195a": "Pull span",
@@ -22932,7 +22954,35 @@
   "cd952471dc434651": ["Select image ", ["name"]],
   "6213bf4da65dd1b2": "Generate variation",
   "0fb7d77d920191f9": "Upload",
+  "933eca567bd9d5cb": "Sketch",
   "5ed8dee5d0dc0a58": "Generate",
+  "9cb0be584c257bb7": {
+    "t": "Plural",
+    "i": 1,
+    "d": {
+      "b": {
+        "one": {
+          "t": "C2",
+          "i": 2,
+          "c": [
+            {
+              "i": 3,
+              "v": "v"
+            },
+            " comment"
+          ]
+        },
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " comments"
+        ]
+      },
+      "t": "p"
+    }
+  },
   "cce49a6819116ac9": "Edit note",
   "6eef8b0f32d6e512": "Note title",
   "1de3e8864439227d": "Note text",

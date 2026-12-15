@@ -9,6 +9,7 @@ import { PreviewPanelShell } from "../preview/PreviewPanelShell";
 import { CanvasPanelButtons } from "./CanvasPanelButtons";
 import { canvasReviewAnnotation, canvasReviewComments } from "./canvasAnnotations";
 import { ImportSessionDialog } from "./ImportSessionDialog";
+import { CanvasImageAnnotatorDialog } from "./CanvasImageAnnotatorDialog";
 import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
@@ -183,8 +184,11 @@ async function prepareImage(file: File): Promise<UploadChatAttachment | null> {
     normalizeComposerImageFileMimeType(file),
     PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   );
-  if (!prepared.ok) return null;
-  const image = prepared.file;
+  return prepared.ok ? imageUpload(prepared.file) : null;
+}
+
+async function imageUpload(image: File): Promise<UploadChatAttachment | null> {
+  if (image.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) return null;
   const dataUrl = await readFileAsDataUrl(image).catch(() => null);
   return dataUrl
     ? {
@@ -272,6 +276,7 @@ function CanvasSurface({
     readonly (CanvasSlice & { noteBody?: string; diffVersion?: number })[]
   >([]);
   const [newEditorId, setNewEditorId] = useState<CanvasNodeId>();
+  const [annotating, setAnnotating] = useState<{ card: CanvasNode; pinId?: string | undefined }>();
   const [camera, setCamera] = useState<{ target?: CanvasNode } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState<string>();
@@ -1473,6 +1478,7 @@ function CanvasSurface({
         canRun: canRun && !uploading,
         canCancelRun,
         canUpload: canUpload && !uploading,
+        annotateImage: (card, pinId) => setAnnotating({ card, pinId }),
         capturePhoto,
         uploadImages,
         generateImage,
@@ -2009,6 +2015,47 @@ function CanvasSurface({
           }}
         />
       </div>
+      {annotating && (
+        <CanvasImageAnnotatorDialog
+          card={annotating.card}
+          pinId={annotating.pinId}
+          onClose={() => setAnnotating(undefined)}
+          onSave={async (imageSketch, file) => {
+            if (!canEdit || !canUpload) return false;
+            const id = annotating.card.id;
+            if (!file) return flushLayout({ type: "restoreImage", id });
+            const upload = (await imageUpload(file)) ?? (await prepareImage(file));
+            if (!upload) {
+              toastManager.add({
+                type: "error",
+                title: gt`Could not prepare PNG. Try a smaller image.`,
+              });
+              return false;
+            }
+            const result = await persistAttachments({
+              environmentId,
+              input: {
+                threadId: ThreadId.make(board.id),
+                messageId: newMessageId(),
+                attachments: [upload],
+              },
+            });
+            const attachment = result._tag === "Success" && result.value.attachments[0];
+            if (!attachment || attachment.type !== "image") {
+              toastManager.add({ type: "error", title: gt`Could not upload images` });
+              return false;
+            }
+            return flushLayout({
+              type: "saveSketch",
+              id,
+              imageAttachmentId: attachment.id,
+              imageName: attachment.name,
+              imageMimeType: attachment.mimeType,
+              imageSketch,
+            });
+          }}
+        />
+      )}
       <CameraCaptureDialog
         open={camera !== null}
         onClose={() => setCamera(null)}
