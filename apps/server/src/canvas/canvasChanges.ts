@@ -6,6 +6,7 @@ import {
   type CanvasSaveGraphInput,
   type CanvasSnapshot,
 } from "@t3tools/contracts";
+import { isCanvasHandleSide } from "@t3tools/shared/canvasGraph";
 import { parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 
 export function diffSelectionEdges(snapshot: CanvasSnapshot, id: CanvasNodeId) {
@@ -150,16 +151,44 @@ export function resolveCanvasChanges(
     if (node.kind === "note" && node.markdown !== updated.markdown) changedNote = node.id;
     modified.set(node.id, { ...updated, updatedAt });
   }
-  if (
-    input.upsertEdges?.some(
-      (edge) =>
-        edge.canvasId !== input.canvasId ||
-        edge.edgeKind !== "context" ||
-        !nodes.has(edge.sourceNodeId) ||
-        !nodes.has(edge.targetNodeId),
+  const existingEdges = new Map(snapshot.edges.map((edge) => [edge.id, edge]));
+  const upsertEdges: CanvasEdge[] = [];
+  for (const edge of input.upsertEdges ?? []) {
+    if (
+      edge.canvasId !== input.canvasId ||
+      !nodes.has(edge.sourceNodeId) ||
+      !nodes.has(edge.targetNodeId) ||
+      (edge.sourceHandle !== undefined && !isCanvasHandleSide(edge.sourceHandle)) ||
+      (edge.targetHandle !== undefined && !isCanvasHandleSide(edge.targetHandle))
     )
-  )
+      return;
+    const existing = existingEdges.get(edge.id);
+    if (edge.edgeKind === "context") {
+      if (existing && existing.edgeKind !== "context") return;
+      if (
+        existing &&
+        isGroupWire(existing) &&
+        (existing.sourceNodeId !== edge.sourceNodeId || existing.targetNodeId !== edge.targetNodeId)
+      )
+        return;
+      upsertEdges.push(edge);
+      continue;
+    }
+    if (
+      edge.edgeKind === "spawn" &&
+      existing?.edgeKind === "spawn" &&
+      existing.sourceNodeId === edge.sourceNodeId &&
+      existing.targetNodeId === edge.targetNodeId
+    ) {
+      upsertEdges.push({
+        ...existing,
+        ...(edge.sourceHandle !== undefined && { sourceHandle: edge.sourceHandle }),
+        ...(edge.targetHandle !== undefined && { targetHandle: edge.targetHandle }),
+      });
+      continue;
+    }
     return;
+  }
 
   // Editing a note invalidates positional block IDs, including slices in this same save.
   const obsolete = ({ sourceNodeId, selector }: CanvasEdge) =>
@@ -190,7 +219,7 @@ export function resolveCanvasChanges(
   return {
     ...changes,
     upsertNodes: [...modified.values()],
-    upsertEdges: input.upsertEdges?.filter((edge) => !obsolete(edge)) ?? [],
+    upsertEdges: upsertEdges.filter((edge) => !obsolete(edge)),
     deleteEdgeIds: [...deleteEdgeIds],
   };
 }

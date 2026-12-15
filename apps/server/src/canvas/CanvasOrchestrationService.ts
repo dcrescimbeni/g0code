@@ -8,6 +8,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { briefRequest, buildBrief, removeBriefEntry, withBrief } from "./canvasBrief.ts";
 import { listLocalT3Sessions, readLocalT3SessionMessages } from "./localT3Sessions.ts";
 import {
+  bestCanvasHandles,
   CARD_WIDTH,
   placeCanvasArtifact,
   placeCanvasCard,
@@ -1583,6 +1584,7 @@ const make = Effect.gen(function* () {
           canvasId,
           sourceNodeId: promptNodeId,
           targetNodeId: response.id,
+          ...bestCanvasHandles(cardBox(promptNode), cardBox(response)),
           edgeKind: "spawn",
           toolSummary: {
             totalCalls: 0,
@@ -1856,14 +1858,19 @@ const make = Effect.gen(function* () {
             : [],
         ),
       );
-      const boundary = [...targets].map((targetNodeId): CanvasEdge => ({
-        id: CanvasEdgeId.make(zettelId + ":context:" + targetNodeId),
-        canvasId,
-        sourceNodeId: zettelId,
-        targetNodeId,
-        edgeKind: "context",
-        selector: { kind: "whole_card" },
-      }));
+      const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
+      const boundary = [...targets].map((targetNodeId): CanvasEdge => {
+        const target = nodesById.get(targetNodeId);
+        return {
+          id: CanvasEdgeId.make(zettelId + ":context:" + targetNodeId),
+          canvasId,
+          sourceNodeId: zettelId,
+          targetNodeId,
+          ...(target && bestCanvasHandles(cardBox(zettel), cardBox(target))),
+          edgeKind: "context",
+          selector: { kind: "whole_card" },
+        };
+      });
       return yield* save({
         canvasId,
         upsertNodes: [

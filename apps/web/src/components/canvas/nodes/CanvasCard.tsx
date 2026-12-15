@@ -1,8 +1,14 @@
 import type { CanvasNode, CanvasNodeId } from "@t3tools/contracts";
-import { Handle, NodeResizeControl, Position, ResizeControlVariant } from "@xyflow/react";
+import {
+  Handle,
+  NodeResizeControl,
+  Position,
+  ResizeControlVariant,
+  useUpdateNodeInternals,
+} from "@xyflow/react";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 
 import { MessageCopyButton } from "~/components/chat/MessageCopyButton";
 import { Button } from "~/components/ui/button";
@@ -19,6 +25,13 @@ const EDGE_CONTROLS = [
 ] as const;
 
 const CORNER_CONTROLS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+
+const SIDE_HANDLES = [
+  { id: "top", position: Position.Top },
+  { id: "right", position: Position.Right },
+  { id: "bottom", position: Position.Bottom },
+  { id: "left", position: Position.Left },
+] as const;
 
 export function CanvasCard({
   children,
@@ -43,13 +56,14 @@ export function CanvasCard({
   kind: CanvasNode["kind"];
   selected: boolean;
   explicitHeight?: boolean;
-  input?: boolean | "artifact-in";
+  input?: boolean;
   contextSource?: boolean;
   output?: boolean;
   changesInput?: boolean;
   changesOutput?: boolean;
 }) {
   const gt = useGT();
+  const updateNodeInternals = useUpdateNodeInternals();
   const {
     activateCard,
     canEdit,
@@ -66,6 +80,14 @@ export function CanvasCard({
     nodesById.get(nodeId)?.zettelChildNodeIds?.length || tuckedPromptsById.has(nodeId);
   const canResize = canEdit && !runningNodes.has(nodeId);
   const limits = CARD_SIZE_LIMITS[kind];
+  const targetInteractive = kind === "prompt";
+  const sourceConnectable = canEdit && (contextSource || kind === "prompt");
+  const handleSignature = `${Number(Boolean(input))}:${Number(Boolean(output))}`;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React Flow caches handle bounds until notified of handle changes.
+  useEffect(() => {
+    if (handleSignature) updateNodeInternals(nodeId);
+  }, [updateNodeInternals, nodeId, handleSignature]);
 
   const handleDoubleClick = (event: MouseEvent) => {
     if (!canResize || !explicitHeight) return;
@@ -134,17 +156,32 @@ export function CanvasCard({
           ))}
         </>
       )}
-      {input === "artifact-in" ? (
-        <Handle id="artifact-in" type="target" position={Position.Left} isConnectable={false} />
-      ) : (
-        input && <Handle type="target" position={Position.Top} isConnectable={canEdit} />
-      )}
-      {output && (
-        <Handle type="source" position={Position.Bottom} isConnectable={canEdit && contextSource} />
-      )}
-      {(kind === "response" || kind === "diff") && (
-        <Handle id="artifact-out" type="source" position={Position.Right} isConnectable={false} />
-      )}
+      {input &&
+        SIDE_HANDLES.map(({ id, position }) => (
+          <Handle
+            key={`target-${id}`}
+            id={id}
+            type="target"
+            position={position}
+            isConnectable={canEdit}
+            isConnectableStart={targetInteractive}
+            isConnectableEnd={canEdit}
+            {...(!targetInteractive && { "data-canvas-handle-passive": "" })}
+          />
+        ))}
+      {output &&
+        SIDE_HANDLES.map(({ id, position }) => (
+          <Handle
+            key={`source-${id}`}
+            id={id}
+            type="source"
+            position={position}
+            isConnectable={sourceConnectable}
+            isConnectableStart={contextSource}
+            isConnectableEnd={sourceConnectable}
+            {...(!contextSource && { "data-canvas-handle-passive": "" })}
+          />
+        ))}
       {changesInput && (
         <Handle id="changes-in" type="target" position={Position.Bottom} isConnectable={false} />
       )}

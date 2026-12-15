@@ -88,7 +88,6 @@ export const ZettelNode = memo(function ZettelNode({
         kind="zettel"
         selected={selected}
         explicitHeight={hasHeight}
-        input
         contextSource
         actions={
           <>

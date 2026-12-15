@@ -27,6 +27,31 @@
   width: 0.75rem;
   height: 0.75rem;
   border-width: 2px;
+  transition:
+    box-shadow 120ms ease,
+    opacity 120ms ease;
+}
+
+[data-canvas-surface] .react-flow__handle[data-canvas-handle-passive] {
+  opacity: 0;
+}
+
+[data-canvas-surface]:not([data-canvas-reconnecting="spawn"])
+  .react-flow__handle[data-canvas-handle-passive] {
+  pointer-events: none;
+}
+
+[data-canvas-surface] .react-flow__handle.connectingto.valid {
+  opacity: 1;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 30%, transparent);
+}
+
+[data-canvas-surface] .react-flow__edgeupdater {
+  cursor: grab;
+}
+
+[data-canvas-surface] .react-flow__edgeupdater:active {
+  cursor: grabbing;
 }
 
 [data-canvas-surface] .react-flow__resize-control {
@@ -105,7 +130,6 @@
   stroke-dasharray: 6 4;
 }
 
-[data-canvas-surface] .react-flow__handle[data-handleid^="artifact-"],
 [data-canvas-surface] .react-flow__handle[data-handleid^="changes-"] {
   visibility: hidden;
 }

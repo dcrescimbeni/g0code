@@ -1,12 +1,19 @@
-import { hotResumeSource, placeCanvasCard, placeCanvasChild } from "@t3tools/shared/canvasGraph";
+import {
+  bestCanvasHandles,
+  hotResumeSource,
+  placeCanvasCard,
+  placeCanvasChild,
+} from "@t3tools/shared/canvasGraph";
 import { CanvasId, RunId, ThreadId, type CanvasNode } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   annotationDraft,
   bundleCanvasSlices,
+  DEFAULT_PROMPT_HEIGHT,
   makeCanvasNode,
   makeContextEdge,
+  promptPositionAtDrop,
   wholeCard,
 } from "./canvasGraph";
 
@@ -148,5 +155,43 @@ describe("canvas context", () => {
     const sibling = placeCanvasChild([parent], [{ ...child, width: 510, height: 260 }, parent]);
     expect(sibling.y).toBe(child.y);
     expect(sibling.x).toBeGreaterThan(child.x + 510);
+  });
+
+  it("picks facing side handles once from relative positions and aligns dropped prompts", () => {
+    const source = { x: 0, y: 0, width: 672, height: 240 };
+    expect(bestCanvasHandles(source, { x: 760, y: 40, width: 672, height: 240 })).toEqual({
+      sourceHandle: "right",
+      targetHandle: "left",
+    });
+    expect(bestCanvasHandles(source, { x: -760, y: 0, width: 672, height: 240 })).toEqual({
+      sourceHandle: "left",
+      targetHandle: "right",
+    });
+    expect(bestCanvasHandles(source, { x: 0, y: -360, width: 672, height: 240 })).toEqual({
+      sourceHandle: "top",
+      targetHandle: "bottom",
+    });
+    expect(bestCanvasHandles(source, { x: 720, y: 360, width: 672, height: 240 })).toEqual({
+      sourceHandle: "bottom",
+      targetHandle: "top",
+    });
+
+    const rightDrop = promptPositionAtDrop({ x: 820, y: 120 }, source);
+    expect(rightDrop).toEqual({ x: 820, y: 120 - DEFAULT_PROMPT_HEIGHT / 2 });
+    expect(
+      bestCanvasHandles(source, { ...rightDrop, width: 672, height: DEFAULT_PROMPT_HEIGHT }),
+    ).toEqual({
+      sourceHandle: "right",
+      targetHandle: "left",
+    });
+
+    const leftDrop = promptPositionAtDrop({ x: -120, y: 120 }, source);
+    expect(leftDrop).toEqual({ x: -120 - 672, y: 120 - DEFAULT_PROMPT_HEIGHT / 2 });
+    expect(
+      bestCanvasHandles(source, { ...leftDrop, width: 672, height: DEFAULT_PROMPT_HEIGHT }),
+    ).toEqual({
+      sourceHandle: "left",
+      targetHandle: "right",
+    });
   });
 });

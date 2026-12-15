@@ -14,10 +14,13 @@ import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
+  bestCanvasHandles,
   briefMention,
   diffThreadId,
   CARD_WIDTH,
+  isCanvasHandleSide,
   isCanvasNodeVisible,
+  normalizeCanvasHandle,
   placeCanvasCard,
   placeCanvasChild,
 } from "@t3tools/shared/canvasGraph";
@@ -121,8 +124,10 @@ import {
   annotationDraft,
   bundleCanvasSlices,
   CANVAS_SLICE_DRAG_TYPE,
+  DEFAULT_PROMPT_HEIGHT,
   makeCanvasNode,
   makeContextEdge,
+  promptPositionAtDrop,
   wholeCard,
   type CanvasSlice,
 } from "./canvasGraph";
@@ -263,6 +268,8 @@ function CanvasSurface({
   const promptSaves = useRef(new Map<CanvasNodeId, Promise<boolean>>());
   const cancelTimers = useRef(new Map<RunId, ReturnType<typeof setTimeout>>());
   const pendingAnnotations = useRef(new Map<CanvasNodeId, readonly CanvasAnnotation[]>());
+  const reconnectingEdgeRef = useRef<CanvasEdge | null>(null);
+  const [reconnectingKind, setReconnectingKind] = useState<CanvasEdge["edgeKind"] | null>(null);
   const stickyActiveProvider = useComposerDraftStore((store) => store.stickyActiveProvider);
   const stickyModelSelectionByProvider = useComposerDraftStore(
     (store) => store.stickyModelSelectionByProvider,
@@ -438,17 +445,24 @@ function CanvasSurface({
       ({ sourceNodeId, targetNodeId }) =>
         visibleIds.has(sourceNodeId) && visibleIds.has(targetNodeId),
     )
-    .map((edge) => ({
-      id: edge.id,
-      type: "canvasArrow",
-      source: edge.sourceNodeId,
-      target: edge.targetNodeId,
-      sourceHandle: edge.edgeKind === "changes" ? "changes-out" : (edge.sourceHandle ?? null),
-      targetHandle: edge.edgeKind === "changes" ? "changes-in" : (edge.targetHandle ?? null),
-      markerEnd: edge.edgeKind === "context" ? CONTEXT_MARKER : OUTPUT_MARKER,
-      data: { edge },
-      selected: selectedEdges.has(edge.id),
-    }));
+    .map((edge) => {
+      const isChanges = edge.edgeKind === "changes";
+      const isRunning = edge.toolSummary?.status === "running";
+      return {
+        id: edge.id,
+        type: "canvasArrow",
+        source: edge.sourceNodeId,
+        target: edge.targetNodeId,
+        sourceHandle: isChanges
+          ? "changes-out"
+          : normalizeCanvasHandle(edge.sourceHandle, "bottom"),
+        targetHandle: isChanges ? "changes-in" : normalizeCanvasHandle(edge.targetHandle, "top"),
+        reconnectable: canEdit && !isChanges && !isRunning,
+        markerEnd: edge.edgeKind === "context" ? CONTEXT_MARKER : OUTPUT_MARKER,
+        data: { edge },
+        selected: selectedEdges.has(edge.id),
+      };
+    });
 
   const acceptDelta = (delta: CanvasDelta) =>
     setCommitted((current) => {
@@ -858,7 +872,12 @@ function CanvasSurface({
           : defaultModelSelection
             ? { ...base, modelSelection: defaultModelSelection }
             : base;
-      const edges = bundleCanvasSlices(prompt, context);
+      const boxes = new Map(occupied().map((box) => [box.id, box]));
+      const promptBox = { ...position, width: CARD_WIDTH, height: DEFAULT_PROMPT_HEIGHT };
+      const edges = bundleCanvasSlices(prompt, context, (sourceNodeId) => {
+        const sourceBox = boxes.get(sourceNodeId);
+        return sourceBox ? bestCanvasHandles(sourceBox, promptBox) : undefined;
+      });
       if (mode) setNewEditorId(prompt.id);
       const changes = { createNodes: [prompt], upsertEdges: edges };
       const saved = await (mode || briefOpen ? saveVisibleCard(prompt, changes) : save(changes));
@@ -1084,7 +1103,21 @@ function CanvasSurface({
           (entry.record.kind === "review-comment" &&
             (entry.record.sectionId.startsWith("passage:") || source.kind === "diff"))) &&
         !incomingById.get(prompt.id)?.some((edge) => edge.sourceNodeId === source.id);
-      const edges = wire ? [makeContextEdge(prompt, source.id, wholeCard)] : [];
+      const targetBox = boxes.find((box) => box.id === prompt.id) ?? {
+        ...prompt.position,
+        width: prompt.width ?? CARD_WIDTH,
+        height: prompt.height ?? DEFAULT_PROMPT_HEIGHT,
+      };
+      const edges = wire
+        ? [
+            makeContextEdge(
+              prompt,
+              source.id,
+              wholeCard,
+              parent ? bestCanvasHandles(parent, targetBox) : undefined,
+            ),
+          ]
+        : [];
       const saved = existing
         ? await savePrompt(prompt.id, {}, edges, (current) => [
             ...current.filter((a) => a.record.contextId !== entry.record.contextId),
@@ -1426,15 +1459,51 @@ function CanvasSurface({
   });
 
   const isValidConnection: NonNullable<CanvasFlowProps["isValidConnection"]> = (connection) => {
+    if (!canEdit) return false;
     const source = nodesById.get(connection.source as CanvasNodeId);
+    const target = nodesById.get(connection.target as CanvasNodeId);
+    if (!source || !target || source.id === target.id) return false;
+    const reconnecting = reconnectingEdgeRef.current;
+    if (reconnecting) {
+      const sameEndpoints =
+        source.id === reconnecting.sourceNodeId && target.id === reconnecting.targetNodeId;
+      if (reconnecting.edgeKind === "spawn") {
+        return sameEndpoints && reconnecting.toolSummary?.status !== "running";
+      }
+      if (reconnecting.edgeKind !== "context") return false;
+      const isGroup = reconnecting.id.startsWith(reconnecting.sourceNodeId + ":context:");
+      if (isGroup && !sameEndpoints) return false;
+      const selectorKind = reconnecting.selector?.kind ?? "whole_card";
+      if (selectorKind !== "whole_card" && source.id !== reconnecting.sourceNodeId) return false;
+      if (
+        !sameEndpoints &&
+        (runningNodes.has(reconnecting.targetNodeId) || runningNodes.has(target.id))
+      )
+        return false;
+      if (
+        source.kind === "prompt" ||
+        (source.kind === "image" && !source.imageAttachmentId) ||
+        target.kind !== "prompt"
+      )
+        return false;
+      if (selectorKind === "whole_card") {
+        return !incomingById
+          .get(target.id)
+          ?.some(
+            (edge) =>
+              edge.id !== reconnecting.id &&
+              edge.sourceNodeId === source.id &&
+              (edge.selector?.kind ?? "whole_card") === "whole_card",
+          );
+      }
+      return true;
+    }
     return (
-      canEdit &&
-      source !== undefined &&
       source.kind !== "prompt" &&
       (source.kind !== "image" || !!source.imageAttachmentId) &&
-      nodesById.get(connection.target as CanvasNodeId)?.kind === "prompt" &&
+      target.kind === "prompt" &&
       !incomingById
-        .get(connection.target as CanvasNodeId)
+        .get(target.id)
         ?.some(
           (edge) =>
             edge.sourceNodeId === source.id &&
@@ -1587,6 +1656,7 @@ function CanvasSurface({
           ref={surface}
           data-canvas-surface
           data-canvas-mode={effectiveMode}
+          data-canvas-reconnecting={reconnectingKind ?? undefined}
           className="@container relative min-h-0 min-w-0 flex-1"
           onPointerDownCapture={(event) => {
             // Clear selection before React Flow starts a marquee so re-selecting an already-selected card is not dropped.
@@ -1683,13 +1753,76 @@ function CanvasSurface({
               const target = nodesById.get(connection.target as CanvasNodeId);
               const source = nodesById.get(connection.source as CanvasNodeId);
               if (target && source && isValidConnection(connection)) {
-                void save({ upsertEdges: [makeContextEdge(target, source.id, wholeCard)] });
+                const sourceHandle = isCanvasHandleSide(connection.sourceHandle)
+                  ? connection.sourceHandle
+                  : undefined;
+                const targetHandle = isCanvasHandleSide(connection.targetHandle)
+                  ? connection.targetHandle
+                  : undefined;
+                void save({
+                  upsertEdges: [
+                    makeContextEdge(target, source.id, wholeCard, {
+                      ...(sourceHandle && { sourceHandle }),
+                      ...(targetHandle && { targetHandle }),
+                    }),
+                  ],
+                });
               }
+            })}
+            onReconnectStart={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onReconnectStart"]>>,
+              void
+            >((_event, edge) => {
+              const existing = edge.data?.edge ?? null;
+              reconnectingEdgeRef.current = existing;
+              setReconnectingKind(existing?.edgeKind ?? null);
+            })}
+            onReconnect={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onReconnect"]>>,
+              void
+            >((oldEdge, connection) => {
+              const existing = oldEdge.data?.edge;
+              if (!existing || !canEdit || !isValidConnection(connection)) return;
+              if (
+                !isCanvasHandleSide(connection.sourceHandle) ||
+                !isCanvasHandleSide(connection.targetHandle)
+              )
+                return;
+              const nextSource = connection.source as CanvasNodeId;
+              const nextTarget = connection.target as CanvasNodeId;
+              if (
+                existing.sourceNodeId === nextSource &&
+                existing.targetNodeId === nextTarget &&
+                normalizeCanvasHandle(existing.sourceHandle, "bottom") ===
+                  connection.sourceHandle &&
+                normalizeCanvasHandle(existing.targetHandle, "top") === connection.targetHandle
+              ) {
+                return;
+              }
+              void save({
+                upsertEdges: [
+                  {
+                    ...existing,
+                    sourceNodeId: nextSource,
+                    targetNodeId: nextTarget,
+                    sourceHandle: connection.sourceHandle,
+                    targetHandle: connection.targetHandle,
+                  },
+                ],
+              });
+            })}
+            onReconnectEnd={useStableCallback<
+              Parameters<NonNullable<CanvasFlowProps["onReconnectEnd"]>>,
+              void
+            >(() => {
+              reconnectingEdgeRef.current = null;
+              setReconnectingKind(null);
             })}
             onConnectEnd={useStableCallback<
               Parameters<NonNullable<CanvasFlowProps["onConnectEnd"]>>,
               void
             >((event, state) => {
+              if (reconnectingEdgeRef.current) return;
               if (state.isValid || state.fromHandle?.type !== "source") return;
               const target = event.target;
               if (!(target instanceof Element) || !target.classList.contains("react-flow__pane"))
@@ -1697,8 +1830,9 @@ function CanvasSurface({
               const source = nodesById.get(state.fromNode?.id as CanvasNodeId);
               const point = "changedTouches" in event ? event.changedTouches[0] : event;
               if (!source || source.kind === "prompt" || !point) return;
-              const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
-              void addPrompt({ x: position.x - CARD_WIDTH / 2, y: position.y }, [
+              const drop = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+              const sourceBox = occupied().find((box) => box.id === source.id);
+              void addPrompt(promptPositionAtDrop(drop, sourceBox), [
                 {
                   nodeId: source.id,
                   selector: wholeCard,
@@ -1721,6 +1855,8 @@ function CanvasSurface({
             defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
             deleteKeyCode={canEdit ? DELETE_KEYS : null}
             nodesConnectable={canEdit}
+            edgesReconnectable={canEdit}
+            reconnectRadius={12}
             selectionOnDrag={effectiveMode === "select"}
             selectionMode={SelectionMode.Partial}
             // React Flow v13 can leave autoPanOnSelection running after pointerup if panBy settles late.

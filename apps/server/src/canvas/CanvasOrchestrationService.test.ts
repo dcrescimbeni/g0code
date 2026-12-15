@@ -4,7 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import { briefSourceText } from "@t3tools/shared/canvasGraph";
+import { briefSourceText, CARD_WIDTH } from "@t3tools/shared/canvasGraph";
 import { briefRequest, buildBrief, withBrief } from "./canvasBrief.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { describe, expect, it } from "@effect/vitest";
@@ -1453,7 +1453,7 @@ describe("CanvasOrchestrationService", () => {
           diffVersions: [{ version: 1, threadId: first.threadId }],
         });
         expect(diff.diffVersions?.[0]?.summaryMarkdown).toBeUndefined();
-        expect(diff.position.x).toBeGreaterThan(response.position.x + 384);
+        expect(diff.position.x).toBeGreaterThan(response.position.x + CARD_WIDTH);
         expect(diff.position.y).toBe(response.position.y);
         expect(v1.edges.find((edge) => edge.targetNodeId === diff.id)).toMatchObject({
           sourceNodeId: response.id,
@@ -1888,7 +1888,7 @@ describe("CanvasOrchestrationService", () => {
       expect(images).toHaveLength(3);
       const parent = result.nodes.find(({ id }) => id === started.targetNodeId);
       if (!parent) throw new Error("Missing response");
-      expect(images[0]?.position.x).toBeGreaterThan(parent.position.x + 384);
+      expect(images[0]?.position.x).toBeGreaterThan(parent.position.x + CARD_WIDTH);
       expect(images[0]?.position.y).toBe(parent.position.y);
       expect(new Set(images.map((image) => image.position.x)).size).toBe(1);
       expect(
@@ -2320,6 +2320,94 @@ describe("CanvasOrchestrationService", () => {
         expect(settled.edges.find((edge) => edge.id === started.edgeId)?.toolSummary?.status).toBe(
           "interrupted",
         );
+      }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+    },
+  );
+
+  it.effect(
+    "re-anchors context and spawn edge handles while guarding spawn endpoints and metadata",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const { board } = yield* service.create({ projectId });
+        const canvasId = board.id;
+        const note = {
+          ...card(canvasId, "note", ""),
+          kind: "note" as const,
+          markdown: "Reference note",
+        };
+        const prompt = card(canvasId, "prompt", "Use the note");
+        const wire = {
+          ...pull(canvasId, note.id, prompt.id),
+          sourceHandle: "right",
+          targetHandle: "left",
+        };
+        yield* service.saveGraph({
+          canvasId,
+          createNodes: [note, prompt],
+          upsertEdges: [wire],
+        });
+        const started = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
+        const settled = yield* settle(service, started);
+        const spawn = settled.edges.find((edge) => edge.id === started.edgeId);
+        expect(spawn).toMatchObject({
+          edgeKind: "spawn",
+          sourceHandle: "bottom",
+          targetHandle: "top",
+        });
+        if (!spawn) throw new Error("Missing spawn edge");
+
+        const { toolSummary: _, ...spawnWithoutSummary } = spawn;
+        yield* service.saveGraph({
+          canvasId,
+          upsertEdges: [
+            { ...wire, sourceHandle: "bottom", targetHandle: "right" },
+            {
+              ...spawnWithoutSummary,
+              sourceHandle: "right",
+              targetHandle: "left",
+            },
+          ],
+        });
+        const after = yield* service.get({ canvasId });
+        expect(after.edges.find((edge) => edge.id === wire.id)).toMatchObject({
+          sourceHandle: "bottom",
+          targetHandle: "right",
+        });
+        expect(after.edges.find((edge) => edge.id === spawn.id)).toMatchObject({
+          sourceHandle: "right",
+          targetHandle: "left",
+          toolSummary: spawn.toolSummary,
+        });
+
+        const forged = yield* Effect.flip(
+          service.saveGraph({
+            canvasId,
+            upsertEdges: [
+              {
+                ...spawn,
+                id: CanvasEdgeId.make("forged-spawn"),
+              },
+            ],
+          }),
+        );
+        expect(forged).toMatchObject({ _tag: "CanvasValidationError", reason: "invalid_graph" });
+
+        const rewiredSpawn = yield* Effect.flip(
+          service.saveGraph({
+            canvasId,
+            upsertEdges: [{ ...spawn, sourceNodeId: note.id }],
+          }),
+        );
+        expect(rewiredSpawn).toMatchObject({
+          _tag: "CanvasValidationError",
+          reason: "invalid_graph",
+        });
       }).pipe(Effect.scoped, Effect.provide(fixture.layer));
     },
   );

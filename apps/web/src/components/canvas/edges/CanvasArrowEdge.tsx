@@ -1,4 +1,10 @@
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from "@xyflow/react";
+import {
+  BaseEdge,
+  EdgeLabelRenderer,
+  getBezierPath,
+  Position,
+  type EdgeProps,
+} from "@xyflow/react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 
@@ -7,13 +13,78 @@ import { Button } from "~/components/ui/button";
 import { useCanvas, useCanvasSelectorLabel, type FlowCanvasEdge } from "../canvasContext";
 import { CanvasToolTracePopover } from "./CanvasToolTracePopover";
 
+function sameSideBezierPath({
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  position,
+}: {
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+  position: Position;
+}): [path: string, labelX: number, labelY: number] {
+  const offset = Math.max(
+    56,
+    Math.min(140, Math.hypot(targetX - sourceX, targetY - sourceY) * 0.28),
+  );
+  let c1x = sourceX;
+  let c1y = sourceY;
+  let c2x = targetX;
+  let c2y = targetY;
+  switch (position) {
+    case Position.Left: {
+      const x = Math.min(sourceX, targetX) - offset;
+      c1x = x;
+      c2x = x;
+      break;
+    }
+    case Position.Right: {
+      const x = Math.max(sourceX, targetX) + offset;
+      c1x = x;
+      c2x = x;
+      break;
+    }
+    case Position.Top: {
+      const y = Math.min(sourceY, targetY) - offset;
+      c1y = y;
+      c2y = y;
+      break;
+    }
+    case Position.Bottom: {
+      const y = Math.max(sourceY, targetY) + offset;
+      c1y = y;
+      c2y = y;
+      break;
+    }
+  }
+  const labelX = sourceX * 0.125 + c1x * 0.375 + c2x * 0.375 + targetX * 0.125;
+  const labelY = sourceY * 0.125 + c1y * 0.375 + c2y * 0.375 + targetY * 0.125;
+  return [
+    `M${sourceX},${sourceY} C${c1x},${c1y} ${c2x},${c2y} ${targetX},${targetY}`,
+    labelX,
+    labelY,
+  ];
+}
+
 export const CanvasArrowEdge = memo(function CanvasArrowEdge(props: EdgeProps<FlowCanvasEdge>) {
   const canvas = useCanvas();
   const gt = useGT();
   const label = useCanvasSelectorLabel();
   const edge = props.data?.edge;
   const changes = edge?.edgeKind === "changes";
-  const [normalPath, normalX, normalY] = getBezierPath(props);
+  const [normalPath, normalX, normalY] =
+    props.sourcePosition === props.targetPosition
+      ? sameSideBezierPath({
+          sourceX: props.sourceX,
+          sourceY: props.sourceY,
+          targetX: props.targetX,
+          targetY: props.targetY,
+          position: props.sourcePosition,
+        })
+      : getBezierPath(props);
   const { sourceX, sourceY, targetX, targetY } = props;
   const baseline = Math.max(sourceY, targetY) + 54;
   const midX = (sourceX + targetX) / 2;

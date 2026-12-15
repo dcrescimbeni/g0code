@@ -67,12 +67,45 @@ export function canResumeCanvasThread(
   );
 }
 
-export const CARD_WIDTH = 384;
-type CardBox = CanvasNode["position"] & { width: number; height: number };
+export const CARD_WIDTH = 672;
+export type CanvasCardBox = CanvasNode["position"] & { width: number; height: number };
+export type CanvasHandleSide = "top" | "right" | "bottom" | "left";
+
+export function isCanvasHandleSide(value: string | null | undefined): value is CanvasHandleSide {
+  return value === "top" || value === "right" || value === "bottom" || value === "left";
+}
+
+export function normalizeCanvasHandle(
+  handle: string | null | undefined,
+  fallback: CanvasHandleSide,
+): CanvasHandleSide {
+  if (isCanvasHandleSide(handle)) return handle;
+  if (handle === "artifact-out") return "right";
+  if (handle === "artifact-in") return "left";
+  return fallback;
+}
+
+export function bestCanvasHandles(
+  source: CanvasCardBox,
+  target: CanvasCardBox,
+): { readonly sourceHandle: CanvasHandleSide; readonly targetHandle: CanvasHandleSide } {
+  const dx = target.x + target.width / 2 - (source.x + source.width / 2);
+  const dy = target.y + target.height / 2 - (source.y + source.height / 2);
+  const nx = Math.abs(dx) / Math.max(1, (source.width + target.width) / 2);
+  const ny = Math.abs(dy) / Math.max(1, (source.height + target.height) / 2);
+  if (nx > ny) {
+    return dx < 0
+      ? { sourceHandle: "left", targetHandle: "right" }
+      : { sourceHandle: "right", targetHandle: "left" };
+  }
+  return dy < 0
+    ? { sourceHandle: "top", targetHandle: "bottom" }
+    : { sourceHandle: "bottom", targetHandle: "top" };
+}
 
 export function placeCanvasCard(
   start: CanvasNode["position"],
-  occupied: readonly CardBox[],
+  occupied: readonly CanvasCardBox[],
   height = 250,
 ) {
   const gap = 48;
@@ -85,7 +118,11 @@ export function placeCanvasCard(
   return { x, y };
 }
 
-export function placeCanvasArtifact(parent: CardBox, occupied: readonly CardBox[], height: number) {
+export function placeCanvasArtifact(
+  parent: CanvasCardBox,
+  occupied: readonly CanvasCardBox[],
+  height: number,
+) {
   const gap = 48;
   const x = parent.x + parent.width + gap;
   let y = parent.y;
@@ -97,7 +134,10 @@ export function placeCanvasArtifact(parent: CardBox, occupied: readonly CardBox[
   return { x, y };
 }
 
-export function placeCanvasChild(parents: readonly CardBox[], occupied: readonly CardBox[]) {
+export function placeCanvasChild(
+  parents: readonly CanvasCardBox[],
+  occupied: readonly CanvasCardBox[],
+) {
   return placeCanvasCard(
     {
       x: Math.min(...parents.map((box) => box.x)),

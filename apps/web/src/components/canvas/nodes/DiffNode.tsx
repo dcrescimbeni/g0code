@@ -399,9 +399,6 @@ export const DiffNode = memo(function DiffNode({
       checkpoint: projection.checkpoints.find((entry) => entry.id === version?.checkpointId),
       taskFolder: undefined,
     }) === "files";
-  const artifactInput = canvas.artifactEdgesById
-    .get(card.id)
-    ?.some((edge) => edge.targetHandle === "artifact-in");
   const canPull = canvas.canEdit && !historical && !restoring && !canvas.runningNodes.has(card.id);
   return (
     <CanvasCard
@@ -424,7 +421,7 @@ export const DiffNode = memo(function DiffNode({
       }
       selected={selected || canvas.selectedSlices.some(({ nodeId }) => nodeId === card.id)}
       explicitHeight={hasHeight}
-      input={artifactInput ? "artifact-in" : true}
+      input
       contextSource={canPull}
       changesInput
       actions={

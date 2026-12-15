@@ -6,8 +6,21 @@ import {
   type CanvasNode,
   type CanvasSliceSelector,
 } from "@t3tools/contracts";
+import {
+  bestCanvasHandles,
+  CARD_WIDTH,
+  type CanvasCardBox,
+  type CanvasHandleSide,
+} from "@t3tools/shared/canvasGraph";
 
 import { randomUUID } from "~/lib/utils";
+
+export type CanvasEdgeHandles = {
+  readonly sourceHandle?: CanvasHandleSide;
+  readonly targetHandle?: CanvasHandleSide;
+};
+
+export const DEFAULT_PROMPT_HEIGHT = 240;
 
 export type CanvasSlice = {
   nodeId: CanvasNodeId;
@@ -49,18 +62,48 @@ export function makeContextEdge(
   prompt: CanvasNode,
   sourceNodeId: CanvasNodeId,
   selector: CanvasSliceSelector,
+  handles?: CanvasEdgeHandles,
 ): CanvasEdge {
   return {
     id: CanvasEdgeId.make(randomUUID()),
     canvasId: prompt.canvasId,
     sourceNodeId,
     targetNodeId: prompt.id,
+    ...(handles?.sourceHandle !== undefined && { sourceHandle: handles.sourceHandle }),
+    ...(handles?.targetHandle !== undefined && { targetHandle: handles.targetHandle }),
     edgeKind: "context",
     selector,
   };
 }
 
-export function bundleCanvasSlices(prompt: CanvasNode, slices: readonly CanvasSlice[]) {
+export function promptPositionAtDrop(
+  drop: CanvasNode["position"],
+  sourceBox: CanvasCardBox | undefined,
+): CanvasNode["position"] {
+  if (!sourceBox) return { x: drop.x - CARD_WIDTH / 2, y: drop.y };
+  const { targetHandle } = bestCanvasHandles(sourceBox, {
+    x: drop.x,
+    y: drop.y,
+    width: 0,
+    height: 0,
+  });
+  switch (targetHandle) {
+    case "left":
+      return { x: drop.x, y: drop.y - DEFAULT_PROMPT_HEIGHT / 2 };
+    case "right":
+      return { x: drop.x - CARD_WIDTH, y: drop.y - DEFAULT_PROMPT_HEIGHT / 2 };
+    case "bottom":
+      return { x: drop.x - CARD_WIDTH / 2, y: drop.y - DEFAULT_PROMPT_HEIGHT };
+    case "top":
+      return { x: drop.x - CARD_WIDTH / 2, y: drop.y };
+  }
+}
+
+export function bundleCanvasSlices(
+  prompt: CanvasNode,
+  slices: readonly CanvasSlice[],
+  handlesForSource?: (sourceNodeId: CanvasNodeId) => CanvasEdgeHandles | undefined,
+) {
   const bySource = new Map<CanvasNodeId, CanvasSliceSelector[]>();
   for (const { nodeId, selector } of slices) {
     const selectors = bySource.get(nodeId);
@@ -69,8 +112,9 @@ export function bundleCanvasSlices(prompt: CanvasNode, slices: readonly CanvasSl
   }
 
   return [...bySource].flatMap(([nodeId, selectors]) => {
+    const handles = handlesForSource?.(nodeId);
     if (selectors.some((selector) => selector.kind === "whole_card")) {
-      return [makeContextEdge(prompt, nodeId, wholeCard)];
+      return [makeContextEdge(prompt, nodeId, wholeCard, handles)];
     }
     const blockIds = new Set<string>();
     const filePaths = new Set<string>();
@@ -91,7 +135,7 @@ export function bundleCanvasSlices(prompt: CanvasNode, slices: readonly CanvasSl
     );
     if (blockIds.size > 0) scoped.unshift({ kind: "markdown_blocks", blockIds: [...blockIds] });
     if (filePaths.size > 0) scoped.unshift({ kind: "diff_files", filePaths: [...filePaths] });
-    return scoped.map((selector) => makeContextEdge(prompt, nodeId, selector));
+    return scoped.map((selector) => makeContextEdge(prompt, nodeId, selector, handles));
   });
 }
 
