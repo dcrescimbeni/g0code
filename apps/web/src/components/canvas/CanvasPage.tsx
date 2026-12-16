@@ -77,6 +77,7 @@ import {
   type ResizeParams,
 } from "@xyflow/react";
 import { AsyncResult } from "effect/reactivity";
+import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";
 import {
   FileTextIcon,
@@ -89,6 +90,7 @@ import {
   ImagePlusIcon,
   MaximizeIcon,
   MousePointer2Icon,
+  PaperclipIcon,
   PlusIcon,
   StickyNoteIcon,
   Trash2Icon,
@@ -98,8 +100,10 @@ import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "rea
 
 import {
   classifyComposerAttachmentFile,
+  environmentFileAttachmentBytes,
   normalizeComposerImageFileMimeType,
 } from "~/components/chat/composerAttachmentFiles";
+import { AttachmentFilePreview } from "~/components/files/AttachmentFilePreview";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -114,9 +118,11 @@ import { prepareImageForAttachment, readFileAsDataUrl } from "~/lib/imageCompres
 import { newMessageId } from "~/lib/utils";
 import { getAppModelOptionsForInstance } from "~/modelSelection";
 import { providerInstanceEntriesFor } from "~/providerInstances";
+import { attachmentEnvironment } from "~/state/attachments";
 import { canvasEnvironment, persistCanvasAttachments } from "~/state/canvas";
 import { environmentProjects } from "~/state/projects";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
+import { usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import {
@@ -140,9 +146,11 @@ import {
   wholeCard,
   type CanvasSlice,
 } from "./canvasGraph";
+import { deletePendingCanvasFileUpload, uploadCanvasFile } from "./canvasFileUpload";
 import { attachCanvasWheelRouting } from "./canvasWheel";
 import { CanvasArrowEdge } from "./edges/CanvasArrowEdge";
 import { DiffNode } from "./nodes/DiffNode";
+import { FileNode } from "./nodes/FileNode";
 import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
 import { PromptNode } from "./nodes/PromptNode";
@@ -160,6 +168,7 @@ const NODE_TYPES = {
   prompt: PromptNode,
   note: NoteNode,
   image: ImageNode,
+  file: FileNode,
   response: ResponseNode,
   diff: DiffNode,
   zettel: ZettelNode,
@@ -367,6 +376,16 @@ function CanvasSurface({
   const canRun = useAtomValue(canvasEnvironment.runPrompt.permissionAtom(environmentId));
   const canCancelRun = useAtomValue(canvasEnvironment.cancelRun.permissionAtom(environmentId));
   const canUpload = useAtomValue(persistCanvasAttachments.permissionAtom(environmentId));
+  const canMintFileUpload = useAtomValue(
+    attachmentEnvironment.createUploadUrl.permissionAtom(environmentId),
+  );
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const preparedConnection = usePreparedConnection(environmentId);
+  const maxFileAttachmentBytes = environmentFileAttachmentBytes(
+    serverConfig,
+    Option.getOrNull(preparedConnection),
+  );
+  const canUploadFiles = canMintFileUpload && maxFileAttachmentBytes !== null;
   const canRollback = useAtomValue(canvasEnvironment.rollbackDiff.permissionAtom(environmentId));
   const canCollapse = useAtomValue(
     canvasEnvironment.collapseToZettel.permissionAtom(environmentId),
@@ -826,19 +845,37 @@ function CanvasSurface({
   });
 
   const [panel, setPanel] = useState<{
-    kind: "browser" | "diff";
+    kind: "browser" | "diff" | "file";
     version?: CanvasDiffVersionCheckpoint;
     sourceNodeId?: CanvasNodeId;
+    fileNodeId?: CanvasNodeId;
   }>();
   const panelRef = scopeThreadRef(environmentId, ThreadId.make(board.id));
   const active = targetId && visibleIds.has(targetId) ? nodesById.get(targetId) : undefined;
   const pinned = active?.kind === "prompt" && !outputsBySource.has(active.id) ? active : undefined;
   if (targetId && !active) setTargetId(undefined);
+  const panelFileCard =
+    panel?.kind === "file" && panel.fileNodeId && visibleIds.has(panel.fileNodeId)
+      ? nodesById.get(panel.fileNodeId)
+      : undefined;
+  if (
+    panel?.kind === "file" &&
+    (!panelFileCard || panelFileCard.kind !== "file" || !panelFileCard.fileAttachmentId)
+  ) {
+    setPanel(undefined);
+  }
 
   const activateCard = useStableCallback((id: CanvasNodeId) => {
     const card = nodesById.get(id);
     if (card?.kind === "prompt" && !outputsBySource.has(id)) setTargetId(id);
-    else if (!pinned && card && card.kind !== "image" && card.kind !== "zettel") setTargetId(id);
+    else if (
+      !pinned &&
+      card &&
+      card.kind !== "image" &&
+      card.kind !== "file" &&
+      card.kind !== "zettel"
+    )
+      setTargetId(id);
   });
 
   const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
@@ -943,7 +980,7 @@ function CanvasSurface({
   });
 
   const addCard = useStableCallback(
-    async (kind: "note" | "image", markdown: string = "", title?: string) => {
+    async (kind: "note" | "image" | "file", markdown: string = "", title?: string) => {
       if (!canEdit) return;
       const position = centeredCardPosition(viewportCenter(), occupied(), 220);
       const card = makeCanvasNode(board.id, kind, position);
@@ -1146,7 +1183,21 @@ function CanvasSurface({
   );
 
   const openPanel = useStableCallback(
-    (kind: "diff" | "browser", card?: CanvasNode, inspected?: CanvasDiffVersionCheckpoint) => {
+    (
+      kind: "diff" | "browser" | "file",
+      card?: CanvasNode,
+      inspected?: CanvasDiffVersionCheckpoint,
+    ) => {
+      if (kind === "file") {
+        if (!card || card.kind !== "file" || !card.fileAttachmentId) return;
+        if (panel?.kind === "file" && panel.fileNodeId === card.id) {
+          setPanel(undefined);
+          return;
+        }
+        setBriefOpen(false);
+        setPanel({ kind: "file", fileNodeId: card.id });
+        return;
+      }
       if (!card && panel?.kind === kind) {
         setPanel(undefined);
         return;
@@ -1481,6 +1532,170 @@ function CanvasSurface({
     },
   );
 
+  const uploadFiles = useStableCallback(
+    async (files: readonly File[], position: Position, target?: CanvasNode) => {
+      if (!canEdit || uploading || files.length === 0) return;
+      if (!canUploadFiles) {
+        toastManager.add({
+          type: "error",
+          title: gt`This server does not accept file attachments right now.`,
+        });
+        return;
+      }
+      setUploading(true);
+      const results = await Promise.all(
+        files.map((file) =>
+          uploadCanvasFile({ environmentId, file, maxBytes: maxFileAttachmentBytes }),
+        ),
+      );
+      const uploaded = results.flatMap((result) => (result.ok ? [result.file] : []));
+      const firstError = results.find((result) => !result.ok);
+      if (firstError && !firstError.ok) {
+        toastManager.add({ type: "error", title: firstError.reason });
+      }
+      if (uploaded.length > 0) {
+        const boxes = [...occupied()];
+        const fileNodes: CanvasNode[] = [];
+        for (const file of uploaded) {
+          const base =
+            target && fileNodes.length === 0
+              ? target
+              : makeCanvasNode(board.id, "file", placeCanvasCard(position, boxes));
+          boxes.push({ id: base.id, ...base.position, width: CARD_WIDTH, height: 408 });
+          fileNodes.push({
+            ...base,
+            updatedAt: new Date().toISOString(),
+            fileAttachmentId: file.attachmentId,
+            fileName: file.name,
+            fileMimeType: file.mimeType,
+            fileSizeBytes: file.sizeBytes,
+          });
+        }
+        const first = fileNodes[0];
+        const saved =
+          target &&
+          first?.fileAttachmentId &&
+          first.fileMimeType &&
+          first.fileName &&
+          first.fileSizeBytes !== undefined
+            ? await save({
+                edit: {
+                  type: "attachFile",
+                  id: target.id,
+                  fileAttachmentId: first.fileAttachmentId,
+                  fileName: first.fileName,
+                  fileMimeType: first.fileMimeType,
+                  fileSizeBytes: first.fileSizeBytes,
+                },
+                createNodes: fileNodes.slice(1),
+              })
+            : await save({ createNodes: fileNodes });
+        if (!saved) {
+          for (const file of uploaded) {
+            deletePendingCanvasFileUpload(environmentId, file.attachmentId);
+          }
+        }
+      }
+      setUploading(false);
+    },
+  );
+
+  const uploadDroppedFiles = useStableCallback(
+    async (files: readonly File[], position: Position) => {
+      if (!canEdit || uploading || files.length === 0) return;
+      const images = files.filter(isImage);
+      const otherFiles = files.filter((file) => !isImage(file));
+      if (images.length === 0) {
+        await uploadFiles(otherFiles, position);
+        return;
+      }
+      if (otherFiles.length === 0) {
+        await uploadImages(images, position);
+        return;
+      }
+      setUploading(true);
+      const boxes = [...occupied()];
+      const createNodes: CanvasNode[] = [];
+      const pendingFileIds: string[] = [];
+
+      if (canUpload) {
+        const prepared = (
+          await Promise.all(images.map((image) => prepareImage(image).catch(() => null)))
+        ).filter((image) => image !== null);
+        if (prepared.length !== images.length) {
+          toastManager.add({ type: "error", title: gt`Some images could not be prepared` });
+        }
+        if (prepared.length > 0) {
+          const result = await persistAttachments({
+            environmentId,
+            input: {
+              threadId: ThreadId.make(board.id),
+              messageId: newMessageId(),
+              attachments: prepared,
+            },
+          });
+          if (result._tag === "Failure") {
+            toastManager.add({ type: "error", title: gt`Could not upload images` });
+          } else {
+            for (const attachment of result.value.attachments) {
+              if (attachment.type !== "image") continue;
+              const base = makeCanvasNode(board.id, "image", placeCanvasCard(position, boxes));
+              boxes.push({ id: base.id, ...base.position, width: CARD_WIDTH, height: 408 });
+              createNodes.push({
+                ...base,
+                updatedAt: new Date().toISOString(),
+                imageAttachmentId: attachment.id,
+                imageName: attachment.name,
+                imageMimeType: attachment.mimeType,
+              });
+            }
+          }
+        }
+      }
+
+      if (canUploadFiles) {
+        const results = await Promise.all(
+          otherFiles.map((file) =>
+            uploadCanvasFile({ environmentId, file, maxBytes: maxFileAttachmentBytes }),
+          ),
+        );
+        const firstError = results.find((result) => !result.ok);
+        if (firstError && !firstError.ok) {
+          toastManager.add({ type: "error", title: firstError.reason });
+        }
+        for (const result of results) {
+          if (!result.ok) continue;
+          const base = makeCanvasNode(board.id, "file", placeCanvasCard(position, boxes));
+          boxes.push({ id: base.id, ...base.position, width: CARD_WIDTH, height: 408 });
+          pendingFileIds.push(result.file.attachmentId);
+          createNodes.push({
+            ...base,
+            updatedAt: new Date().toISOString(),
+            fileAttachmentId: result.file.attachmentId,
+            fileName: result.file.name,
+            fileMimeType: result.file.mimeType,
+            fileSizeBytes: result.file.sizeBytes,
+          });
+        }
+      } else {
+        toastManager.add({
+          type: "error",
+          title: gt`This server does not accept file attachments right now.`,
+        });
+      }
+
+      if (createNodes.length > 0) {
+        const saved = await save({ createNodes });
+        if (!saved) {
+          for (const attachmentId of pendingFileIds) {
+            deletePendingCanvasFileUpload(environmentId, attachmentId);
+          }
+        }
+      }
+      setUploading(false);
+    },
+  );
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- track canvas shortcuts and release temporary pan when focus or visibility leaves
   useEffect(() => {
     const owner = surface.current?.ownerDocument;
@@ -1549,12 +1764,14 @@ function CanvasSurface({
           target.closest("textarea, input, dialog, [role=dialog], [role=alertdialog]"))
       )
         return;
-      const files = [...event.clipboardData.files].filter(isImage);
+      const files = [...event.clipboardData.files];
       if (files.length > 0) {
-        if (!canUpload) return;
+        const hasImages = files.some(isImage);
+        const hasOtherFiles = files.some((file) => !isImage(file));
+        if ((hasImages && !canUpload && !hasOtherFiles) || (!hasImages && !canUploadFiles)) return;
         event.preventDefault();
         const center = viewportCenter();
-        void uploadImages(files, { x: center.x - CARD_WIDTH / 2, y: center.y - 204 });
+        void uploadDroppedFiles(files, { x: center.x - CARD_WIDTH / 2, y: center.y - 204 });
         return;
       }
       const markdown =
@@ -1565,7 +1782,7 @@ function CanvasSurface({
     };
     owner.addEventListener("paste", paste);
     return () => owner.removeEventListener("paste", paste);
-  }, [canEdit, canUpload, uploadImages, viewportCenter, addCard]);
+  }, [canEdit, canUpload, canUploadFiles, uploadDroppedFiles, viewportCenter, addCard]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- route wheel events so cards only intercept panning when they can scroll
   useEffect(() => {
@@ -1595,7 +1812,7 @@ function CanvasSurface({
     const files = [...event.dataTransfer.files];
     if (files.length === 0) return;
     event.preventDefault();
-    void uploadImages(files, position);
+    void uploadDroppedFiles(files, position);
   });
 
   const isValidConnection: NonNullable<CanvasFlowProps["isValidConnection"]> = (connection) => {
@@ -1623,6 +1840,7 @@ function CanvasSurface({
       if (
         source.kind === "prompt" ||
         (source.kind === "image" && !source.imageAttachmentId) ||
+        (source.kind === "file" && !source.fileAttachmentId) ||
         target.kind !== "prompt"
       )
         return false;
@@ -1641,6 +1859,7 @@ function CanvasSurface({
     return (
       source.kind !== "prompt" &&
       (source.kind !== "image" || !!source.imageAttachmentId) &&
+      (source.kind !== "file" || !!source.fileAttachmentId) &&
       target.kind === "prompt" &&
       !incomingById
         .get(target.id)
@@ -1687,9 +1906,11 @@ function CanvasSurface({
         canRun: canRun && !uploading,
         canCancelRun,
         canUpload: canUpload && !uploading,
+        canUploadFiles: canUploadFiles && !uploading,
         annotateImage: (card, pinId) => setAnnotating({ card, pinId }),
         capturePhoto,
         uploadImages,
+        uploadFiles,
         generateImage,
         lastImageModel,
         nodesById,
@@ -1718,7 +1939,7 @@ function CanvasSurface({
         runPrompt,
         cancelRun,
         briefCount,
-        panelTargetId: panel ? panelDraft?.id : undefined,
+        panelTargetId: panel && panel.kind !== "file" ? panelDraft?.id : undefined,
         pinTrace,
         onNodeResizeStart,
         onNodeResize,
@@ -2008,7 +2229,9 @@ function CanvasSurface({
               if (
                 !canEdit ||
                 !event.dataTransfer.types.some(
-                  (type) => type === CANVAS_SLICE_DRAG_TYPE || (canUpload && type === "Files"),
+                  (type) =>
+                    type === CANVAS_SLICE_DRAG_TYPE ||
+                    ((canUpload || canUploadFiles) && type === "Files"),
                 )
               )
                 return;
@@ -2159,6 +2382,14 @@ function CanvasSurface({
                 </Button>
                 <Button
                   variant="ghost"
+                  disabled={!canEdit || !canUploadFiles}
+                  onClick={() => void addCard("file")}
+                >
+                  <PaperclipIcon />
+                  <T>File</T>
+                </Button>
+                <Button
+                  variant="ghost"
                   disabled={!canEdit || !canUpload || uploading}
                   onClick={() => capturePhoto()}
                 >
@@ -2180,28 +2411,38 @@ function CanvasSurface({
         {panel && (
           <PreviewPanelShell mode="inline" widthStorageKey="canvas-panel-width">
             <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
-              {panel.kind === "browser" ? gt`Browser` : gt`Diff`} →
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={!panelDraft}
-                onClick={() => {
-                  if (panelDraft)
-                    void flow.fitView({ nodes: [{ id: panelDraft.id }], maxZoom: 1, padding: 0.2 });
-                }}
-              >
-                {panelDraft ? gt`Prompt` : gt`New prompt card`}
-              </Button>
-              {panelDraft && (
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label={gt`New prompt card`}
-                  title={gt`New prompt card`}
-                  onClick={() => setTargetId(undefined)}
-                >
-                  <PlusIcon />
-                </Button>
+              {panel.kind === "file" ? (
+                <span className="min-w-0 truncate text-xs font-medium">{gt`File`}</span>
+              ) : (
+                <>
+                  {panel.kind === "browser" ? gt`Browser` : gt`Diff`} →
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={!panelDraft}
+                    onClick={() => {
+                      if (panelDraft)
+                        void flow.fitView({
+                          nodes: [{ id: panelDraft.id }],
+                          maxZoom: 1,
+                          padding: 0.2,
+                        });
+                    }}
+                  >
+                    {panelDraft ? gt`Prompt` : gt`New prompt card`}
+                  </Button>
+                  {panelDraft && (
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={gt`New prompt card`}
+                      title={gt`New prompt card`}
+                      onClick={() => setTargetId(undefined)}
+                    >
+                      <PlusIcon />
+                    </Button>
+                  )}
+                </>
               )}
               <div className="ml-auto">
                 <Button
@@ -2214,9 +2455,19 @@ function CanvasSurface({
                 </Button>
               </div>
             </div>
-            <div className="min-h-0 flex-1">
+            <div className="flex min-h-0 flex-1 flex-col">
               <Suspense>
-                {panel.kind === "browser" ? (
+                {panel.kind === "file" && panelFileCard?.fileAttachmentId ? (
+                  <AttachmentFilePreview
+                    name={panelFileCard.fileName ?? gt`File`}
+                    mimeType={panelFileCard.fileMimeType ?? "application/octet-stream"}
+                    sizeBytes={panelFileCard.fileSizeBytes ?? 0}
+                    asset={{
+                      environmentId,
+                      attachmentId: panelFileCard.fileAttachmentId,
+                    }}
+                  />
+                ) : panel.kind === "browser" ? (
                   <PreviewPanel
                     mode="embedded"
                     threadRef={panelRef}

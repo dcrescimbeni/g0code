@@ -88,6 +88,11 @@ function editNode(
       const { type: _, ...fields } = edit;
       return { ...node, ...fields };
     }
+    case "attachFile": {
+      if (node.kind !== "file" || node.fileAttachmentId) return;
+      const { type: _, ...fields } = edit;
+      return { ...node, ...fields };
+    }
   }
 }
 

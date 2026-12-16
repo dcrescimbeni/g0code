@@ -179,12 +179,14 @@ export function buildScopedContextPacket(input: {
         '">',
     ];
     const image = slice.scope === "image";
-    if (!image || slice.breadcrumb)
+    const file = slice.scope === "file";
+    const media = image || file;
+    if (!media || slice.breadcrumb)
       lines.push("    <breadcrumb>" + xmlText(slice.breadcrumb) + "</breadcrumb>");
     const files: string[] = [];
     if (
       slice.fallbackFiles?.length &&
-      (image || fileLinks(parser.parse(slice.content)).length === 0)
+      (media || fileLinks(parser.parse(slice.content)).length === 0)
     ) {
       let length = 0;
       for (const path of new Set(slice.fallbackFiles)) {
@@ -201,9 +203,14 @@ export function buildScopedContextPacket(input: {
         "    <!-- Attached via provider multimodal image input API -->",
         "    <caption_or_filename>" + xmlText(slice.content) + "</caption_or_filename>",
       );
+    } else if (file) {
+      lines.push(
+        "    <!-- Attached as file path in prompt attachments -->",
+        "    <filename>" + xmlText(slice.content) + "</filename>",
+      );
     }
-    if (!image || hint) {
-      const content = image ? hint : [slice.content, hint].filter(Boolean).join("\n\n");
+    if (!media || hint) {
+      const content = media ? hint : [slice.content, hint].filter(Boolean).join("\n\n");
       lines.push(
         "    <content>",
         ...xmlText(content)

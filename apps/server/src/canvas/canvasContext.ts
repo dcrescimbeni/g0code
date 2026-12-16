@@ -72,7 +72,7 @@ function promptBreadcrumbTrail(
 
     if (node.kind === "prompt") {
       for (const { source: upstream } of incomingContext(snapshot, node)) {
-        if (upstream.kind !== "image") visit(upstream);
+        if (upstream.kind !== "image" && upstream.kind !== "file") visit(upstream);
       }
       if (node.promptText?.trim()) prompts.push(node);
       return;
@@ -210,6 +210,8 @@ export function contextSlices(
           ),
         ];
       }
+      case "file":
+        return [slice("file", source.fileName ?? "File")];
       case "response":
       case "note":
         return [slice("whole_card", source.markdown ?? "")];

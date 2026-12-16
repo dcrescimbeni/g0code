@@ -152,6 +152,7 @@ export const briefMention = /(?:^|[^\p{L}\p{N}_@./-])@brief(?![\p{L}\p{N}_/-]|\.
 export function briefSourceText(node: CanvasNode) {
   switch (node.kind) {
     case "image":
+    case "file":
       return "";
     case "note":
       return [node.title?.trim(), node.markdown?.trim()].filter(Boolean).join("\n\n");

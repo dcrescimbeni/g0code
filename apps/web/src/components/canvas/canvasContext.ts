@@ -38,7 +38,7 @@ export const CanvasContext = createContext<{
   panelTargetId: CanvasNodeId | undefined;
   activateCard: (id: CanvasNodeId) => void;
   openPanel: (
-    kind: "browser" | "diff",
+    kind: "browser" | "diff" | "file",
     card?: CanvasNode,
     version?: CanvasDiffVersionCheckpoint,
   ) => void;
@@ -66,9 +66,15 @@ export const CanvasContext = createContext<{
   canRun: boolean;
   canCancelRun: boolean;
   canUpload: boolean;
+  canUploadFiles: boolean;
   annotateImage: (card: CanvasNode, pinId?: string) => void;
   capturePhoto: (target?: CanvasNode) => void;
   uploadImages: (
+    files: readonly File[],
+    position: CanvasNode["position"],
+    target?: CanvasNode,
+  ) => Promise<void>;
+  uploadFiles: (
     files: readonly File[],
     position: CanvasNode["position"],
     target?: CanvasNode,
@@ -171,8 +177,11 @@ export function useCanvasSelectorLabel() {
           const title = source.title || gt`Untitled note`;
           return gt`Note: ${{ title }}`;
         }
-        return source?.kind === "image" && source.imageName
-          ? gt`Image: ${{ name: source.imageName }}`
+        if (source?.kind === "image" && source.imageName) {
+          return gt`Image: ${{ name: source.imageName }}`;
+        }
+        return source?.kind === "file" && source.fileName
+          ? gt`File: ${{ name: source.fileName }}`
           : gt`Whole card`;
     }
   };

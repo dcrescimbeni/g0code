@@ -53,7 +53,7 @@ function groupCards(cards: Map<CanvasNodeId, Card>, edges: readonly CanvasEdge[]
     if (
       parent.card.id === sourceNodeId &&
       (parent.card.kind === "prompt" || parent.card.kind === "response") &&
-      (artifact.kind === "diff" || artifact.kind === "image") &&
+      (artifact.kind === "diff" || artifact.kind === "image" || artifact.kind === "file") &&
       owner.get(targetNodeId) !== parent
     ) {
       parent.sidecars.push(artifact);

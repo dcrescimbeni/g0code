@@ -22,7 +22,9 @@ export type CanvasEdgeHandles = {
 };
 
 export function canvasEdgeHandles(edge: CanvasEdge, targetKind: CanvasNode["kind"] | undefined) {
-  const artifact = edge.edgeKind === "spawn" && (targetKind === "diff" || targetKind === "image");
+  const artifact =
+    edge.edgeKind === "spawn" &&
+    (targetKind === "diff" || targetKind === "image" || targetKind === "file");
   return {
     sourceHandle: normalizeCanvasHandle(edge.sourceHandle, artifact ? "right" : "bottom"),
     targetHandle: normalizeCanvasHandle(edge.targetHandle, artifact ? "left" : "top"),
@@ -47,6 +49,7 @@ export const CARD_SIZE_LIMITS: Record<
   response: { minWidth: 280, minHeight: 160 },
   diff: { minWidth: 300, minHeight: 180 },
   image: { minWidth: 220, minHeight: 160 },
+  file: { minWidth: 260, minHeight: 160 },
   zettel: { minWidth: 280, minHeight: 160 },
 };
 export const CANVAS_SLICE_DRAG_TYPE = "application/x-t3-canvas-slice";

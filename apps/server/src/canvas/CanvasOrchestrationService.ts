@@ -27,6 +27,7 @@ import {
   CanvasNotFoundError,
   CanvasValidationError,
   ChatAttachmentId,
+  ChatFileAttachment,
   ChatImageAttachment,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -73,7 +74,7 @@ import {
   replaceCodeBlockInMarkdown,
 } from "@t3tools/shared/canvasMarkdown";
 import { removeGeneratedImageEmbeds } from "@t3tools/shared/generatedImageMarkdown";
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { imageMimeTypeFromBytes, isSvgAttachment } from "@t3tools/shared/image";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -90,11 +91,13 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import {
+  attachmentFileExtension,
   createDeterministicAttachmentId,
   parseThreadSegmentFromAttachmentId,
   PENDING_ATTACHMENT_THREAD_SEGMENT,
   resolveAttachmentPath,
   resolveAttachmentPathById,
+  toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "../config.ts";
@@ -161,6 +164,7 @@ function sameStrings(a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 const decodeImageAttachment = Schema.decodeEffect(ChatImageAttachment);
+const decodeFileAttachment = Schema.decodeEffect(ChatFileAttachment);
 
 function estimatedNodeHeight(kind: CanvasNode["kind"]) {
   switch (kind) {
@@ -169,6 +173,7 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
     case "diff":
       return 460;
     case "image":
+    case "file":
       return 408;
     case "zettel":
     case "note":
@@ -373,6 +378,95 @@ const make = Effect.gen(function* () {
     yield* fs.copyFile(path, destination).pipe(Effect.mapError(imageError));
     return copy;
   });
+
+  // Shares enclosing copyFile span.
+  const linkOrCopy = Effect.fnUntraced(function* (source: string, destination: string) {
+    if (source === destination) return;
+    yield* fs.link(source, destination).pipe(
+      Effect.catch((error) => {
+        if (error.reason._tag === "AlreadyExists") return Effect.void;
+        return fs.copyFile(source, destination);
+      }),
+    );
+  });
+
+  const copyFile = Effect.fn("CanvasOrchestrationService.copyFile")(function* (
+    node: Pick<CanvasNode, "canvasId" | "fileAttachmentId" | "fileName" | "fileMimeType">,
+    owner: CanvasId | ThreadId,
+    key: string,
+  ) {
+    const canvasId = node.canvasId;
+    const id = node.fileAttachmentId;
+    const path =
+      id && resolveAttachmentPathById({ attachmentsDir: config.attachmentsDir, attachmentId: id });
+    if (!id || !path)
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    const rawName = node.fileName?.trim() || "File";
+    const mimeType =
+      node.fileMimeType?.trim() ||
+      Option.getOrElse(Mime.getType(path), () => "application/octet-stream");
+    const name =
+      isSvgAttachment({ name: rawName, mimeType }) && !/\.svg$/i.test(rawName)
+        ? `${rawName}.svg`
+        : rawName;
+    const extension = attachmentFileExtension(name);
+    const copyId = createDeterministicAttachmentId(owner, key + ":" + id, extension);
+    if (!copyId) return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    const fileError = (cause: unknown) =>
+      new CanvasError({ operation: "copyFile", canvasId, cause });
+    const info = yield* fs.stat(path).pipe(Effect.mapError(fileError));
+    if (info.type !== "File")
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    const copy = yield* decodeFileAttachment({
+      type: "file",
+      id: ChatAttachmentId.make(copyId),
+      name,
+      mimeType: mimeType.toLowerCase(),
+      sizeBytes: Number(info.size),
+    }).pipe(
+      Effect.mapError(() => new CanvasValidationError({ canvasId, reason: "invalid_selector" })),
+    );
+    const destination = resolveAttachmentPath({
+      attachmentsDir: config.attachmentsDir,
+      attachment: copy,
+    });
+    if (!destination)
+      return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
+    yield* linkOrCopy(path, destination).pipe(Effect.mapError(fileError));
+    const sidecar = `${path}.txt`;
+    if (yield* fs.exists(sidecar).pipe(Effect.orElseSucceed(() => false))) {
+      yield* linkOrCopy(sidecar, `${destination}.txt`).pipe(Effect.ignore);
+    }
+    return copy;
+  });
+
+  const ownedAttachmentIds = (nodes: readonly CanvasNode[]) =>
+    new Set(
+      nodes.flatMap((node) => [
+        ...(node.imageAttachmentId ? [node.imageAttachmentId] : []),
+        ...(node.sourceImageAttachmentId ? [node.sourceImageAttachmentId] : []),
+        ...(node.fileAttachmentId ? [node.fileAttachmentId] : []),
+        ...(node.annotations?.flatMap(({ screenshot }) => (screenshot ? [screenshot.id] : [])) ??
+          []),
+      ]),
+    );
+
+  const removeCanvasAttachments = Effect.fn("CanvasOrchestrationService.removeCanvasAttachments")(
+    function* (canvasId: CanvasId, ids: Iterable<ChatAttachmentId>) {
+      const segment = toSafeThreadAttachmentSegment(canvasId);
+      if (!segment) return;
+      for (const attachmentId of ids) {
+        if (parseThreadSegmentFromAttachmentId(attachmentId) !== segment) continue;
+        const filePath = resolveAttachmentPathById({
+          attachmentsDir: config.attachmentsDir,
+          attachmentId,
+        });
+        if (!filePath) continue;
+        yield* fs.remove(filePath, { force: true }).pipe(Effect.ignore);
+        yield* fs.remove(`${filePath}.txt`, { force: true }).pipe(Effect.ignore);
+      }
+    },
+  );
 
   const storeGeneratedImage = Effect.fn("CanvasOrchestrationService.storeGeneratedImage")(
     function* (canvasId: CanvasId, runId: RunId, source: CanvasGeneratedImage, index: number) {
@@ -1276,12 +1370,16 @@ const make = Effect.gen(function* () {
       return (yield* publish(canvasId)).board;
     }, locked),
     remove: Effect.fn("CanvasOrchestrationService.remove")(function* ({ canvasId }) {
+      const snapshot = yield* load(canvasId).pipe(Effect.orElseSucceed(() => undefined));
       const deleted = yield* repo
         .remove(canvasId)
         .pipe(
           Effect.mapError((cause) => new CanvasError({ operation: "delete", canvasId, cause })),
         );
-      if (deleted) yield* PubSub.publish(events, { type: "deleted", canvasId });
+      if (deleted) {
+        if (snapshot) yield* removeCanvasAttachments(canvasId, ownedAttachmentIds(snapshot.nodes));
+        yield* PubSub.publish(events, { type: "deleted", canvasId });
+      }
       return { deleted };
     }, locked),
     updateBrief,
@@ -1361,6 +1459,21 @@ const make = Effect.gen(function* () {
               };
           }
           if (
+            node.kind === "file" &&
+            node.fileAttachmentId &&
+            parseThreadSegmentFromAttachmentId(node.fileAttachmentId) ===
+              PENDING_ATTACHMENT_THREAD_SEGMENT
+          ) {
+            const file = yield* copyFile(node, canvasId, node.id);
+            return {
+              ...node,
+              fileAttachmentId: file.id,
+              fileName: file.name,
+              fileMimeType: file.mimeType,
+              fileSizeBytes: file.sizeBytes,
+            };
+          }
+          if (
             node.kind !== "image" ||
             !node.imageAttachmentId ||
             parseThreadSegmentFromAttachmentId(node.imageAttachmentId) !==
@@ -1376,7 +1489,25 @@ const make = Effect.gen(function* () {
           };
         }),
       );
-      return yield* save({ ...changes, upsertNodes });
+      const delta = yield* save({ ...changes, upsertNodes });
+      if (changes.deleteNodeIds?.length) {
+        const deletedSet = new Set(changes.deleteNodeIds);
+        const upsertedById = new Map(upsertNodes.map((node) => [node.id, node]));
+        const retainedNodes = [
+          ...snapshot.nodes
+            .filter((node) => !deletedSet.has(node.id))
+            .map((node) => upsertedById.get(node.id) ?? node),
+          ...upsertNodes.filter(
+            (node) => !snapshot.nodes.some((existing) => existing.id === node.id),
+          ),
+        ];
+        const retained = ownedAttachmentIds(retainedNodes);
+        const orphaned = [
+          ...ownedAttachmentIds(snapshot.nodes.filter((n) => deletedSet.has(n.id))),
+        ].filter((id) => !retained.has(id));
+        if (orphaned.length) yield* removeCanvasAttachments(canvasId, orphaned);
+      }
+      return delta;
     }, locked),
     runPrompt: Effect.fn("CanvasOrchestrationService.runPrompt")(
       function* (input) {
@@ -1467,6 +1598,15 @@ const make = Effect.gen(function* () {
             ),
           ).values(),
         ];
+        const files = [
+          ...new Map(
+            context.flatMap(({ source }) =>
+              source.kind === "file" && source.fileAttachmentId
+                ? [[source.fileAttachmentId, source] as const]
+                : [],
+            ),
+          ).values(),
+        ];
         const userPrompt = aspectRatio
           ? [
               "Use your image generation tool to create an image" +
@@ -1482,9 +1622,10 @@ const make = Effect.gen(function* () {
         const dispatchError = (cause: unknown) =>
           new CanvasError({ operation: "runPrompt", canvasId, cause });
         const threadId = hotThread ?? ThreadId.make(yield* randomUuidV4);
-        const attachments = Effect.forEach(images, (image) =>
-          copyImage(image, threadId, messageId),
-        );
+        const attachments = Effect.all([
+          Effect.forEach(images, (image) => copyImage(image, threadId, messageId)),
+          Effect.forEach(files, (file) => copyFile(file, threadId, messageId)),
+        ]).pipe(Effect.map(([copiedImages, copiedFiles]) => [...copiedImages, ...copiedFiles]));
         let runId: RunId;
         let afterSequence: number;
         if (hotThread) {

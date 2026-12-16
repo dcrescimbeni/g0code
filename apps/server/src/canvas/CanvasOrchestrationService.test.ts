@@ -2650,4 +2650,100 @@ describe("CanvasOrchestrationService", () => {
       }).pipe(Effect.scoped, Effect.provide(fixture.layer));
     },
   );
+
+  it.effect(
+    "promotes pending file uploads with sidecars, sends them as file attachments, and cleans up on delete",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+        const videoPendingId = ChatAttachmentId.make(createPendingAttachmentId(".mp4"));
+        const docPendingId = ChatAttachmentId.make(createPendingAttachmentId(".docx"));
+        const videoPendingPath = path.join(attachmentsDir, videoPendingId + ".mp4");
+        const docPendingPath = path.join(attachmentsDir, docPendingId + ".docx");
+        yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+        yield* fs.writeFile(videoPendingPath, Uint8Array.of(0, 0, 0, 24, 102, 116, 121, 112));
+        yield* fs.writeFile(docPendingPath, Uint8Array.of(80, 75, 3, 4));
+        yield* fs.writeFileString(docPendingPath + ".txt", "Extracted document text");
+
+        const { board } = yield* service.create({ projectId });
+        const canvasId = board.id;
+        const videoCard = {
+          ...card(canvasId, "video", "", -200),
+          kind: "file",
+          fileAttachmentId: videoPendingId,
+          fileName: "demo.mp4",
+          fileMimeType: "video/mp4",
+          fileSizeBytes: 8,
+        } satisfies CanvasNode;
+        const emptyFileCard = {
+          ...card(canvasId, "doc", "", 0),
+          kind: "file",
+        } satisfies CanvasNode;
+        const prompt = card(canvasId, "prompt", "Summarize these files", 420);
+
+        const created = yield* service.saveGraph({
+          canvasId,
+          createNodes: [videoCard, emptyFileCard, prompt],
+          upsertEdges: [pull(canvasId, videoCard.id, prompt.id)],
+        });
+        const promotedVideo = created.upsertNodes.find((node) => node.id === videoCard.id);
+        expect(promotedVideo?.fileAttachmentId).toBeDefined();
+        expect(promotedVideo?.fileAttachmentId).not.toBe(videoPendingId);
+        expect(promotedVideo?.fileAttachmentId?.endsWith("-mp4")).toBe(true);
+        const canvasVideoPath = path.join(attachmentsDir, promotedVideo!.fileAttachmentId + ".mp4");
+        expect(yield* fs.exists(canvasVideoPath)).toBe(true);
+
+        const attached = yield* service.saveGraph({
+          canvasId,
+          edit: {
+            type: "attachFile",
+            id: emptyFileCard.id,
+            fileAttachmentId: docPendingId,
+            fileName: "spec.docx",
+            fileMimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            fileSizeBytes: 4,
+          },
+          upsertEdges: [pull(canvasId, emptyFileCard.id, prompt.id)],
+        });
+        const promotedDoc = attached.upsertNodes.find((node) => node.id === emptyFileCard.id);
+        expect(promotedDoc?.fileAttachmentId?.endsWith("-docx")).toBe(true);
+        const canvasDocPath = path.join(attachmentsDir, promotedDoc!.fileAttachmentId + ".docx");
+        expect(yield* fs.exists(canvasDocPath + ".txt")).toBe(true);
+
+        const run = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
+        yield* settle(service, run);
+        const sent = fixture.launches.at(-1)?.initialMessage;
+        expect(sent?.text).toContain('scope="file"');
+        expect(sent?.text).toContain("<filename>demo.mp4</filename>");
+        expect(sent?.text).toContain("<filename>spec.docx</filename>");
+        expect(sent?.attachments).toHaveLength(2);
+        expect(sent?.attachments.map((attachment) => [attachment.type, attachment.name])).toEqual([
+          ["file", "demo.mp4"],
+          ["file", "spec.docx"],
+        ]);
+        const threadDocAttachment = sent?.attachments[1];
+        const threadDocPath = path.join(attachmentsDir, threadDocAttachment!.id + ".docx");
+        expect(yield* fs.exists(threadDocPath)).toBe(true);
+        expect(yield* fs.exists(threadDocPath + ".txt")).toBe(true);
+
+        yield* service.saveGraph({ canvasId, deleteNodeIds: [videoCard.id] });
+        expect(yield* fs.exists(canvasVideoPath)).toBe(false);
+        expect(yield* fs.exists(canvasDocPath)).toBe(true);
+        expect(yield* fs.exists(threadDocPath)).toBe(true);
+
+        yield* service.remove({ canvasId });
+        expect(yield* fs.exists(canvasDocPath)).toBe(false);
+        expect(yield* fs.exists(canvasDocPath + ".txt")).toBe(false);
+        expect(yield* fs.exists(threadDocPath)).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+    },
+  );
 });
