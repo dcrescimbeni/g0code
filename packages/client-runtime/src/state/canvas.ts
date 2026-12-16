@@ -122,6 +122,7 @@ export function createCanvasEnvironmentAtoms<R, E>(
     list: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:canvas:list",
       tag: WS_METHODS.canvasList,
+      staleTimeMs: 0,
       refreshTrigger,
     }),
     board: createEnvironmentSubscriptionAtomFamily(runtime, {
@@ -167,6 +168,10 @@ export function createCanvasEnvironmentAtoms<R, E>(
     saveGraph: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:save-graph",
       tag: WS_METHODS.canvasSaveGraph,
+      onSuccess: (target, registry) =>
+        target.input.createNodes?.length || target.input.deleteNodeIds?.length
+          ? refresh(target, registry)
+          : Effect.void,
     }),
     updateBrief: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:update-brief",

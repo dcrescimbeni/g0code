@@ -7,6 +7,8 @@ import {
 import {
   CanvasEdgeId,
   CanvasId,
+  EnvironmentId,
+  ProjectId,
   RunId,
   ThreadId,
   type CanvasEdge,
@@ -23,6 +25,11 @@ import {
   promptPositionAtDrop,
   wholeCard,
 } from "./canvasGraph";
+import {
+  buildCanvasHubProjectOptions,
+  filterAndSortCanvasHubEntries,
+  type CanvasHubEntry,
+} from "./canvasHub";
 import { deriveCanvasThreads } from "./canvasThreads";
 
 const canvasId = CanvasId.make("test-canvas");
@@ -361,5 +368,101 @@ describe("canvas context", () => {
 
     const branchB1Item = r1Item.children[2]!;
     expect(branchB1Item.hasRunningDescendant).toBe(false);
+  });
+
+  it("filters, sorts, and counts canvas hub entries across projects", () => {
+    const envId = EnvironmentId.make("env-1");
+    const projA = ProjectId.make("proj-a");
+    const projB = ProjectId.make("proj-b");
+    const entries: CanvasHubEntry[] = [
+      {
+        key: "env-1:c1",
+        environmentId: envId,
+        environmentLabel: "Local",
+        projectKey: "env-1:proj-a",
+        projectTitle: "Alpha",
+        board: {
+          id: CanvasId.make("c1"),
+          projectId: projA,
+          title: "Zebra Architecture",
+          nodeCount: 2,
+          createdAt: "2026-01-01T00:00:01.000Z",
+          updatedAt: "2026-01-01T00:00:10.000Z",
+        },
+      },
+      {
+        key: "env-1:c2",
+        environmentId: envId,
+        environmentLabel: "Local",
+        projectKey: "env-1:proj-b",
+        projectTitle: "Beta",
+        board: {
+          id: CanvasId.make("c2"),
+          projectId: projB,
+          title: "API Sketch",
+          nodeCount: 9,
+          createdAt: "2026-01-01T00:00:02.000Z",
+          updatedAt: "2026-01-01T00:00:05.000Z",
+        },
+      },
+    ];
+
+    expect(
+      filterAndSortCanvasHubEntries(entries, { projectKey: null, query: "", sort: "updated" }).map(
+        (entry) => entry.board.id,
+      ),
+    ).toEqual([CanvasId.make("c1"), CanvasId.make("c2")]);
+    expect(
+      filterAndSortCanvasHubEntries(entries, { projectKey: null, query: "", sort: "title" }).map(
+        (entry) => entry.board.id,
+      ),
+    ).toEqual([CanvasId.make("c2"), CanvasId.make("c1")]);
+    expect(
+      filterAndSortCanvasHubEntries(entries, { projectKey: null, query: "", sort: "cards" }).map(
+        (entry) => entry.board.id,
+      ),
+    ).toEqual([CanvasId.make("c2"), CanvasId.make("c1")]);
+    expect(
+      filterAndSortCanvasHubEntries(entries, {
+        projectKey: "env-1:proj-b",
+        query: "beta",
+        sort: "updated",
+      }).map((entry) => entry.board.id),
+    ).toEqual([CanvasId.make("c2")]);
+
+    const options = buildCanvasHubProjectOptions(
+      [
+        {
+          key: "env-1:proj-c",
+          environmentId: envId,
+          projectId: ProjectId.make("proj-c"),
+          title: "Gamma",
+          environmentLabel: "Local",
+          canCreate: true,
+        },
+        {
+          key: "env-1:proj-b",
+          environmentId: envId,
+          projectId: projB,
+          title: "Beta",
+          environmentLabel: "Local",
+          canCreate: true,
+        },
+        {
+          key: "env-1:proj-a",
+          environmentId: envId,
+          projectId: projA,
+          title: "Alpha",
+          environmentLabel: "Local",
+          canCreate: true,
+        },
+      ],
+      entries,
+    );
+    expect(options.map((option) => [option.title, option.boardCount])).toEqual([
+      ["Alpha", 1],
+      ["Beta", 1],
+      ["Gamma", 0],
+    ]);
   });
 });

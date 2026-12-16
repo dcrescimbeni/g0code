@@ -1559,6 +1559,16 @@ function OpenCommandPaletteDialog(props: {
       runProject: (project) => createCanvas(scopeProjectRef(project.environmentId, project.id)),
     }),
   };
+  actionItems.push({
+    kind: "action",
+    value: "action:open-canvases",
+    searchTerms: ["canvas", "canvases", "hub", "boards", "all canvases"],
+    title: gt`All canvases`,
+    icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/canvases" });
+    },
+  });
   if (canvasProjects.length > 0 && !creatingCanvas) {
     actionItems.push({
       kind: "submenu",

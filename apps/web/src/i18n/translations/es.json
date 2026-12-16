@@ -6755,6 +6755,7 @@
   "5fc39e81d8249875": "Entornos",
   "a20baba0c6f9c47f": "Conectar un entorno",
   "5480cdeb9795f7a1": "Ningún entorno conectado puede añadir un proyecto",
+  "874c416645275739": "All canvases",
   "abd95723403df0ca": ["Nuevo hilo en ", ["project"]],
   "7ad1ff3a368cfe88": "Nuevo hilo en...",
   "571ffaa4bc0b1432": "Nuevo hilo sin proyecto",
@@ -9582,7 +9583,6 @@
   "751fae71bb196603": "Response",
   "a2abf7c762846f68": "Imagen",
   "2b326d3a4550bf72": "Zettel",
-  "874c416645275739": "All canvases",
   "fcec2af28d2309e2": [["count"], " en curso"],
   "ad1b88ca3ccd3468": "Open sidebar",
   "8e87a705b94895b2": "En curso",
@@ -9607,6 +9607,55 @@
   "b8b6de831bc7aa5b": "Add a prompt to start a thread.",
   "d6bab59aa40ea0f1": "No matching threads.",
   "973b56520b782496": "Loose cards",
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " card"],
+        "other": [["count"], " cards"]
+      }
+    ]
+  ],
+  "a3e7b630e7d48bcc": "Acciones del lienzo",
+  "e13121c85b52f04a": "Unknown project",
+  "9dd0cc718ce095ba": "Alphabetical",
+  "c8fa4a1b95e55b89": "Most cards",
+  "29d8b88c443dab1f": "Actualizadas recientemente",
+  "1c08a49dc0321307": "Canvas hub navigation",
+  "675ace56292fd9f2": "Filter by project",
+  "bd0120dfa7e34f57": "Chats",
+  "246faae6ab51fc1c": "Search canvases",
+  "1e04eabe18a9cd0f": "Search canvases…",
+  "7396d44bd1e6a2d7": "Clear search",
+  "be7aa6291684e216": "Grid view",
+  "15f5f03f58a86ce7": "List view",
+  "6a0a1084908051d1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " canvas"],
+        "other": [["count"], " canvases"]
+      }
+    ]
+  ],
+  "f7bf990538a710b3": "Open canvas",
+  "f9b046a6d9ac0a90": "Canvases",
+  "3a16e63273d7d383": "Projects",
+  "8c832a04815bdfdd": "Chats",
+  "8a135e63b19b5636": "Settings",
+  "3d09a0b09a4f6800": "Recently updated",
+  "9ae909d9abada907": "Alphabetical",
+  "f64ffea16cb8c16f": "Most cards",
+  "4d156827cbd0863f": "No matching canvases",
+  "397eee070b43e276": "No canvases in this project",
+  "ff5a097b0e665ed6": "No canvases yet",
+  "ec46b743383ca374": "Try a different search term or clear the filter.",
+  "e192ed251cdd8015": "Create a canvas to explore ideas, run branches, and wire context visually.",
+  "3f52105f91cf7f6e": "Add a project in Chats before creating your first canvas.",
+  "3e2e4940c7332c07": "Borrar búsqueda",
+  "fa506316d4a0bdb7": "Go to chats",
   "f1d8d1611831a17e": "Buscar sesiones",
   "41ef609c45f0bc2c": "No se pudo importar la sesión",
   "27bad5cb098b1744": "Importando sesión…",
@@ -9619,7 +9668,6 @@
   "88c9b60c5ca09981": "Externa",
   "84173d68900b5a55": "Mensajes",
   "c29416482a667933": [["count"], " tarjetas"],
-  "a3e7b630e7d48bcc": "Acciones del lienzo",
   "d45259337721f6b4": ["§ ", ["heading"], " (", ["count"], " bloques)"],
   "576c79df4601b821": ["Bloque ", ["number"]],
   "ec93c6202555dbb4": "1 bloque",
@@ -13159,7 +13207,6 @@
   "f73cafb0c66c7b0e": "Asignadas a mí",
   "ad695bcabf50c396": "Abiertas por mí",
   "8da8a448c6efc2b2": "Que me mencionan",
-  "29d8b88c443dab1f": "Actualizadas recientemente",
   "b09ad1ea73a1d76c": "Más recientes",
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
   "2efc3a752cd1f1d3": [
@@ -14831,7 +14878,6 @@
     "»"
   ],
   "335f16c766b675f9": "Se buscó en los hosts. Prueba con menos palabras o busca por número, autor o rama.",
-  "3e2e4940c7332c07": "Borrar búsqueda",
   "904ba7dd648e09c0": "Todas",
   "497c9e51db9e4bce": "Solo borradores",
   "2d1a5f9429b12bf0": "Ocultar borradores",

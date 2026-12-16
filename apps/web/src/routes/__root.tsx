@@ -188,7 +188,7 @@ function RootRouteBranch() {
   }
 
   const isWelcome = pathname === "/welcome";
-  const isCanvas = pathname.startsWith("/canvas/");
+  const isCanvas = pathname === "/canvases" || pathname.startsWith("/canvas/");
   if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
     return <Outlet />;
   }

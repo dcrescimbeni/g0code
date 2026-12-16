@@ -434,7 +434,7 @@ export function CanvasSidebar({
             <MenuItem
               variant="destructive"
               onClick={async () => {
-                if (await onRemove()) await navigate({ to: "/", replace: true });
+                if (await onRemove()) await navigate({ to: "/canvases", replace: true });
               }}
             >
               <Trash2Icon />
@@ -465,7 +465,7 @@ export function CanvasSidebar({
               size="icon-sm"
               variant="ghost-muted"
               aria-label={gt`All canvases`}
-              render={<Link to="/" />}
+              render={<Link to="/canvases" />}
             />
           }
         >
@@ -517,7 +517,7 @@ export function CanvasSidebar({
               size="icon-sm"
               variant="ghost-muted"
               aria-label={gt`All canvases`}
-              render={<Link to="/" />}
+              render={<Link to="/canvases" />}
             />
           }
         >
