@@ -1,3 +1,7 @@
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import * as ServerSettings from "../serverSettings.ts";
+import * as Schedule from "effect/Schedule";
+import * as Cause from "effect/Cause";
 import {
   formatComposerContextReference,
   projectComposerContextForProvider,
@@ -6,7 +10,7 @@ import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { briefRequest, buildBrief, removeBriefEntry, withBrief } from "./canvasBrief.ts";
-import { listLocalT3Sessions, readLocalT3SessionMessages } from "./localT3Sessions.ts";
+import { listLocalT3Sessions, readLocalT3Session } from "./localT3Sessions.ts";
 import {
   bestCanvasHandles,
   CARD_WIDTH,
@@ -15,6 +19,7 @@ import {
   placeCanvasChild,
   isCanvasNodeVisible,
   canResumeCanvasThread,
+  hasUpstreamPrompt,
   hotResumeSource,
   diffThreadId,
   canvasDiffRange,
@@ -26,6 +31,7 @@ import {
   CanvasNodeId,
   CanvasNotFoundError,
   CanvasValidationError,
+  type ChatAttachment,
   ChatAttachmentId,
   ChatFileAttachment,
   ChatImageAttachment,
@@ -233,6 +239,25 @@ function targetCodeBlock(input: CanvasRunPromptInput, context: ReturnType<typeof
   return undefined;
 }
 
+const PROVIDER_REFUSAL = /\b(?:40[13]|forbidden|unauthori[sz]ed|quota|usage limit)\b/iu;
+
+function meaningfulTitle(title: string) {
+  const trimmed = title.trim();
+  return trimmed === "New thread" ? "" : trimmed;
+}
+
+function isThreadRoot(snapshot: CanvasSnapshot, prompt: CanvasNode) {
+  if (!isCanvasNodeVisible(prompt)) return false;
+  const visible = new Map(
+    snapshot.nodes.filter(isCanvasNodeVisible).map((node) => [node.id, node]),
+  );
+  const incoming = Map.groupBy(
+    snapshot.edges.filter((edge) => edge.edgeKind === "context" || edge.edgeKind === "spawn"),
+    (edge) => edge.targetNodeId,
+  );
+  return !hasUpstreamPrompt(prompt.id, visible, incoming);
+}
+
 type SessionMessage = AgentSessionScanner.AgentSessionThreadMessage;
 
 function sessionCards(messages: readonly SessionMessage[]) {
@@ -259,6 +284,8 @@ function estimateImportedNodeHeight(kind: "prompt" | "response", text: string) {
 const make = Effect.gen(function* () {
   const scanner = yield* AgentSessionScanner.AgentSessionScanner;
   const projects = yield* ProjectService.ProjectService;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const generatingTitles = new Set<CanvasNodeId>();
   const generator = yield* TextGeneration.TextGeneration;
   const repo = yield* CanvasRepository.CanvasRepository;
   const launcher = yield* ThreadLaunchService.ThreadLaunchService;
@@ -342,6 +369,46 @@ const make = Effect.gen(function* () {
     imageAttachmentId: image.id,
     imageName: image.name,
     imageMimeType: image.mimeType,
+  });
+
+  const generateTitle = Effect.fn("CanvasOrchestrationService.generateTitle")(function* (
+    canvasId: CanvasId,
+    projectId: ProjectId,
+    promptNodeId: CanvasNodeId,
+    message: string,
+    attachments: readonly ChatAttachment[],
+  ) {
+    const project = yield* projects.getById(projectId);
+    if (Option.isNone(project)) return;
+    const { settings } = resolveProjectSettings(yield* serverSettings.getSettings, projectId);
+    const result = yield* generator
+      .generateThreadTitle({
+        cwd: project.value.workspaceRoot,
+        message,
+        projectTitle: project.value.title,
+        attachments,
+        instructions: settings.threadTitleInstructions,
+        modelSelection: settings.textGenerationModelSelection,
+        projectId,
+      })
+      .pipe(
+        Effect.retry({
+          times: 2,
+          schedule: Schedule.exponential("2 seconds"),
+          while: (error) => !PROVIDER_REFUSAL.test(error.detail),
+        }),
+      );
+    const title = meaningfulTitle(result.title);
+    if (!title) return;
+    yield* locked(
+      Effect.gen(function* () {
+        const snapshot = yield* load(canvasId);
+        const current = snapshot?.nodes.find((node) => node.id === promptNodeId);
+        if (current?.kind !== "prompt" || current.title?.trim()) return;
+        yield* save({ canvasId, upsertNodes: [{ ...current, title, updatedAt: yield* nowIso }] });
+      }),
+      { canvasId },
+    );
   });
 
   const copyImage = Effect.fn("CanvasOrchestrationService.copyImage")(function* (
@@ -1194,13 +1261,13 @@ const make = Effect.gen(function* () {
     if (source.kind === "localT3Thread") {
       const project = yield* projects.getById(projectId).pipe(Effect.mapError(failure));
       if (Option.isNone(project)) return yield* invalid;
-      const messages = readLocalT3SessionMessages({
+      const session = readLocalT3Session({
         currentDbPath: config.dbPath,
         workspaceRoot: project.value.workspaceRoot,
         threadId: source.threadId,
       });
-      if (!messages) return yield* invalid;
-      return { messages, resume: undefined };
+      if (!session) return yield* invalid;
+      return { ...session, resume: undefined };
     }
     if (source.kind === "agentSession") {
       const match = yield* recentSessions(projectId).pipe(
@@ -1214,7 +1281,11 @@ const make = Effect.gen(function* () {
         Effect.mapError(failure),
       );
       if (Option.isNone(match)) return yield* invalid;
-      return { messages: match.value.thread.messages, resume: undefined };
+      return {
+        title: match.value.thread.title,
+        messages: match.value.thread.messages,
+        resume: undefined,
+      };
     }
     const { thread, messages, runs, providerThreads } = yield* threads
       .getThreadRecords(source.threadId, ["messages", "runs", "providerThreads"])
@@ -1236,6 +1307,7 @@ const make = Effect.gen(function* () {
       providerThreads.find(({ id }) => id === latest?.providerThreadId);
     const nativeId = provider?.nativeThreadRef?.nativeId;
     return {
+      title: thread.title,
       messages: messages.flatMap(({ role, text, createdAt }) =>
         role === "assistant" || role === "user"
           ? [{ role, text, createdAt: DateTime.formatIso(createdAt) }]
@@ -1256,8 +1328,10 @@ const make = Effect.gen(function* () {
     const { canvasId } = input;
     const head = yield* load(canvasId, { nodeIds: [] });
     if (!head) return yield* new CanvasNotFoundError({ canvasId });
-    const { messages, resume } = yield* resolveSession(head.board.projectId, input);
+    const { messages, resume, title } = yield* resolveSession(head.board.projectId, input);
     const cards = sessionCards(messages);
+    const firstPrompt = cards.find((card) => card.role === "user");
+    const threadTitle = meaningfulTitle(title);
     if (!cards.length)
       return yield* new CanvasValidationError({ canvasId, reason: "invalid_session" });
     return yield* locked(
@@ -1275,7 +1349,12 @@ const make = Effect.gen(function* () {
           const base = { id, canvasId, position: { x, y }, createdAt: card.createdAt, updatedAt };
           const node = (
             card.role === "user"
-              ? { ...base, kind: "prompt", promptText: card.text }
+              ? {
+                  ...base,
+                  kind: "prompt",
+                  promptText: card.text,
+                  ...(card === firstPrompt && threadTitle && { title: threadTitle }),
+                }
               : {
                   ...base,
                   kind: "response",
@@ -1622,7 +1701,7 @@ const make = Effect.gen(function* () {
         const dispatchError = (cause: unknown) =>
           new CanvasError({ operation: "runPrompt", canvasId, cause });
         const threadId = hotThread ?? ThreadId.make(yield* randomUuidV4);
-        const attachments = Effect.all([
+        const attachments = yield* Effect.all([
           Effect.forEach(images, (image) => copyImage(image, threadId, messageId)),
           Effect.forEach(files, (file) => copyFile(file, threadId, messageId)),
         ]).pipe(Effect.map(([copiedImages, copiedFiles]) => [...copiedImages, ...copiedFiles]));
@@ -1672,7 +1751,7 @@ const make = Effect.gen(function* () {
               threadId,
               messageId,
               text: focus ? focus + "\n\n" + expandedPrompt : expandedPrompt,
-              attachments: yield* attachments,
+              attachments,
               modelSelection: input.modelSelection,
               mode: "queue",
               createdBy: "user",
@@ -1728,7 +1807,7 @@ const make = Effect.gen(function* () {
               initialMessage: {
                 messageId,
                 text: buildScopedContextPacket({ slices, userPrompt }),
-                attachments: yield* attachments,
+                attachments,
               },
               createdBy: "user",
               creationSource: "web",
@@ -1802,6 +1881,26 @@ const make = Effect.gen(function* () {
           upsertEdges: [edge],
         });
         yield* watch({ canvasId, node: response, edge, threadId, runId, afterSequence });
+        if (
+          !promptNode.title?.trim() &&
+          !generatingTitles.has(promptNodeId) &&
+          isThreadRoot(snapshot, promptNode)
+        ) {
+          generatingTitles.add(promptNodeId);
+          yield* generateTitle(canvasId, projectId, promptNodeId, promptText, attachments).pipe(
+            Effect.catchCause((cause) =>
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.interrupt
+                : Effect.logWarning("Canvas thread title generation failed", {
+                    canvasId,
+                    promptNodeId,
+                    cause,
+                  }),
+            ),
+            Effect.ensuring(Effect.sync(() => generatingTitles.delete(promptNodeId))),
+            Effect.forkIn(scope),
+          );
+        }
         return {
           delta: started,
           dispatchMode,

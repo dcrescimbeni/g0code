@@ -515,6 +515,11 @@ const CanvasNodeEdit = Schema.Union([
     imageAspectRatio: CanvasNode.fields.imageAspectRatio,
   }),
   Schema.Struct({
+    type: Schema.Literal("renameThread"),
+    id: CanvasNodeId,
+    title: TrimmedNonEmptyString,
+  }),
+  Schema.Struct({
     type: Schema.Literal("renameZettel"),
     id: CanvasNodeId,
     title: TrimmedNonEmptyString,

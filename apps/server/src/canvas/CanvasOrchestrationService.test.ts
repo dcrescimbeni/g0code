@@ -1,3 +1,4 @@
+import * as ServerSettings from "../serverSettings.ts";
 // @effect-diagnostics nodeBuiltinImport:off -- node:sqlite creates a temp read-only fixture DB for localT3Thread tests.
 import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -102,6 +103,8 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
   const native: AgentSessionScanner.AgentSessionRecentThread[] = [];
   const scans: string[] = [];
   const scan = { fail: false };
+  const titleRequests: string[] = [];
+  const titles = { result: Effect.succeed({ title: "New thread" }) };
   const replies: Array<{
     markdown: string;
     file?: string;
@@ -540,7 +543,12 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
               : Stream.fromIterable(native);
           },
         }),
+        ServerSettings.layerTest(),
         Layer.mock(TextGeneration.TextGeneration)({
+          generateThreadTitle: ({ message }) => {
+            titleRequests.push(message);
+            return titles.result;
+          },
           generateCanvasBrief: () =>
             Effect.succeed({
               entries: [
@@ -728,6 +736,8 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
   );
   return {
     layer,
+    titleRequests,
+    titles,
     deliver,
     imported,
     native,
@@ -899,6 +909,51 @@ const seedSession = Effect.fn("test.seedSession")(function* (threadId: ThreadId)
 });
 
 describe("CanvasOrchestrationService", () => {
+  it.effect("titles only untitled roots in the background using the raw prompt", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      fixture.titles.result = Deferred.await(gate).pipe(Effect.as({ title: "  Stream repair  " }));
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const canvasId = (yield* service.create({ projectId })).board.id;
+      const root = card(canvasId, "root", "Fix the stream");
+      const manual = card(canvasId, "manual", "Another question");
+      yield* service.saveGraph({ canvasId, createNodes: [root, manual] });
+      yield* service.saveGraph({
+        canvasId,
+        edit: { type: "renameThread", id: manual.id, title: "Mine" },
+      });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+      yield* settle(service, run);
+      yield* Deferred.succeed(gate, undefined);
+      yield* service.subscribe({ canvasId }).pipe(
+        Stream.filter(
+          (event) =>
+            event.type !== "deleted" &&
+            (event.type === "snapshot" ? event.snapshot.nodes : event.delta.upsertNodes).some(
+              (node) => node.id === root.id && node.title === "Stream repair",
+            ),
+        ),
+        Stream.runHead,
+      );
+      const follow = card(canvasId, "follow", "More");
+      yield* service.saveGraph({
+        canvasId,
+        createNodes: [follow],
+        upsertEdges: [pull(canvasId, run.targetNodeId, follow.id, { kind: "whole_card" })],
+      });
+      for (const prompt of [follow, manual]) {
+        yield* settle(
+          service,
+          yield* service.runPrompt({ canvasId, promptNodeId: prompt.id, modelSelection }),
+        );
+      }
+      expect(fixture.titleRequests).toEqual(["Fix the stream"]);
+      const current = yield* service.get({ canvasId });
+      expect(current.nodes.find((node) => node.id === manual.id)?.title).toBe("Mine");
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect(
     "lists project sessions, suppressing Canvas launches and native duplicates even when scanning fails",
     () => {
@@ -955,7 +1010,7 @@ describe("CanvasOrchestrationService", () => {
         });
         expect(importedNodeCount).toBe(4);
         expect(delta.upsertNodes).toMatchObject([
-          { kind: "prompt", promptText: "Question" },
+          { kind: "prompt", promptText: "Question", title: "Canvas turn" },
           { kind: "response", markdown: "Answer\n\nDetails" },
           { kind: "prompt", promptText: "More" },
           {
@@ -1028,7 +1083,7 @@ describe("CanvasOrchestrationService", () => {
         expect(fixture.scans).toEqual(Array(4).fill("/workspace/" + projectId));
         expect(delta.upsertNodes).toMatchObject([
           { kind: "response", markdown: "Welcome" },
-          { kind: "prompt", id: focusNodeId, promptText: "Pending" },
+          { kind: "prompt", id: focusNodeId, promptText: "Pending", title: "External" },
         ]);
         expect(delta.upsertNodes.every((node) => !node.backingThreadId)).toBe(true);
       }).pipe(Effect.provide(fixture.layer));
@@ -1187,7 +1242,11 @@ describe("CanvasOrchestrationService", () => {
           });
           expect(importedNodeCount).toBe(2);
           expect(delta.upsertNodes).toMatchObject([
-            { kind: "prompt", promptText: "Plan retro notes app" },
+            {
+              kind: "prompt",
+              promptText: "Plan retro notes app",
+              title: "Retro Notes App Planning",
+            },
             {
               kind: "response",
               id: focusNodeId,

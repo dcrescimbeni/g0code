@@ -247,6 +247,10 @@ describe("canvas context", () => {
     const thread = result.threads[0]!;
     expect(thread.anchorNodeId).toBe(rootPrompt.id);
     expect(thread.title).toBe("Redesign sidebar");
+    const renamed = deriveCanvasThreads([{ ...rootPrompt, title: "Sidebar polish" }], [], new Set())
+      .threads[0]!;
+    expect(renamed.title).toBe("Sidebar polish");
+    expect(renamed.items[0]?.label).toBe("Redesign sidebar");
     expect(thread.status).toBe("running");
     expect(thread.runningCount).toBe(1);
     expect(thread.cardCount).toBe(5);

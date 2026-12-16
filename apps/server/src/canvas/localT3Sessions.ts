@@ -152,11 +152,11 @@ export function listLocalT3Sessions(input: {
   }
 }
 
-export function readLocalT3SessionMessages(input: {
+export function readLocalT3Session(input: {
   readonly currentDbPath: string;
   readonly workspaceRoot: string;
   readonly threadId: string;
-}): ReadonlyArray<LocalT3SessionMessage> | undefined {
+}): { title: string; messages: readonly LocalT3SessionMessage[] } | undefined {
   const dbPath = resolveExternalDbPath(input.currentDbPath);
   if (!dbPath) return undefined;
   let db: NodeSqlite.DatabaseSync | undefined;
@@ -167,11 +167,11 @@ export function readLocalT3SessionMessages(input: {
     const placeholders = projectIds.map(() => "?").join(", ");
     const thread = db
       .prepare(
-        `SELECT thread_id AS threadId FROM orchestration_v2_projection_threads
+        `SELECT title FROM orchestration_v2_projection_threads
          WHERE thread_id = ? AND project_id IN (${placeholders}) AND deleted_at IS NULL`,
       )
-      .get(input.threadId, ...projectIds) as { threadId?: unknown } | undefined;
-    if (typeof thread?.threadId !== "string") return undefined;
+      .get(input.threadId, ...projectIds) as { title?: unknown } | undefined;
+    if (typeof thread?.title !== "string") return undefined;
     const rows = db
       .prepare(
         `SELECT role, json_extract(payload_json, '$.text') AS text, created_at AS createdAt
@@ -180,13 +180,16 @@ export function readLocalT3SessionMessages(input: {
          ORDER BY created_at ASC, message_id ASC`,
       )
       .all(input.threadId) as Array<{ role?: unknown; text?: unknown; createdAt?: unknown }>;
-    return rows.flatMap((row) =>
-      (row.role === "user" || row.role === "assistant") &&
-      typeof row.text === "string" &&
-      typeof row.createdAt === "string"
-        ? [{ role: row.role, text: row.text, createdAt: row.createdAt }]
-        : [],
-    );
+    return {
+      title: thread.title,
+      messages: rows.flatMap<LocalT3SessionMessage>((row) =>
+        (row.role === "user" || row.role === "assistant") &&
+        typeof row.text === "string" &&
+        typeof row.createdAt === "string"
+          ? [{ role: row.role, text: row.text, createdAt: row.createdAt }]
+          : [],
+      ),
+    };
   } catch {
     return undefined;
   } finally {

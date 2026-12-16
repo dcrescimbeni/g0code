@@ -1,5 +1,5 @@
 import type { CanvasEdge, CanvasNode, CanvasNodeId } from "@t3tools/contracts";
-import { isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
+import { hasUpstreamPrompt, isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
 
 export type CanvasThreadStatus = "running" | "failed" | "done" | "idle";
 
@@ -104,27 +104,6 @@ function flattenThreadItems(nodes: readonly CanvasThreadItem[]): CanvasThreadIte
   };
   walk(nodes);
   return result;
-}
-
-function hasUpstreamPrompt(
-  startId: CanvasNodeId,
-  nodesById: ReadonlyMap<CanvasNodeId, CanvasNode>,
-  incoming: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>,
-): boolean {
-  const visited = new Set<CanvasNodeId>([startId]);
-  const queue: CanvasNodeId[] = [startId];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    for (const edge of incoming.get(current) ?? []) {
-      if (visited.has(edge.sourceNodeId)) continue;
-      visited.add(edge.sourceNodeId);
-      const source = nodesById.get(edge.sourceNodeId);
-      if (!source) continue;
-      if (source.kind === "prompt") return true;
-      queue.push(source.id);
-    }
-  }
-  return false;
 }
 
 function pickAnchorNode(
@@ -474,7 +453,7 @@ export function deriveCanvasThreads(
       return {
         id: anchor.id,
         anchorNodeId: anchor.id,
-        title: canvasNodeLabel(anchor) || tuckedLabel,
+        title: firstCleanLine(anchor.title) || canvasNodeLabel(anchor) || tuckedLabel,
         status,
         nodeIds: component.map((node) => node.id),
         cardCount: component.length,

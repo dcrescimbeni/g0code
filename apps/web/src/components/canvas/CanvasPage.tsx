@@ -2396,6 +2396,15 @@ function CanvasSurface({
               if (!sidebarOpen) setSidebarOpen(true);
             }}
             onRename={actions.rename}
+            onRenameThread={async (thread, title) => {
+              const anchor = nodesById.get(thread.anchorNodeId);
+              if (!anchor || !canEdit) return false;
+              const trimmed = title.trim();
+              if (!trimmed || trimmed === anchor.title) return true;
+              return save({
+                edit: { type: "renameThread", id: anchor.id, title: trimmed },
+              });
+            }}
             onRemove={actions.remove}
             onCreateThread={createThreadFromSidebar}
             onHoverThread={setHoveredThreadId}

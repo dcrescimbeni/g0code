@@ -1,6 +1,7 @@
 import type {
   CanvasDiffVersionCheckpoint,
   CanvasNode,
+  CanvasNodeId,
   CanvasEdge,
   OrchestrationV2ThreadProjection,
   ProjectId,
@@ -8,6 +9,27 @@ import type {
 
 export function isCanvasNodeVisible(node: CanvasNode) {
   return !node.collapsed && !node.tuckedIntoNodeId;
+}
+
+export function hasUpstreamPrompt(
+  startId: CanvasNodeId,
+  nodesById: ReadonlyMap<CanvasNodeId, CanvasNode>,
+  incoming: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>,
+): boolean {
+  const visited = new Set<CanvasNodeId>([startId]);
+  const queue: CanvasNodeId[] = [startId];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const edge of incoming.get(current) ?? []) {
+      if (visited.has(edge.sourceNodeId)) continue;
+      visited.add(edge.sourceNodeId);
+      const source = nodesById.get(edge.sourceNodeId);
+      if (!source) continue;
+      if (source.kind === "prompt") return true;
+      queue.push(source.id);
+    }
+  }
+  return false;
 }
 
 export function diffThreadId(

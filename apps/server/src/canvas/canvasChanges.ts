@@ -46,6 +46,8 @@ function editNode(
       const { type: _, ...fields } = edit;
       return { ...node, ...fields };
     }
+    case "renameThread":
+      return { ...node, title: edit.title };
     case "renameZettel":
       return node.kind === "zettel" ? { ...node, title: edit.title } : undefined;
     case "tuckPrompt": {

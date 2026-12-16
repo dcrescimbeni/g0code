@@ -244,6 +244,7 @@ export function CanvasSidebar({
   onOpenChange,
   onSectionChange,
   onRename,
+  onRenameThread,
   onRemove,
   onCreateThread,
   onHoverThread,
@@ -272,6 +273,7 @@ export function CanvasSidebar({
   electron: boolean;
   onOpenChange: (open: boolean) => void;
   onSectionChange: (section: CanvasSidebarSection) => void;
+  onRenameThread: (thread: CanvasThread, title: string) => Promise<boolean>;
   onRename: (title: string) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
   onCreateThread: () => void;
@@ -291,6 +293,7 @@ export function CanvasSidebar({
     .filter((entry) => entry.id !== board.id)
     .slice(0, 8);
 
+  const [editingThread, setEditingThread] = useState<CanvasNodeId>();
   const [renaming, setRenaming] = useState(false);
   const [draftTitle, setDraftTitle] = useState(board.title);
   const [savingTitle, setSavingTitle] = useState(false);
@@ -791,46 +794,96 @@ export function CanvasSidebar({
                               )}
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectThread(thread);
-                                setExpandedThreads((current) => {
-                                  if (current.has(thread.id)) return current;
-                                  const next = new Set(current);
-                                  next.add(thread.id);
-                                  return next;
-                                });
-                              }}
-                              className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                            >
-                              <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                                {title}
-                              </span>
-                              {thread.status === "running" ? (
-                                <span
-                                  className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums"
-                                  aria-label={gt`Running`}
+                            {canEdit && editingThread === thread.id ? (
+                              <Input
+                                size="compact"
+                                autoFocus
+                                aria-label={gt`Rename thread`}
+                                defaultValue={
+                                  snapshot.nodes
+                                    .find((node) => node.id === thread.anchorNodeId)
+                                    ?.title?.trim() || thread.title
+                                }
+                                onFocus={(event) => event.currentTarget.select()}
+                                onBlur={(event) => {
+                                  setEditingThread(undefined);
+                                  const value = event.currentTarget.value.trim();
+                                  if (value) void onRenameThread(thread, value);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.nativeEvent.isComposing) return;
+                                  if (event.key === "Escape" || event.key === "Enter") {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    if (event.key === "Escape") event.currentTarget.value = "";
+                                    event.currentTarget.blur();
+                                  }
+                                }}
+                              />
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onDoubleClick={
+                                    canEdit ? () => setEditingThread(thread.id) : undefined
+                                  }
+                                  onClick={() => {
+                                    onSelectThread(thread);
+                                    setExpandedThreads((current) => {
+                                      if (current.has(thread.id)) return current;
+                                      const next = new Set(current);
+                                      next.add(thread.id);
+                                      return next;
+                                    });
+                                  }}
+                                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                                 >
-                                  <span className="inline-flex text-info" aria-hidden="true">
-                                    <Spinner size="xs" aria-hidden="true" role="presentation" />
+                                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                                    {title}
                                   </span>
-                                  {thread.cardCount}
-                                </span>
-                              ) : thread.status === "failed" ? (
-                                <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums">
-                                  <AlertCircleIcon
-                                    className="size-3.5 shrink-0 text-destructive"
-                                    aria-label={gt`Failed`}
-                                  />
-                                  {thread.cardCount}
-                                </span>
-                              ) : (
-                                <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-                                  {thread.cardCount}
-                                </span>
-                              )}
-                            </button>
+                                  {thread.status === "running" ? (
+                                    <span
+                                      className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums"
+                                      aria-label={gt`Running`}
+                                    >
+                                      <span className="inline-flex text-info" aria-hidden="true">
+                                        <Spinner size="xs" aria-hidden="true" role="presentation" />
+                                      </span>
+                                      {thread.cardCount}
+                                    </span>
+                                  ) : thread.status === "failed" ? (
+                                    <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums">
+                                      <AlertCircleIcon
+                                        className="size-3.5 shrink-0 text-destructive"
+                                        aria-label={gt`Failed`}
+                                      />
+                                      {thread.cardCount}
+                                    </span>
+                                  ) : (
+                                    <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+                                      {thread.cardCount}
+                                    </span>
+                                  )}
+                                </button>
+                                {canEdit && (
+                                  <span className="shrink-0 opacity-0 group-hover/thread:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+                                    <SharedTooltipTrigger
+                                      label={gt`Rename thread`}
+                                      render={
+                                        <Button
+                                          size="icon-xs"
+                                          variant="ghost-muted"
+                                          aria-label={gt`Rename thread`}
+                                          onClick={() => setEditingThread(thread.id)}
+                                        />
+                                      }
+                                    >
+                                      <PencilIcon />
+                                    </SharedTooltipTrigger>
+                                  </span>
+                                )}
+                              </>
+                            )}
                           </div>
 
                           {isExpanded && thread.rootItems.length > 0 && (
