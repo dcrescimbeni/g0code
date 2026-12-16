@@ -188,6 +188,7 @@ function RootRouteBranch() {
   }
 
   const isWelcome = pathname === "/welcome";
+  const isCanvas = pathname.startsWith("/canvas/");
   if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
     return <Outlet />;
   }
@@ -222,8 +223,8 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      {/* Setup starts with an empty workspace, and canvases run full-screen with their own sidebar. */}
+      <AppSidebarLayout showSidebar={!isWelcome && !isCanvas}>
         <Outlet />
         <ThreadPopoutHost />
       </AppSidebarLayout>

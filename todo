@@ -26,6 +26,20 @@
 
 [ ] show a starting time, so it shows the time it's been running, same as the threads.
 
+[ ] how do we solve approvals and inputs?
+
+[ ] cross-canvas live awareness: track running/finished threads across canvases (live running pills on Hub cards + unread/running dot on the top-left Hub button inside a canvas).
+
+[ ] extra canvas sidebar rail sections: add Assets (all Diffs/Images/Files/Zettels) and/or Running tabs to the floating left rail.
+
+[ ] manual canvas thread naming/pinning: allow renaming or pinning a root-card thread cluster in the canvas sidebar instead of relying only on the earliest prompt text.
+
+[ ] clicking on a file should open a pop-up for that file? if it has references of the line, should go to that line too
+
+[ ] would be nice if we could have cards from the actual code, so I can pull them as refrences and check the code, and write alongside it... thoughts?
+
+[ ] the canvas UI should be navigable and parseable by agents... controlled by a prompt card? or agent sidebar?
+
 ---
 
 ## done

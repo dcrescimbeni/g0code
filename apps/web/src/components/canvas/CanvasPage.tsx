@@ -17,7 +17,9 @@ import { ImportSessionDialog } from "./ImportSessionDialog";
 import { CanvasImageAnnotatorDialog } from "./CanvasImageAnnotatorDialog";
 import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { tidyCanvas } from "./canvasTidy";
-import { CanvasBriefPanel } from "./CanvasBriefPanel";
+import { CanvasSidebar, type CanvasSidebarSection } from "./CanvasSidebar";
+import { CanvasThreadFocusOverlay } from "./CanvasThreadFocusOverlay";
+import { deriveCanvasThreads, type CanvasThread } from "./canvasThreads";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
   bestCanvasHandles,
@@ -60,7 +62,8 @@ import {
   type UploadChatAttachment,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
+import * as Schema from "effect/Schema";
 import {
   Background,
   Controls,
@@ -80,7 +83,6 @@ import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";
 import {
-  FileTextIcon,
   ImportIcon,
   ArrowRightToLineIcon,
   CameraIcon,
@@ -93,7 +95,6 @@ import {
   PaperclipIcon,
   PlusIcon,
   StickyNoteIcon,
-  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "react";
@@ -104,24 +105,28 @@ import {
   normalizeComposerImageFileMimeType,
 } from "~/components/chat/composerAttachmentFiles";
 import { AttachmentFilePreview } from "~/components/files/AttachmentFilePreview";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { SidebarInset, SidebarTrigger, useSidebar } from "~/components/ui/sidebar";
+import { SidebarInset, useSidebar } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { isRichTextBoldShortcut, isSidebarToggleShortcut } from "~/keybindings";
 import { prepareImageForAttachment, readFileAsDataUrl } from "~/lib/imageCompression";
-import { newMessageId } from "~/lib/utils";
+import { cn, newMessageId } from "~/lib/utils";
 import { getAppModelOptionsForInstance } from "~/modelSelection";
 import { providerInstanceEntriesFor } from "~/providerInstances";
 import { attachmentEnvironment } from "~/state/attachments";
 import { canvasEnvironment, persistCanvasAttachments } from "~/state/canvas";
 import { environmentProjects } from "~/state/projects";
-import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
+import {
+  EMPTY_SERVER_PROVIDERS,
+  primaryServerKeybindingsAtom,
+  serverEnvironment,
+} from "~/state/server";
 import { usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -244,8 +249,10 @@ export function CanvasPage({
       ) : (
         <>
           <WorkspacePageHeader electron={isElectron}>
-            <SidebarTrigger />
-            <T>Canvas</T>
+            <Button size="sm" variant="ghost-muted" render={<Link to="/" />}>
+              <LayoutGridIcon />
+              <T>All canvases</T>
+            </Button>
           </WorkspacePageHeader>
           <div className="m-auto px-4 text-sm text-muted-foreground" role="status">
             {event?.type === "deleted" ? (
@@ -271,8 +278,22 @@ function CanvasSurface({
 }) {
   const gt = useGT();
   const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
-  const navigate = useNavigate();
   const sidebar = useSidebar();
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useLocalStorage(
+    "t3code:canvas-sidebar-open",
+    true,
+    Schema.Boolean,
+  );
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const sidebarOpen = sidebar.isMobile ? mobileSidebarOpen : desktopSidebarOpen;
+  const setSidebarOpen = useStableCallback((next: boolean) => {
+    if (sidebar.isMobile) setMobileSidebarOpen(next);
+    else setDesktopSidebarOpen(next);
+  });
+  const [sidebarSection, setSidebarSection] = useState<CanvasSidebarSection>("threads");
+  const [hoveredThreadId, setHoveredThreadId] = useState<CanvasNodeId>();
+  const [selectedThreadId, setSelectedThreadId] = useState<CanvasNodeId>();
   const [mode, setMode] = useState<"select" | "pan">(() =>
     window.matchMedia?.("(pointer: coarse)")?.matches ? "pan" : "select",
   );
@@ -299,7 +320,7 @@ function CanvasSurface({
     (store) => store.stickyModelSelectionByProvider,
   );
   const [targetId, setTargetId] = useState<CanvasNodeId>();
-  const [briefOpen, setBriefOpen] = useState(false);
+  const briefOpen = sidebarOpen && sidebarSection === "brief";
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
@@ -310,7 +331,6 @@ function CanvasSurface({
   const [annotating, setAnnotating] = useState<{ card: CanvasNode; pinId?: string | undefined }>();
   const [camera, setCamera] = useState<{ target?: CanvasNode } | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [title, setTitle] = useState<string>();
   const [collapsing, setCollapsing] = useState(false);
   const [cancellingRunIds, setCancellingRunIds] = useState<ReadonlySet<RunId>>(() => new Set());
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
@@ -1032,6 +1052,7 @@ function CanvasSurface({
       if (saved && (!context.length || mode === "continue")) {
         setTargetId(prompt.id);
         selectSingleNode(prompt.id);
+        if (!context.length) setSelectedThreadId(prompt.id);
       }
       return saved;
     },
@@ -1194,7 +1215,7 @@ function CanvasSurface({
           setPanel(undefined);
           return;
         }
-        setBriefOpen(false);
+        if (sidebar.isMobile) setMobileSidebarOpen(false);
         setPanel({ kind: "file", fileNodeId: card.id });
         return;
       }
@@ -1224,7 +1245,7 @@ function CanvasSurface({
         if (version) useDiffPanelStore.getState().selectTurn(panelRef, version.runId);
         else useDiffPanelStore.getState().selectGitScope(panelRef, "unstaged");
       }
-      setBriefOpen(false);
+      if (sidebar.isMobile) setMobileSidebarOpen(false);
       setPanel({
         kind,
         ...(version && { version }),
@@ -1727,6 +1748,7 @@ function CanvasSurface({
         const key = event.key.toLowerCase();
         if (key === "v") setMode("select");
         if (key === "h") setMode("pan");
+        if (event.key === "Escape") setSelectedThreadId(undefined);
       }
       if (!space) return;
       event.preventDefault();
@@ -1871,6 +1893,145 @@ function CanvasSurface({
     );
   };
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown and Electron menu listener for canvas sidebar toggle shortcut
+  useEffect(() => {
+    const toggle = () => setSidebarOpen(!sidebarOpen);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest("[data-keybinding-capture]")
+      ) {
+        return;
+      }
+      if (
+        isRichTextBoldShortcut(event, window.getSelection()) &&
+        event.target instanceof HTMLElement &&
+        event.target.closest('[data-composer-rich-text="true"]')
+      ) {
+        return;
+      }
+      if (!isSidebarToggleShortcut(event, keybindings)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggle();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    const unsubscribe = window.desktopBridge?.onMenuAction((action) => {
+      if (action === "sidebar.toggle") toggle();
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      unsubscribe?.();
+    };
+  }, [keybindings, setSidebarOpen, sidebarOpen]);
+
+  const { threads, looseCards, threadIdByNodeId } = deriveCanvasThreads(
+    snapshot.nodes,
+    snapshot.edges,
+    runningNodes,
+  );
+  const selectedCanvasNodeIds = new Set<CanvasNodeId>(
+    visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
+  );
+  const activeFocusThreadId = hoveredThreadId ?? selectedThreadId;
+  const focusedThread = activeFocusThreadId
+    ? threads.find((thread) => thread.id === activeFocusThreadId)
+    : undefined;
+  const briefModelLabel = defaultModelSelection
+    ? (modelOptionsByInstance
+        .get(defaultModelSelection.instanceId)
+        ?.find((option) => option.slug === defaultModelSelection.model)?.name ??
+      defaultModelSelection.model)
+    : null;
+
+  const fitNodesInVisibleCanvas = useStableCallback(
+    async (nodeIds: readonly CanvasNodeId[], duration: number) => {
+      const container = surface.current;
+      if (!container || nodeIds.length === 0) return false;
+      const targetIds = new Set<CanvasNodeId>(nodeIds);
+      let minX = Number.POSITIVE_INFINITY;
+      let minY = Number.POSITIVE_INFINITY;
+      let maxX = Number.NEGATIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      for (const node of nodes) {
+        if (!targetIds.has(node.data.card.id)) continue;
+        const width = node.measured?.width ?? node.width ?? CARD_WIDTH;
+        const height = node.measured?.height ?? node.height ?? DEFAULT_PROMPT_HEIGHT;
+        minX = Math.min(minX, node.position.x);
+        minY = Math.min(minY, node.position.y);
+        maxX = Math.max(maxX, node.position.x + width);
+        maxY = Math.max(maxY, node.position.y + height);
+      }
+      if (!Number.isFinite(minX) || !Number.isFinite(minY)) return false;
+      const pad = 48;
+      const boxW = Math.max(1, maxX - minX + pad * 2);
+      const boxH = Math.max(1, maxY - minY + pad * 2);
+      const leftInset = sidebarOpen && !sidebar.isMobile ? 336 : 24;
+      const rightInset = 24;
+      const topInset = isElectron ? 104 : 68;
+      const bottomInset = 92;
+      const availW = Math.max(160, container.clientWidth - leftInset - rightInset);
+      const availH = Math.max(160, container.clientHeight - topInset - bottomInset);
+      const zoom = Math.min(1, Math.max(0.2, Math.min(availW / boxW, availH / boxH)));
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+      const x = leftInset + availW / 2 - centerX * zoom;
+      const y = topInset + availH / 2 - centerY * zoom;
+      const moved = await flow.setViewport({ x, y, zoom }, { duration });
+      if (moved) void save({ viewport: { x, y, zoom } });
+      return moved;
+    },
+  );
+
+  const focusThread = useStableCallback((thread: CanvasThread) => {
+    setSelectedThreadId(thread.id);
+    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    void fitNodesInVisibleCanvas(thread.nodeIds, duration);
+  });
+
+  const focusCard = useStableCallback((cardId: CanvasNodeId, hostCardId?: CanvasNodeId) => {
+    const visibleTargetId = hostCardId ?? cardId;
+    setSelectedThreadId(threadIdByNodeId.get(visibleTargetId));
+    selectSingleNode(visibleTargetId);
+    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    void fitNodesInVisibleCanvas([visibleTargetId], duration);
+  });
+
+  const createThreadFromSidebar = useStableCallback(() => {
+    if (!canEdit) return;
+    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    const boxes = occupied();
+    const start = boxes.length
+      ? {
+          x: Math.max(...boxes.map((box) => box.x + box.width)) + 96,
+          y: Math.min(...boxes.map((box) => box.y)),
+        }
+      : centeredCardPosition(viewportCenter(), boxes);
+    const position = placeCanvasCard(start, boxes, DEFAULT_PROMPT_HEIGHT);
+    void addPrompt(position);
+  });
+
+  const jumpBriefSource = useStableCallback(async (node: CanvasNode, quote: string) => {
+    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    await flow.fitView({ nodes: [{ id: node.id }], maxZoom: 1, padding: 0.25 });
+    const card = surface.current?.querySelector(`[data-id="${CSS.escape(node.id)}"]`);
+    const block = Array.from(card?.querySelectorAll<HTMLElement>("[data-brief-block]") ?? []).find(
+      (element) =>
+        node.parsedBlocks?.some(
+          (block) => block.blockId === element.dataset.briefBlock && block.markdown.includes(quote),
+        ) || element.textContent?.includes(quote),
+    );
+    const target = block ?? card;
+    if (block) block.scrollIntoView({ block: "center", inline: "nearest" });
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      target?.animate([{ backgroundColor: "var(--accent)" }, { backgroundColor: "transparent" }], {
+        duration: 950,
+      });
+  });
+
   const collapseButton = showCollapse && (
     <Button
       size="sm"
@@ -1947,82 +2108,10 @@ function CanvasSurface({
         resetNodeHeight,
       }}
     >
-      <WorkspacePageHeader electron={isElectron} className="border-b">
-        {sidebar.isMobile && <SidebarTrigger />}
-        <div className="min-w-0 max-w-72 flex-1">
-          <Input
-            size="compact"
-            aria-label={gt`Canvas title`}
-            readOnly={!actions.canRename}
-            value={title ?? board.title}
-            onChange={(event) => setTitle(event.currentTarget.value)}
-            onBlur={() => {
-              if (title === undefined) return;
-              if (!title.trim()) return setTitle(undefined);
-              void actions.rename(title).then((saved) => {
-                if (saved) setTitle((current) => (current === title ? undefined : current));
-              });
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-              if (event.key === "Escape") setTitle(undefined);
-            }}
-          />
-        </div>
-        {project && (
-          <div className="hidden sm:block">
-            <Badge variant="secondary">{project.title}</Badge>
-          </div>
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {collapseButton}
-          <CanvasPanelButtons />
-          <Button
-            size="sm"
-            variant="ghost-muted"
-            aria-label={tidyLabel}
-            disabled={!canEdit || visibleCards.length < 2 || tidying}
-            onClick={tidy}
-          >
-            <LayoutGridIcon />
-            <span className="hidden sm:inline">{tidyLabel}</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost-muted"
-            onClick={async () => {
-              if (await flow.fitView({ maxZoom: 1 })) void save({ viewport: flow.getViewport() });
-            }}
-          >
-            <MaximizeIcon />
-            <T>Fit view</T>
-          </Button>
-          <Button
-            size="sm"
-            variant={briefOpen ? "secondary" : "outline"}
-            aria-expanded={briefOpen}
-            onClick={() => {
-              setPanel(undefined);
-              setBriefOpen(!briefOpen);
-            }}
-          >
-            <FileTextIcon />
-            <T>Brief</T>
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-label={gt`Delete canvas`}
-            disabled={!actions.canRemove}
-            onClick={async () => {
-              if (await actions.remove()) await navigate({ to: "/", replace: true });
-            }}
-          >
-            <Trash2Icon />
-          </Button>
-        </div>
-      </WorkspacePageHeader>
       <div className="relative flex min-h-0 flex-1">
+        {isElectron && (
+          <div aria-hidden className="drag-region absolute inset-x-0 top-0 z-10 h-9" />
+        )}
         <div
           ref={(element) => {
             surface.current = element;
@@ -2103,6 +2192,7 @@ function CanvasSurface({
             })}
             onPaneClick={useStableCallback(
               (event: Parameters<NonNullable<CanvasFlowProps["onPaneClick"]>>[0]) => {
+                setSelectedThreadId(undefined);
                 if (!pinned) setTargetId(undefined);
                 if (effectiveMode === "select" && canEdit && event.detail === 2) {
                   const position = flow.screenToFlowPosition({
@@ -2272,13 +2362,89 @@ function CanvasSurface({
             }}
           >
             <Background />
+            <CanvasThreadFocusOverlay thread={focusedThread} nodes={nodes} />
             <Controls
+              position="bottom-right"
+              orientation="horizontal"
               showInteractive={false}
               showFitView={false}
-              className="@max-2xl:top-0 @max-2xl:bottom-auto!"
+              className="mb-[106px]!"
             />
-            <MiniMap pannable zoomable className="@max-2xl:top-0 @max-2xl:bottom-auto!" />
+            <MiniMap position="bottom-right" pannable zoomable />
           </ReactFlow>
+          <CanvasSidebar
+            environmentId={environmentId}
+            board={board}
+            projectTitle={project?.title}
+            snapshot={snapshot}
+            threads={threads}
+            looseCards={looseCards}
+            open={sidebarOpen}
+            section={sidebarSection}
+            selectedThreadId={selectedThreadId}
+            selectedNodeIds={selectedCanvasNodeIds}
+            canEdit={canEdit}
+            canRename={actions.canRename}
+            canRemove={actions.canRemove}
+            briefCount={briefCount}
+            defaultModel={defaultModelSelection}
+            modelLabel={briefModelLabel}
+            electron={isElectron}
+            onOpenChange={setSidebarOpen}
+            onSectionChange={(nextSection) => {
+              setSidebarSection(nextSection);
+              if (!sidebarOpen) setSidebarOpen(true);
+            }}
+            onRename={actions.rename}
+            onRemove={actions.remove}
+            onCreateThread={createThreadFromSidebar}
+            onHoverThread={setHoveredThreadId}
+            onSelectThread={focusThread}
+            onFocusCard={focusCard}
+            onRemoveBriefEntry={(removeBriefEntryId) => save({ removeBriefEntryId })}
+            onCreateBriefNote={(markdown, title) => {
+              if (sidebar.isMobile) setMobileSidebarOpen(false);
+              void addCard("note", markdown, title);
+            }}
+            onJumpBriefSource={jumpBriefSource}
+          />
+          <div
+            className={cn(
+              "pointer-events-auto absolute right-3 z-20 flex items-center gap-1 rounded-xl border border-border bg-card/95 px-1.5 py-1 shadow-md backdrop-blur-md",
+              isElectron ? "top-[var(--workspace-topbar-height)]" : "top-3",
+            )}
+          >
+            {collapseButton}
+            <CanvasPanelButtons />
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              aria-label={tidyLabel}
+              disabled={!canEdit || visibleCards.length < 2 || tidying}
+              onClick={tidy}
+            >
+              <LayoutGridIcon />
+              <span className="hidden sm:inline">{tidyLabel}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              onClick={() => {
+                const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                  ? 0
+                  : 240;
+                void fitNodesInVisibleCanvas(
+                  visibleCards.map((card) => card.id),
+                  duration,
+                );
+              }}
+            >
+              <MaximizeIcon />
+              <span className="hidden sm:inline">
+                <T>Fit view</T>
+              </span>
+            </Button>
+          </div>
           {canEdit && (
             <CanvasSelectionToolbar
               surface={surfaceElement}
@@ -2288,7 +2454,12 @@ function CanvasSurface({
               onSubmitComment={submitPassageComment}
             />
           )}
-          <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex flex-col items-center gap-2 px-2">
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-x-0 bottom-5 z-10 flex flex-col items-center gap-2 px-2",
+              sidebarOpen && !sidebar.isMobile && "md:pl-82",
+            )}
+          >
             {(selectedSlices.length > 0 || showCollapse) && (
               <div
                 role="region"
@@ -2533,48 +2704,6 @@ function CanvasSurface({
             }}
           />
         )}
-        <CanvasBriefPanel
-          open={briefOpen}
-          snapshot={snapshot}
-          environmentId={environmentId}
-          model={defaultModelSelection}
-          canEdit={canEdit}
-          modelLabel={
-            defaultModelSelection
-              ? (modelOptionsByInstance
-                  .get(defaultModelSelection.instanceId)
-                  ?.find((option) => option.slug === defaultModelSelection.model)?.name ??
-                defaultModelSelection.model)
-              : null
-          }
-          onRemove={(removeBriefEntryId) => save({ removeBriefEntryId })}
-          onCreateNote={(markdown, title) => {
-            if (sidebar.isMobile) setBriefOpen(false);
-            void addCard("note", markdown, title);
-          }}
-          onClose={() => setBriefOpen(false)}
-          onJump={async (node, quote) => {
-            if (sidebar.isMobile) setBriefOpen(false);
-            await flow.fitView({ nodes: [{ id: node.id }], maxZoom: 1, padding: 0.2 });
-            const card = surface.current?.querySelector(`[data-id="${CSS.escape(node.id)}"]`);
-            const block = Array.from(
-              card?.querySelectorAll<HTMLElement>("[data-brief-block]") ?? [],
-            ).find(
-              (element) =>
-                node.parsedBlocks?.some(
-                  (block) =>
-                    block.blockId === element.dataset.briefBlock && block.markdown.includes(quote),
-                ) || element.textContent?.includes(quote),
-            );
-            const target = block ?? card;
-            if (block) block.scrollIntoView({ block: "center", inline: "nearest" });
-            if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-              target?.animate(
-                [{ backgroundColor: "var(--accent)" }, { backgroundColor: "transparent" }],
-                { duration: 950 },
-              );
-          }}
-        />
       </div>
       {annotating && (
         <CanvasImageAnnotatorDialog

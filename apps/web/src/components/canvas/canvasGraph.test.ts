@@ -4,7 +4,14 @@ import {
   placeCanvasCard,
   placeCanvasChild,
 } from "@t3tools/shared/canvasGraph";
-import { CanvasId, RunId, ThreadId, type CanvasNode } from "@t3tools/contracts";
+import {
+  CanvasEdgeId,
+  CanvasId,
+  RunId,
+  ThreadId,
+  type CanvasEdge,
+  type CanvasNode,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -16,6 +23,7 @@ import {
   promptPositionAtDrop,
   wholeCard,
 } from "./canvasGraph";
+import { deriveCanvasThreads } from "./canvasThreads";
 
 const canvasId = CanvasId.make("test-canvas");
 const position = { x: 0, y: 0 };
@@ -173,5 +181,92 @@ describe("canvas context", () => {
       sourceHandle: "left",
       targetHandle: "right",
     });
+  });
+
+  it("groups connected inputs under their earliest prompt anchor and separates loose cards", () => {
+    const img1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "image", { x: 0, y: 0 }),
+      createdAt: "2026-01-01T00:00:01.000Z",
+      imageName: "ref-1.png",
+    };
+    const img2: CanvasNode = {
+      ...makeCanvasNode(canvasId, "image", { x: 200, y: 0 }),
+      createdAt: "2026-01-01T00:00:02.000Z",
+      imageName: "ref-2.png",
+    };
+    const rootPrompt: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 100, y: 200 }),
+      createdAt: "2026-01-01T00:00:03.000Z",
+      promptText: "# Redesign sidebar\nMake it floating",
+    };
+    const response: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: 100, y: 460 }),
+      createdAt: "2026-01-01T00:00:04.000Z",
+      markdown: "Architecture breakdown",
+      runStatus: "completed",
+    };
+    const followUp: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 100, y: 720 }),
+      createdAt: "2026-01-01T00:00:05.000Z",
+      promptText: "Follow-up prompt",
+    };
+    const looseNote: CanvasNode = {
+      ...makeCanvasNode(canvasId, "note", { x: 900, y: 0 }),
+      createdAt: "2026-01-01T00:00:06.000Z",
+      title: "Scratchpad",
+    };
+
+    const spawnEdge: CanvasEdge = {
+      id: CanvasEdgeId.make("spawn-1"),
+      canvasId,
+      sourceNodeId: rootPrompt.id,
+      targetNodeId: response.id,
+      edgeKind: "spawn",
+    };
+    const edges = [
+      makeContextEdge(rootPrompt, img1.id, wholeCard),
+      makeContextEdge(rootPrompt, img2.id, wholeCard),
+      spawnEdge,
+      makeContextEdge(followUp, response.id, wholeCard),
+    ];
+
+    const result = deriveCanvasThreads(
+      [img1, img2, rootPrompt, response, followUp, looseNote],
+      edges,
+      new Set([followUp.id]),
+    );
+
+    expect(result.threads).toHaveLength(1);
+    const thread = result.threads[0]!;
+    expect(thread.anchorNodeId).toBe(rootPrompt.id);
+    expect(thread.title).toBe("Redesign sidebar");
+    expect(thread.status).toBe("running");
+    expect(thread.runningCount).toBe(1);
+    expect(thread.cardCount).toBe(5);
+    expect(thread.items.map((item) => item.node.id)).toEqual([
+      img1.id,
+      img2.id,
+      rootPrompt.id,
+      response.id,
+      followUp.id,
+    ]);
+    expect(result.looseCards.map((card) => card.id)).toEqual([looseNote.id]);
+    expect(result.threadIdByNodeId.get(img1.id)).toBe(rootPrompt.id);
+    expect(result.threadIdByNodeId.get(followUp.id)).toBe(rootPrompt.id);
+  });
+
+  it("keeps newest thread first by anchor creation order", () => {
+    const first: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 0, y: 0 }),
+      createdAt: "2026-01-01T00:00:01.000Z",
+      promptText: "First thread",
+    };
+    const second: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 800, y: 0 }),
+      createdAt: "2026-01-01T00:00:02.000Z",
+      promptText: "Second thread",
+    };
+    const result = deriveCanvasThreads([first, second], [], new Set());
+    expect(result.threads.map((t) => t.title)).toEqual(["Second thread", "First thread"]);
   });
 });

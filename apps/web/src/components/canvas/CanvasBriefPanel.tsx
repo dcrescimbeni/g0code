@@ -25,6 +25,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 export function CanvasBriefPanel({
   open,
+  embedded = false,
   snapshot,
   environmentId,
   model,
@@ -36,6 +37,7 @@ export function CanvasBriefPanel({
   onJump,
 }: {
   open: boolean;
+  embedded?: boolean;
   snapshot: CanvasSnapshot;
   environmentId: EnvironmentId;
   model: ModelSelection | null;
@@ -163,11 +165,21 @@ export function CanvasBriefPanel({
   return (
     <aside
       aria-label={gt`Canvas brief`}
-      className="flex h-full w-[min(23rem,100%)] shrink-0 flex-col border-l bg-background max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:shadow-lg"
+      className={
+        embedded
+          ? "flex min-h-0 flex-1 flex-col"
+          : "flex h-full w-[min(23rem,100%)] shrink-0 flex-col border-l bg-background max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:shadow-lg"
+      }
     >
-      <header className="flex items-center gap-2 px-4 pt-4 pb-2">
-        <FileTextIcon className="size-4 text-muted-foreground" />
-        <h2 className="flex-1 text-sm font-semibold">
+      <header
+        className={
+          embedded
+            ? "flex items-center gap-1.5 px-3 pt-2.5 pb-2"
+            : "flex items-center gap-2 px-4 pt-4 pb-2"
+        }
+      >
+        {!embedded && <FileTextIcon className="size-4 text-muted-foreground" />}
+        <h2 className={embedded ? "flex-1 text-xs font-semibold" : "flex-1 text-sm font-semibold"}>
           <T>Brief</T>
         </h2>
         {entries.length > 0 && (
@@ -180,7 +192,7 @@ export function CanvasBriefPanel({
         )}
         {canEdit && entries.length > 0 && (
           <Button
-            size="icon-sm"
+            size="icon-xs"
             variant="ghost-muted"
             aria-label={gt`Create note`}
             title={gt`Create note`}
@@ -189,15 +201,34 @@ export function CanvasBriefPanel({
             <StickyNoteIcon />
           </Button>
         )}
-        <Button size="icon-sm" variant="ghost-muted" aria-label={gt`Close brief`} onClick={onClose}>
-          <XIcon />
-        </Button>
+        {!embedded && (
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            aria-label={gt`Close brief`}
+            onClick={onClose}
+          >
+            <XIcon />
+          </Button>
+        )}
       </header>
-      <div className="flex items-center justify-between gap-2 border-b px-4 pb-3 text-xs text-muted-foreground">
+      <div
+        className={
+          embedded
+            ? "flex items-center justify-between gap-2 border-b px-3 pb-2.5 text-xs text-muted-foreground"
+            : "flex items-center justify-between gap-2 border-b px-4 pb-3 text-xs text-muted-foreground"
+        }
+      >
         <span className="min-w-0 truncate">{modelLabel ?? gt`No model selected`}</span>
         {entries.length > 0 && refreshButton}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div
+        className={
+          embedded
+            ? "min-h-0 flex-1 overflow-y-auto px-3 py-2.5"
+            : "min-h-0 flex-1 overflow-y-auto px-4 py-3"
+        }
+      >
         {!entries.length && (
           <div className="my-8 space-y-3 px-3 text-center text-sm text-muted-foreground">
             {hasSources ? (
