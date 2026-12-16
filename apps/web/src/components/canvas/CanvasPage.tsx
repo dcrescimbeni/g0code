@@ -71,6 +71,7 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  ViewportPortal,
   SelectionMode,
   useReactFlow,
   type EdgeTypes,
@@ -151,6 +152,7 @@ import {
   wholeCard,
   type CanvasSlice,
 } from "./canvasGraph";
+import { snapCard, type SnapGuide } from "./canvasSnap";
 import { deletePendingCanvasFileUpload, uploadCanvasFile } from "./canvasFileUpload";
 import { attachCanvasWheelRouting } from "./canvasWheel";
 import { CanvasArrowEdge } from "./edges/CanvasArrowEdge";
@@ -898,6 +900,21 @@ function CanvasSurface({
       setTargetId(id);
   });
 
+  const [guides, setGuides] = useState<SnapGuide[] | null>(null);
+  const altHeld = useRef(false);
+  const drag = useRef<ReturnType<typeof occupied> | null>(null);
+  const endDrag = useStableCallback(() => {
+    drag.current = null;
+    setGuides(null);
+  });
+  const startDrag = useStableCallback<
+    Parameters<NonNullable<CanvasFlowProps["onNodeDragStart"]>>,
+    void
+  >((event, _, moving) => {
+    altHeld.current = event.altKey;
+    drag.current = moving.length === 1 ? occupied() : null;
+  });
+
   const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
     (changes) => {
       const batch = [...changes].filter(
@@ -905,6 +922,22 @@ function CanvasSurface({
           change.type === "select" || change.type === "dimensions" || change.type === "position",
       );
       if (batch.length === 0) return;
+      const positionIndexes: number[] = [];
+      for (const [index, change] of batch.entries()) {
+        if (change.type === "position") positionIndexes.push(index);
+      }
+      const moveIndex = positionIndexes.length === 1 ? positionIndexes[0] : undefined;
+      const move = moveIndex !== undefined ? batch[moveIndex] : undefined;
+      if (drag.current && move?.type === "position" && move.position && moveIndex !== undefined) {
+        const card = drag.current.find(({ id }) => id === move.id);
+        if (card && !altHeld.current) {
+          const snap = snapCard(card, move.position, drag.current);
+          batch[moveIndex] = { ...move, position: snap.position };
+          setGuides(move.dragging && snap.guides.length ? snap.guides : null);
+        } else {
+          setGuides(null);
+        }
+      }
       const selected = batch.filter((change) => change.type === "select" && change.selected);
       if (selected.length === 1 && selected[0]) activateCard(selected[0].id as CanvasNodeId);
       setNodeViews((current) => {
@@ -1708,6 +1741,9 @@ function CanvasSurface({
     const view = owner?.defaultView;
     if (!owner || !view) return;
     const keyDown = (event: KeyboardEvent) => {
+      altHeld.current = event.altKey;
+      if (event.altKey) setGuides(null);
+      if (event.key === "Escape") endDrag();
       const target = event.target;
       const space = event.code === "Space";
       if (
@@ -1739,9 +1775,13 @@ function CanvasSurface({
       event.preventDefault();
       if (mode === "select") setSpaceHeld(true);
     };
-    const release = () => setSpaceHeld(false);
+    const release = () => {
+      endDrag();
+      setSpaceHeld(false);
+    };
     const keyUp = (event: KeyboardEvent) => {
-      if (event.code === "Space") release();
+      altHeld.current = event.altKey;
+      if (event.code === "Space") setSpaceHeld(false);
     };
     const visibilityChange = () => {
       if (owner.hidden) release();
@@ -1749,14 +1789,16 @@ function CanvasSurface({
     owner.addEventListener("keydown", keyDown);
     owner.addEventListener("keyup", keyUp);
     owner.addEventListener("visibilitychange", visibilityChange);
+    view.addEventListener("pointercancel", endDrag);
     view.addEventListener("blur", release);
     return () => {
       owner.removeEventListener("keydown", keyDown);
       owner.removeEventListener("keyup", keyUp);
       owner.removeEventListener("visibilitychange", visibilityChange);
+      view.removeEventListener("pointercancel", endDrag);
       view.removeEventListener("blur", release);
     };
-  }, [mode, undoTidy]);
+  }, [endDrag, mode, undoTidy]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receive board paste events unless an editor or dialog owns the paste
   useEffect(() => {
@@ -2134,6 +2176,8 @@ function CanvasSurface({
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
             onNodesChange={onNodesChange}
+            onNodeDragStart={startDrag}
+            onNodeDragStop={endDrag}
             onEdgesChange={useStableCallback(
               (changes: Parameters<NonNullable<CanvasFlowProps["onEdgesChange"]>>[0]) => {
                 const selection = [...changes].filter((change) => change.type === "select");
@@ -2346,6 +2390,23 @@ function CanvasSurface({
             }}
           >
             <Background />
+            {guides && (
+              <ViewportPortal>
+                <svg
+                  aria-hidden
+                  className="pointer-events-none absolute top-0 left-0 z-10 size-px overflow-visible stroke-primary/70"
+                  strokeDasharray="4 3"
+                >
+                  {guides.map((guide) => (
+                    <line
+                      key={guide.x1 === guide.x2 ? "x" : "y"}
+                      {...guide}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ))}
+                </svg>
+              </ViewportPortal>
+            )}
             <CanvasThreadFocusOverlay thread={focusedThread} nodes={nodes} />
             <Controls
               position="bottom-right"
