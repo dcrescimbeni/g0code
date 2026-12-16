@@ -30,8 +30,6 @@
 
 [ ] tidy doesn't look good
 
-[ ] pinning
-
 ---
 
 ## done
@@ -63,3 +61,5 @@
 [x] show a starting time, so it shows the time it's been running, same as the threads.
 
 [x] snapping on some placements for the cards (aligned)
+
+[x] pinning (pin any card or thread head from card header or sidebar; shows Pinned shortcuts at top of sidebar)
