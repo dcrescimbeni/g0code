@@ -127,6 +127,7 @@ import {
   bundleCanvasSlices,
   canvasEdgeHandles,
   CANVAS_SLICE_DRAG_TYPE,
+  centeredCardPosition,
   DEFAULT_PROMPT_HEIGHT,
   makeCanvasNode,
   makeContextEdge,
@@ -719,14 +720,16 @@ function CanvasSurface({
     changes: Omit<CanvasSaveGraphInput, "canvasId"> = { createNodes: [card] },
   ) => {
     const view = flow.getViewport();
-    const shift = (start: number, size: number, available: number) =>
-      start < 24 ? 24 - start : Math.min(0, available - start - size * view.zoom - 24);
+    const shift = (start: number, size: number, available: number, endMargin = 24) =>
+      start < 24
+        ? 24 - start
+        : Math.max(24 - start, Math.min(0, available - start - size * view.zoom - endMargin));
     const bounds = surface.current;
     const dx = bounds
       ? shift(view.x + card.position.x * view.zoom, card.width ?? CARD_WIDTH, bounds.clientWidth)
       : 0;
     const dy = bounds
-      ? shift(view.y + card.position.y * view.zoom, card.height ?? 240, bounds.clientHeight)
+      ? shift(view.y + card.position.y * view.zoom, card.height ?? 240, bounds.clientHeight, 80)
       : 0;
     const viewport = dx || dy ? { ...view, x: view.x + dx, y: view.y + dy } : undefined;
     const saved = await save({
@@ -910,12 +913,24 @@ function CanvasSurface({
     },
   );
 
+  const selectSingleNode = useStableCallback((id: CanvasNodeId) => {
+    setNodeViews((current) => {
+      const next = new Map(current);
+      for (const [nodeId, view] of current) {
+        if (view.selected) next.set(nodeId, { ...view, selected: false });
+      }
+      next.set(id, { ...next.get(id), selected: true });
+      return next;
+    });
+  });
+
   const viewportCenter = useStableCallback(() => {
     const bounds = surface.current?.getBoundingClientRect();
     return bounds
       ? flow.screenToFlowPosition({
           x: bounds.left + bounds.width / 2,
-          y: bounds.top + bounds.height / 2,
+          // Bias slightly upward to sit centered above the floating bottom toolbar.
+          y: bounds.top + Math.max(0, bounds.height - 80) / 2,
         })
       : { x: 120, y: 180 };
   });
@@ -923,16 +938,13 @@ function CanvasSurface({
   const addCard = useStableCallback(
     async (kind: "note" | "image", markdown: string = "", title?: string) => {
       if (!canEdit) return;
-      const center = viewportCenter();
-      const position = placeCanvasCard(
-        { x: center.x - CARD_WIDTH / 2, y: center.y - 110 },
-        occupied(),
-      );
+      const position = centeredCardPosition(viewportCenter(), occupied(), 220);
       const card = makeCanvasNode(board.id, kind, position);
       if (!markdown) setNewEditorId(card.id);
-      await saveVisibleCard(
+      const saved = await saveVisibleCard(
         kind === "note" ? { ...card, markdown, ...(title && { title }) } : card,
       );
+      if (saved) selectSingleNode(card.id);
     },
   );
 
@@ -970,17 +982,12 @@ function CanvasSurface({
       });
       if (mode) setNewEditorId(prompt.id);
       const changes = { createNodes: [prompt], upsertEdges: edges };
-      const saved = await (mode || briefOpen ? saveVisibleCard(prompt, changes) : save(changes));
-      if (saved && (!context.length || mode === "continue")) setTargetId(prompt.id);
-      if (saved && mode === "continue") {
-        setNodeViews((current) => {
-          const next = new Map(current);
-          for (const [id, view] of current) {
-            if (view.selected) next.set(id, { ...view, selected: false });
-          }
-          next.set(prompt.id, { ...next.get(prompt.id), selected: true });
-          return next;
-        });
+      const saved = await (mode || briefOpen || !context.length
+        ? saveVisibleCard(prompt, changes)
+        : save(changes));
+      if (saved && (!context.length || mode === "continue")) {
+        setTargetId(prompt.id);
+        selectSingleNode(prompt.id);
       }
       return saved;
     },
@@ -1183,7 +1190,9 @@ function CanvasSurface({
         makeCanvasNode(
           board.id,
           "prompt",
-          parent ? placeCanvasChild([parent], boxes) : placeCanvasCard(viewportCenter(), boxes),
+          parent
+            ? placeCanvasChild([parent], boxes)
+            : centeredCardPosition(viewportCenter(), boxes),
         );
       const wire =
         source &&
@@ -1369,7 +1378,7 @@ function CanvasSurface({
             { x: target.position.x + (target.width ?? CARD_WIDTH) + 176, y: target.position.y },
             occupied(),
           )
-        : viewportCenter();
+        : centeredCardPosition(viewportCenter(), occupied());
       return save({
         createNodes: [{ ...makeCanvasNode(board.id, "response", position), title: name, markdown }],
       });
@@ -1514,7 +1523,8 @@ function CanvasSurface({
       if (files.length > 0) {
         if (!canUpload) return;
         event.preventDefault();
-        void uploadImages(files, viewportCenter());
+        const center = viewportCenter();
+        void uploadImages(files, { x: center.x - CARD_WIDTH / 2, y: center.y - 204 });
         return;
       }
       const markdown =
@@ -2082,7 +2092,7 @@ function CanvasSurface({
               </div>
               <Button
                 disabled={!canEdit}
-                onClick={() => void addPrompt(placeCanvasCard(viewportCenter(), occupied()))}
+                onClick={() => void addPrompt(centeredCardPosition(viewportCenter(), occupied()))}
               >
                 <PlusIcon />
                 <T>Prompt</T>
@@ -2314,7 +2324,12 @@ function CanvasSurface({
         onClose={() => setCamera(null)}
         onCapture={(file) => {
           const target = camera?.target;
-          void uploadImages([file], target ? target.position : viewportCenter(), target);
+          const center = viewportCenter();
+          void uploadImages(
+            [file],
+            target ? target.position : { x: center.x - CARD_WIDTH / 2, y: center.y - 204 },
+            target,
+          );
         }}
       />
     </CanvasContext>

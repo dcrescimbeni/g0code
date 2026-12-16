@@ -85,6 +85,21 @@ export function makeContextEdge(
   };
 }
 
+export function centeredCardPosition(
+  center: CanvasNode["position"],
+  occupied: readonly CanvasNode["position"][],
+  height = DEFAULT_PROMPT_HEIGHT,
+): CanvasNode["position"] {
+  const step = 28;
+  let x = center.x - CARD_WIDTH / 2;
+  let y = center.y - height / 2;
+  while (occupied.some((pos) => Math.abs(pos.x - x) < step / 2 && Math.abs(pos.y - y) < step / 2)) {
+    x += step;
+    y += step;
+  }
+  return { x, y };
+}
+
 export function promptPositionAtDrop(
   drop: CanvasNode["position"],
   sourceBox: CanvasCardBox | undefined,
