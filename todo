@@ -1,15 +1,10 @@
 ## ongoing
 
-
-[~] should have more flexibility for connecting nodes, right now if i want to add an image or note node, it's always "bottom" to "top" to connect. I should be able to connect on the sides too, because that might make more sense
-
-[~] style cards whose response is still processing: a response that's underway looks the same as a normal card.
 [ ] track running vs. done/unread cards: need a way to see which cards are currently running and which finished and still need to be read (like normal chat threads when multiple things are going on).
 
 ---
 
 ## to do
-
 
 [ ] implement steering.
 
@@ -19,7 +14,18 @@
 
 [ ] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
 
-[ ] redesign the cards; don't like the dividers and the paragraph symbols; there must be a better way
+[ ] snapping on some placements for the cards (aligned)
+
+[ ] re-think how zettels work... idk if it's intuitive right now
+
+[ ] diff doesn't work reliably... really just outputs whatever
+
+[ ] should we update/stream or show something on the "running" card to show the work it's doing? some sort of just one line update...
+
+[ ] i don't need the "pin to canvas" feature in the tool tracing.
+
+[ ] show a starting time, so it shows the time it's been running, same as the threads.
+
 ---
 
 ## done
@@ -29,3 +35,11 @@
 [x] select multple cards to move (like, an area select)... could also add a pan (hand) and cursor option on the bottom bar?
 
 [x] image annotation
+
+[x] should have more flexibility for connecting nodes, right now if i want to add an image or note node, it's always "bottom" to "top" to connect. I should be able to connect on the sides too, because that might make more sense
+
+[x] style cards whose response is still processing: a response that's underway looks the same as a normal card.
+
+[x] redesign the cards; don't like the dividers and the paragraph symbols; there must be a better way
+
+[x] manual tidy layout
