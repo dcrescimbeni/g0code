@@ -2,14 +2,14 @@ import { isMacPlatform } from "~/lib/utils";
 
 const SCROLL_OVERFLOW_EPSILON_PX = 1;
 const SCROLL_START_EPSILON_PX = 0.5;
-const CANVAS_PAN_LOCK_MS = 150;
-const CANVAS_PAN_POINTER_SLOP_PX = 6;
+const WHEEL_GESTURE_GAP_MS = 150;
+const WHEEL_POINTER_SLOP_PX = 6;
 
-interface CanvasPanGesture {
-  readonly timeStamp: number;
+interface CanvasWheelGesture {
+  lastTimeStamp: number;
   readonly clientX: number;
   readonly clientY: number;
-  readonly originNode: Element | null;
+  readonly scrollCard: boolean;
 }
 
 function isScrollableOverflow(overflow: string): boolean {
@@ -65,84 +65,51 @@ function canScrollNodeInDirection(
   return false;
 }
 
-/**
- * Route wheel events on `.react-flow__pane` before they reach React Flow's
- * bubble listener on `.react-flow__renderer`. A card intercepts scrolling only
- * when a scrollable descendant can move along the gesture's dominant axis and
- * we are not already mid-pan across passing cards.
- */
 export function attachCanvasWheelRouting(pane: HTMLElement): () => void {
   const view = pane.ownerDocument.defaultView;
   const isMac = isMacPlatform(view?.navigator.platform ?? navigator.platform);
-  let lastCanvasPan: CanvasPanGesture | null = null;
+  let gesture: CanvasWheelGesture | null = null;
 
   const onWheel = (event: WheelEvent) => {
     if (event.defaultPrevented) {
-      lastCanvasPan = null;
+      gesture = null;
       event.stopPropagation();
       return;
     }
     if (event.ctrlKey || event.metaKey) {
-      lastCanvasPan = null;
+      gesture = null;
       return;
     }
+    if (event.deltaX === 0 && event.deltaY === 0) return;
 
-    let dx = event.deltaX;
-    let dy = event.deltaY;
-    if (!isMac && event.shiftKey && dx === 0 && dy !== 0) {
-      dx = dy;
-      dy = 0;
-    }
-    if (dx === 0 && dy === 0) return;
-
-    const target =
-      view && event.target instanceof view.Element
-        ? event.target
-        : view && event.target instanceof view.Node
-          ? event.target.parentElement
-          : null;
-    const nodeEl = target?.closest(".react-flow__node") ?? null;
-
-    if (!nodeEl) {
-      lastCanvasPan = {
-        timeStamp: event.timeStamp,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        originNode: null,
-      };
-      return;
-    }
-
+    // Keep momentum with the first target, even at a scroll boundary or as cards pass under the pointer.
     if (
-      lastCanvasPan !== null &&
-      nodeEl !== lastCanvasPan.originNode &&
-      event.timeStamp - lastCanvasPan.timeStamp < CANVAS_PAN_LOCK_MS &&
-      Math.hypot(event.clientX - lastCanvasPan.clientX, event.clientY - lastCanvasPan.clientY) <=
-        CANVAS_PAN_POINTER_SLOP_PX
+      !gesture ||
+      event.timeStamp - gesture.lastTimeStamp >= WHEEL_GESTURE_GAP_MS ||
+      Math.hypot(event.clientX - gesture.clientX, event.clientY - gesture.clientY) >
+        WHEEL_POINTER_SLOP_PX
     ) {
-      lastCanvasPan = {
-        timeStamp: event.timeStamp,
+      const target =
+        view && event.target instanceof view.Element
+          ? event.target
+          : view && event.target instanceof view.Node
+            ? event.target.parentElement
+            : null;
+      const nodeEl = target?.closest(".react-flow__node");
+      const shiftPan = !isMac && event.shiftKey && event.deltaX === 0;
+      const axis = shiftPan || Math.abs(event.deltaX) > Math.abs(event.deltaY) ? "x" : "y";
+      const delta = axis === "x" && !shiftPan ? event.deltaX : event.deltaY;
+      gesture = {
+        lastTimeStamp: event.timeStamp,
         clientX: event.clientX,
         clientY: event.clientY,
-        originNode: lastCanvasPan.originNode,
+        scrollCard: !!nodeEl && canScrollNodeInDirection(event, nodeEl, axis, delta),
       };
-      return;
+    } else {
+      gesture.lastTimeStamp = event.timeStamp;
     }
 
-    const axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-    const delta = axis === "x" ? dx : dy;
-    if (canScrollNodeInDirection(event, nodeEl, axis, delta)) {
-      lastCanvasPan = null;
-      event.stopPropagation();
-      return;
-    }
-
-    lastCanvasPan = {
-      timeStamp: event.timeStamp,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      originNode: nodeEl,
-    };
+    if (gesture.scrollCard) event.stopPropagation();
   };
 
   pane.addEventListener("wheel", onWheel, { passive: true });
