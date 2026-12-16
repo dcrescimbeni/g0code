@@ -5,12 +5,14 @@ export type CanvasThreadStatus = "running" | "failed" | "done" | "idle";
 
 export type CanvasThreadItem = {
   readonly node: CanvasNode;
-  readonly depth: 0 | 1 | 2;
+  readonly depth: number;
   readonly isContextInput: boolean;
   readonly isTucked: boolean;
   readonly hostNodeId?: CanvasNodeId;
   readonly status: CanvasThreadStatus;
+  readonly hasRunningDescendant: boolean;
   readonly label: string;
+  readonly children: readonly CanvasThreadItem[];
 };
 
 export type CanvasThread = {
@@ -21,6 +23,7 @@ export type CanvasThread = {
   readonly nodeIds: readonly CanvasNodeId[];
   readonly cardCount: number;
   readonly runningCount: number;
+  readonly rootItems: readonly CanvasThreadItem[];
   readonly items: readonly CanvasThreadItem[];
 };
 
@@ -91,10 +94,16 @@ function canvasNodeStatus(
   return "idle";
 }
 
-function clampDepth(depth: number): 0 | 1 | 2 {
-  if (depth <= 0) return 0;
-  if (depth === 1) return 1;
-  return 2;
+function flattenThreadItems(nodes: readonly CanvasThreadItem[]): CanvasThreadItem[] {
+  const result: CanvasThreadItem[] = [];
+  const walk = (list: readonly CanvasThreadItem[]) => {
+    for (const item of list) {
+      result.push(item);
+      if (item.children.length > 0) walk(item.children);
+    }
+  };
+  walk(nodes);
+  return result;
 }
 
 function hasUpstreamPrompt(
@@ -264,42 +273,73 @@ export function deriveCanvasThreads(
       const status: CanvasThreadStatus =
         runningCount > 0 ? "running" : hasFailed ? "failed" : hasCompleted ? "done" : "idle";
 
-      const items: CanvasThreadItem[] = [];
+      const rootItems: CanvasThreadItem[] = [];
       const emitted = new Set<CanvasNodeId>();
+      const reserved = new Set<CanvasNodeId>();
 
-      const emitTucked = (hostId: CanvasNodeId, depth: number) => {
-        for (const tucked of tuckedByHost.get(hostId) ?? []) {
-          items.push({
-            node: tucked,
-            depth: clampDepth(depth),
-            isContextInput: false,
-            isTucked: true,
-            hostNodeId: hostId,
-            status: canvasNodeStatus(tucked, runningNodes),
-            label: canvasNodeLabel(tucked),
-          });
-        }
+      const buildTuckedChildren = (hostId: CanvasNodeId, depth: number): CanvasThreadItem[] =>
+        (tuckedByHost.get(hostId) ?? []).map((tucked) => ({
+          node: tucked,
+          depth,
+          isContextInput: false,
+          isTucked: true,
+          hostNodeId: hostId,
+          status: canvasNodeStatus(tucked, runningNodes),
+          hasRunningDescendant: false,
+          label: canvasNodeLabel(tucked),
+          children: [],
+        }));
+
+      const buildContextInputNode = (inputNode: CanvasNode, depth: number): CanvasThreadItem => {
+        emitted.add(inputNode.id);
+        const children = buildTuckedChildren(inputNode.id, depth + 1);
+        return {
+          node: inputNode,
+          depth,
+          isContextInput: true,
+          isTucked: false,
+          status: canvasNodeStatus(inputNode, runningNodes),
+          hasRunningDescendant: children.some(
+            (child) => child.status === "running" || child.hasRunningDescendant,
+          ),
+          label: canvasNodeLabel(inputNode),
+          children,
+        };
       };
 
-      const visit = (node: CanvasNode, depth: number) => {
-        if (emitted.has(node.id)) return;
+      const buildTurn = (
+        node: CanvasNode,
+        depth: number,
+        allowContinuation: boolean,
+      ): { readonly item: CanvasThreadItem; readonly continuation?: CanvasNode } | null => {
+        if (emitted.has(node.id)) return null;
         emitted.add(node.id);
-        items.push({
-          node,
-          depth: clampDepth(depth),
-          isContextInput: false,
-          isTucked: false,
-          status: canvasNodeStatus(node, runningNodes),
-          label: canvasNodeLabel(node),
-        });
-        emitTucked(node.id, depth + 1);
+        const children: CanvasThreadItem[] = buildTuckedChildren(node.id, depth + 1);
+
+        if (node.kind === "prompt") {
+          const directInputs = new Map<CanvasNodeId, CanvasNode>();
+          for (const edge of incoming.get(node.id) ?? []) {
+            if (edge.edgeKind !== "context") continue;
+            const source = visibleById.get(edge.sourceNodeId);
+            if (!source || source.id === node.id || emitted.has(source.id)) continue;
+            if (source.kind === "prompt" || hasUpstreamPrompt(source.id, visibleById, incoming)) {
+              continue;
+            }
+            directInputs.set(source.id, source);
+          }
+          for (const inputNode of [...directInputs.values()].sort(compareSpatialOrder)) {
+            if (!emitted.has(inputNode.id)) {
+              children.push(buildContextInputNode(inputNode, depth + 1));
+            }
+          }
+        }
 
         const outEdges = outgoing.get(node.id) ?? [];
         const spawnTargets = new Map<CanvasNodeId, CanvasNode>();
         const contextTargets = new Map<CanvasNodeId, CanvasNode>();
         for (const edge of outEdges) {
           const target = visibleById.get(edge.targetNodeId);
-          if (!target || emitted.has(target.id)) continue;
+          if (!target || emitted.has(target.id) || reserved.has(target.id)) continue;
           if (edge.edgeKind === "spawn") spawnTargets.set(target.id, target);
           else contextTargets.set(target.id, target);
         }
@@ -307,19 +347,98 @@ export function deriveCanvasThreads(
         const spawns = [...spawnTargets.values()].sort(compareSpatialOrder);
         const primaryResponses = spawns.filter((child) => child.kind === "response");
         const artifacts = spawns.filter((child) => child.kind !== "response");
+        const directFollowUps = [...contextTargets.values()].sort(compareSpatialOrder);
+
+        // Reserve primary responses and direct follow-ups so diamond edges from artifacts cannot claim them first.
+        const newlyReserved: CanvasNodeId[] = [];
+        for (const candidate of [...primaryResponses, ...directFollowUps]) {
+          if (!reserved.has(candidate.id)) {
+            reserved.add(candidate.id);
+            newlyReserved.push(candidate.id);
+          }
+        }
 
         for (const artifact of artifacts) {
-          visit(artifact, depth + 1);
-        }
-        for (const response of primaryResponses) {
-          visit(response, primaryResponses.length > 1 ? depth + 1 : depth);
+          const built = buildBranch(artifact, depth + 1);
+          if (built) children.push(built);
         }
 
-        const followUps = [...contextTargets.values()].sort(compareSpatialOrder);
-        const branchDepth = followUps.length > 1 ? depth + 1 : depth;
-        for (const next of followUps) {
-          visit(next, branchDepth);
+        for (const id of newlyReserved) reserved.delete(id);
+
+        let continuation: CanvasNode | undefined;
+        const activeFollowUps = directFollowUps.filter((target) => !emitted.has(target.id));
+
+        if (primaryResponses.length === 1) {
+          const canLiftContinuation = allowContinuation && activeFollowUps.length === 0;
+          const builtResponse = buildTurn(primaryResponses[0]!, depth + 1, canLiftContinuation);
+          if (builtResponse) {
+            children.push(builtResponse.item);
+            continuation = builtResponse.continuation;
+          }
+        } else {
+          for (const response of primaryResponses) {
+            const builtResponse = buildBranch(response, depth + 1);
+            if (builtResponse) children.push(builtResponse);
+          }
         }
+
+        const remainingFollowUps = directFollowUps.filter((target) => !emitted.has(target.id));
+        if (
+          remainingFollowUps.length === 1 &&
+          allowContinuation &&
+          continuation === undefined &&
+          primaryResponses.length === 0
+        ) {
+          continuation = remainingFollowUps[0];
+        } else {
+          for (const next of remainingFollowUps) {
+            const builtBranch = buildBranch(next, depth + 1);
+            if (builtBranch) children.push(builtBranch);
+          }
+        }
+
+        const item: CanvasThreadItem = {
+          node,
+          depth,
+          isContextInput: false,
+          isTucked: false,
+          status: canvasNodeStatus(node, runningNodes),
+          hasRunningDescendant: children.some(
+            (child) => child.status === "running" || child.hasRunningDescendant,
+          ),
+          label: canvasNodeLabel(node),
+          children,
+        };
+        return continuation ? { item, continuation } : { item };
+      };
+
+      const buildTopChain = (startNode: CanvasNode, depth: number): CanvasThreadItem[] => {
+        const turns: CanvasThreadItem[] = [];
+        let cursor: CanvasNode | undefined = startNode;
+        while (cursor && !emitted.has(cursor.id)) {
+          const built = buildTurn(cursor, depth, true);
+          if (!built) break;
+          turns.push(built.item);
+          cursor = built.continuation;
+        }
+        return turns;
+      };
+
+      const buildBranch = (startNode: CanvasNode, depth: number): CanvasThreadItem | null => {
+        const first = buildTurn(startNode, depth, true);
+        if (!first) return null;
+        if (!first.continuation) return first.item;
+
+        const branchTurns = buildTopChain(first.continuation, depth + 1);
+        if (branchTurns.length === 0) return first.item;
+        const children = [...first.item.children, ...branchTurns];
+        return {
+          ...first.item,
+          children,
+          hasRunningDescendant: children.some(
+            (child) => child.status === "running" || child.hasRunningDescendant,
+          ),
+        };
       };
 
       // Surface direct upstream context inputs feeding into the anchor prompt (e.g. reference images/notes).
@@ -331,25 +450,22 @@ export function deriveCanvasThreads(
         anchorInputs.set(source.id, source);
       }
       for (const inputNode of [...anchorInputs.values()].sort(compareSpatialOrder)) {
-        emitted.add(inputNode.id);
-        items.push({
-          node: inputNode,
-          depth: 0,
-          isContextInput: true,
-          isTucked: false,
-          status: canvasNodeStatus(inputNode, runningNodes),
-          label: canvasNodeLabel(inputNode),
-        });
-        emitTucked(inputNode.id, 1);
+        if (!emitted.has(inputNode.id)) {
+          rootItems.push(buildContextInputNode(inputNode, 0));
+        }
       }
 
-      visit(anchor, 0);
+      rootItems.push(...buildTopChain(anchor, 0));
 
-      // Include any remaining nodes in the component (e.g. secondary inputs wired to downstream prompts).
+      // Include any remaining nodes in the component (e.g. disconnected cycles or secondary branches).
       const remaining = component.filter((node) => !emitted.has(node.id)).sort(compareSpatialOrder);
       for (const node of remaining) {
-        visit(node, 1);
+        if (!emitted.has(node.id)) {
+          rootItems.push(...buildTopChain(node, 0));
+        }
       }
+
+      const items = flattenThreadItems(rootItems);
 
       const firstTucked = tuckedByHost.get(anchor.id)?.[0];
       const tuckedLabel =
@@ -363,6 +479,7 @@ export function deriveCanvasThreads(
         nodeIds: component.map((node) => node.id),
         cardCount: component.length,
         runningCount,
+        rootItems,
         items,
       };
     });

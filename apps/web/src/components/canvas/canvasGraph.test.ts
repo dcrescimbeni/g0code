@@ -269,4 +269,97 @@ describe("canvas context", () => {
     const result = deriveCanvasThreads([first, second], [], new Set());
     expect(result.threads.map((t) => t.title)).toEqual(["Second thread", "First thread"]);
   });
+
+  it("nests responses, diffs, and forked branches into a collapsible tree with running propagation", () => {
+    const p1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 0, y: 0 }),
+      createdAt: "2026-01-01T00:00:01.000Z",
+      promptText: "Root prompt",
+    };
+    const r1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: 0, y: 200 }),
+      createdAt: "2026-01-01T00:00:02.000Z",
+      markdown: "Root response",
+      runStatus: "completed",
+    };
+    const diff1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "diff", { x: 400, y: 200 }),
+      createdAt: "2026-01-01T00:00:03.000Z",
+      title: "Root diff",
+    };
+    const branchA1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: -200, y: 500 }),
+      createdAt: "2026-01-01T00:00:04.000Z",
+      promptText: "Branch A turn 1",
+    };
+    const respA1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: -200, y: 700 }),
+      createdAt: "2026-01-01T00:00:05.000Z",
+      markdown: "Resp A1",
+      runStatus: "completed",
+    };
+    const branchA2: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: -200, y: 900 }),
+      createdAt: "2026-01-01T00:00:06.000Z",
+      promptText: "Branch A turn 2",
+    };
+    const respA2: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: -200, y: 1100 }),
+      createdAt: "2026-01-01T00:00:07.000Z",
+      markdown: "Resp A2",
+      runStatus: "running",
+    };
+    const branchB1: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 200, y: 500 }),
+      createdAt: "2026-01-01T00:00:08.000Z",
+      promptText: "Branch B turn 1",
+    };
+
+    const spawn = (source: CanvasNode, target: CanvasNode, id: string): CanvasEdge => ({
+      id: CanvasEdgeId.make(id),
+      canvasId,
+      sourceNodeId: source.id,
+      targetNodeId: target.id,
+      edgeKind: "spawn",
+    });
+
+    const edges: CanvasEdge[] = [
+      spawn(p1, r1, "s1"),
+      spawn(r1, diff1, "s2"),
+      makeContextEdge(branchA1, r1.id, wholeCard),
+      makeContextEdge(branchB1, r1.id, wholeCard),
+      spawn(branchA1, respA1, "s3"),
+      makeContextEdge(branchA2, respA1.id, wholeCard),
+      spawn(branchA2, respA2, "s4"),
+    ];
+
+    const result = deriveCanvasThreads(
+      [p1, r1, diff1, branchA1, respA1, branchA2, respA2, branchB1],
+      edges,
+      new Set([respA2.id]),
+    );
+    const thread = result.threads[0]!;
+    expect(thread.rootItems.map((item) => item.node.id)).toEqual([p1.id]);
+
+    const p1Item = thread.rootItems[0]!;
+    expect(p1Item.hasRunningDescendant).toBe(true);
+    expect(p1Item.children.map((item) => item.node.id)).toEqual([r1.id]);
+
+    const r1Item = p1Item.children[0]!;
+    expect(r1Item.hasRunningDescendant).toBe(true);
+    expect(r1Item.children.map((item) => item.node.id)).toEqual([
+      diff1.id,
+      branchA1.id,
+      branchB1.id,
+    ]);
+
+    const branchA1Item = r1Item.children[1]!;
+    expect(branchA1Item.hasRunningDescendant).toBe(true);
+    expect(branchA1Item.children.map((item) => item.node.id)).toEqual([respA1.id, branchA2.id]);
+    expect(branchA1Item.children[1]!.children.map((item) => item.node.id)).toEqual([respA2.id]);
+    expect(branchA1Item.children[1]!.children[0]!.status).toBe("running");
+
+    const branchB1Item = r1Item.children[2]!;
+    expect(branchB1Item.hasRunningDescendant).toBe(false);
+  });
 });

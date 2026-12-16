@@ -13,7 +13,6 @@ import { T, useGT } from "gt-react";
 import {
   AlertCircleIcon,
   BotIcon,
-  CheckCircle2Icon,
   ChevronDownIcon,
   ChevronRightIcon,
   FileDiffIcon,
@@ -47,6 +46,7 @@ import {
   MenuTrigger,
 } from "~/components/ui/menu";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { canvasEnvironment } from "~/state/canvas";
 
@@ -74,6 +74,153 @@ function CardKindIcon({ kind }: { kind: CanvasNode["kind"] }) {
     case "zettel":
       return <LayersIcon className={className} aria-hidden />;
   }
+}
+
+function cardFallbackLabel(kind: CanvasNode["kind"], gt: ReturnType<typeof useGT>) {
+  switch (kind) {
+    case "prompt":
+      return gt`Untitled prompt`;
+    case "response":
+      return gt`Response`;
+    case "diff":
+      return gt`Diff`;
+    case "image":
+      return gt`Image`;
+    case "file":
+      return gt`File`;
+    case "note":
+      return gt`Note`;
+    case "zettel":
+      return gt`Zettel`;
+  }
+}
+
+function CanvasThreadTreeBranch({
+  items,
+  selectedNodeIds,
+  collapsedNodes,
+  forceExpand,
+  isRootLevel = false,
+  onToggleCollapse,
+  onFocusCard,
+}: {
+  items: readonly CanvasThreadItem[];
+  selectedNodeIds: ReadonlySet<CanvasNodeId>;
+  collapsedNodes: ReadonlySet<CanvasNodeId>;
+  forceExpand: boolean;
+  isRootLevel?: boolean;
+  onToggleCollapse: (nodeId: CanvasNodeId) => void;
+  onFocusCard: (cardId: CanvasNodeId, hostCardId?: CanvasNodeId) => void;
+}) {
+  const gt = useGT();
+
+  return (
+    <ul role="group" className={cn(isRootLevel && "mt-0.5 mb-1.5 ml-[7px]")}>
+      {items.map((item, index) => {
+        const isLast = index === items.length - 1;
+        const hasChildren = item.children.length > 0;
+        const isNodeExpanded = !collapsedNodes.has(item.node.id) || forceExpand;
+        const targetId = item.hostNodeId ?? item.node.id;
+        const isSelected = selectedNodeIds.has(item.node.id) || selectedNodeIds.has(targetId);
+        const label = item.label || cardFallbackLabel(item.node.kind, gt);
+        const showSpinner =
+          (item.status === "running" &&
+            !(hasChildren && isNodeExpanded && item.hasRunningDescendant)) ||
+          (hasChildren && !isNodeExpanded && item.hasRunningDescendant);
+
+        return (
+          <li key={item.node.id} className="relative pl-4">
+            {isLast ? (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-0 left-[7px] h-[15px] w-[9px] rounded-bl-sm border-b border-l border-foreground/15"
+              />
+            ) : (
+              <>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-0 bottom-0 left-[7px] w-px bg-foreground/15"
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-3.5 left-[8px] h-px w-2 bg-foreground/15"
+                />
+              </>
+            )}
+
+            <div
+              className={cn(
+                "flex h-7 items-center gap-0.5 rounded-md pr-1.5 transition-colors",
+                hasChildren ? "pl-0" : "pl-1",
+                isSelected
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground hover:bg-accent/60",
+              )}
+            >
+              {hasChildren && (
+                <button
+                  type="button"
+                  aria-expanded={isNodeExpanded}
+                  aria-label={isNodeExpanded ? gt`Collapse ${{ label }}` : gt`Expand ${{ label }}`}
+                  onClick={() => onToggleCollapse(item.node.id)}
+                  className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  {isNodeExpanded ? (
+                    <ChevronDownIcon className="size-3" aria-hidden />
+                  ) : (
+                    <ChevronRightIcon className="size-3" aria-hidden />
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onFocusCard(item.node.id, item.hostNodeId)}
+                className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <CardKindIcon kind={item.node.kind} />
+                <span className={cn("min-w-0 flex-1 truncate", isSelected && "text-foreground")}>
+                  {label}
+                </span>
+                {item.isContextInput && (
+                  <span className="shrink-0 rounded bg-muted px-1 text-3xs text-muted-foreground">
+                    <T>Input</T>
+                  </span>
+                )}
+                {item.isTucked && (
+                  <span className="shrink-0 rounded bg-muted px-1 text-3xs text-muted-foreground">
+                    <T>Tucked</T>
+                  </span>
+                )}
+                {showSpinner && (
+                  <span className="inline-flex shrink-0 text-info">
+                    <Spinner size="xs" aria-label={gt`Running`} />
+                  </span>
+                )}
+                {item.status === "failed" && (
+                  <AlertCircleIcon
+                    className="size-3 shrink-0 text-destructive"
+                    aria-label={gt`Failed`}
+                  />
+                )}
+              </button>
+            </div>
+
+            {hasChildren && isNodeExpanded && (
+              <CanvasThreadTreeBranch
+                items={item.children}
+                selectedNodeIds={selectedNodeIds}
+                collapsedNodes={collapsedNodes}
+                forceExpand={forceExpand}
+                onToggleCollapse={onToggleCollapse}
+                onFocusCard={onFocusCard}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function CanvasSidebar({
@@ -153,29 +300,11 @@ export function CanvasSidebar({
   const [expandedThreads, setExpandedThreads] = useState<ReadonlySet<CanvasNodeId>>(
     () => new Set(threads[0] ? [threads[0].id] : []),
   );
+  const [collapsedNodes, setCollapsedNodes] = useState<ReadonlySet<CanvasNodeId>>(() => new Set());
   const [looseOpen, setLooseOpen] = useState(true);
 
   const runningThreadCount = threads.filter((thread) => thread.status === "running").length;
   const normalizedQuery = query.trim().toLowerCase();
-
-  const cardFallbackLabel = (kind: CanvasNode["kind"]) => {
-    switch (kind) {
-      case "prompt":
-        return gt`Untitled prompt`;
-      case "response":
-        return gt`Response`;
-      case "diff":
-        return gt`Diff`;
-      case "image":
-        return gt`Image`;
-      case "file":
-        return gt`File`;
-      case "note":
-        return gt`Note`;
-      case "zettel":
-        return gt`Zettel`;
-    }
-  };
 
   const visibleThreads = threads.filter((thread) => {
     if (filter === "running" && thread.status !== "running") return false;
@@ -186,7 +315,7 @@ export function CanvasSidebar({
 
   const visibleLooseCards = normalizedQuery
     ? looseCards.filter((card) =>
-        (canvasNodeLabel(card) || cardFallbackLabel(card.kind))
+        (canvasNodeLabel(card) || cardFallbackLabel(card.kind, gt))
           .toLowerCase()
           .includes(normalizedQuery),
       )
@@ -210,6 +339,15 @@ export function CanvasSidebar({
       const next = new Set(current);
       if (next.has(threadId)) next.delete(threadId);
       else next.add(threadId);
+      return next;
+    });
+  };
+
+  const toggleNodeCollapsed = (nodeId: CanvasNodeId) => {
+    setCollapsedNodes((current) => {
+      const next = new Set(current);
+      if (next.has(nodeId)) next.delete(nodeId);
+      else next.add(nodeId);
       return next;
     });
   };
@@ -339,7 +477,7 @@ export function CanvasSidebar({
             className="flex items-center gap-1 rounded-md bg-info/15 px-1.5 py-0.5 text-2xs font-medium text-info-foreground tabular-nums"
             aria-label={gt`${{ count: runningThreadCount }} running`}
           >
-            <span className="size-1.5 rounded-full bg-info" />
+            <Spinner size="xs" aria-hidden="true" role="presentation" />
             {runningThreadCount}
           </span>
         )}
@@ -360,48 +498,6 @@ export function CanvasSidebar({
       </div>
     );
   }
-
-  const renderItemRow = (item: CanvasThreadItem) => {
-    const targetId = item.hostNodeId ?? item.node.id;
-    const isSelected = selectedNodeIds.has(item.node.id) || selectedNodeIds.has(targetId);
-    const label = item.label || cardFallbackLabel(item.node.kind);
-    return (
-      <button
-        key={item.node.id}
-        type="button"
-        onClick={() => onFocusCard(item.node.id, item.hostNodeId)}
-        className={cn(
-          "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          item.depth === 0 ? "pl-1.5" : item.depth === 1 ? "pl-4" : "pl-6",
-          isSelected ? "bg-accent text-accent-foreground" : "text-muted-foreground",
-        )}
-      >
-        <CardKindIcon kind={item.node.kind} />
-        <span className={cn("min-w-0 flex-1 truncate", isSelected && "text-foreground")}>
-          {label}
-        </span>
-        {item.isContextInput && (
-          <span className="shrink-0 rounded bg-muted px-1 text-3xs text-muted-foreground">
-            <T>Input</T>
-          </span>
-        )}
-        {item.isTucked && (
-          <span className="shrink-0 rounded bg-muted px-1 text-3xs text-muted-foreground">
-            <T>Tucked</T>
-          </span>
-        )}
-        {item.status === "running" && (
-          <span className="size-1.5 shrink-0 rounded-full bg-info" aria-label={gt`Running`} />
-        )}
-        {item.status === "failed" && (
-          <AlertCircleIcon className="size-3 shrink-0 text-destructive" aria-label={gt`Failed`} />
-        )}
-        {item.status === "done" && item.node.kind === "response" && (
-          <CheckCircle2Icon className="size-3 shrink-0 text-success" aria-label={gt`Done`} />
-        )}
-      </button>
-    );
-  };
 
   return (
     <aside
@@ -636,7 +732,9 @@ export function CanvasSidebar({
                             : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                         )}
                       >
-                        <span className="size-1.5 rounded-full bg-info" />
+                        <span className="inline-flex shrink-0 text-info" aria-hidden="true">
+                          <Spinner size="xs" aria-hidden="true" role="presentation" />
+                        </span>
                         <T>Running</T>
                         <span className="tabular-nums">{runningThreadCount}</span>
                       </button>
@@ -710,19 +808,20 @@ export function CanvasSidebar({
                                 {title}
                               </span>
                               {thread.status === "running" ? (
-                                <span className="shrink-0 rounded bg-info/15 px-1.5 py-0.5 text-3xs font-medium text-info-foreground">
-                                  <T>Running</T>
+                                <span
+                                  className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums"
+                                  aria-label={gt`Running`}
+                                >
+                                  <span className="inline-flex text-info" aria-hidden="true">
+                                    <Spinner size="xs" aria-hidden="true" role="presentation" />
+                                  </span>
+                                  {thread.cardCount}
                                 </span>
                               ) : thread.status === "failed" ? (
-                                <AlertCircleIcon
-                                  className="size-3.5 shrink-0 text-destructive"
-                                  aria-label={gt`Failed`}
-                                />
-                              ) : thread.status === "done" ? (
-                                <span className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums">
-                                  <CheckCircle2Icon
-                                    className="size-3 text-success"
-                                    aria-label={gt`Done`}
+                                <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums">
+                                  <AlertCircleIcon
+                                    className="size-3.5 shrink-0 text-destructive"
+                                    aria-label={gt`Failed`}
                                   />
                                   {thread.cardCount}
                                 </span>
@@ -734,10 +833,16 @@ export function CanvasSidebar({
                             </button>
                           </div>
 
-                          {isExpanded && thread.items.length > 0 && (
-                            <div className="mt-0.5 mb-1.5 ml-3.5 space-y-0.5 border-l border-border/70 pl-1.5">
-                              {thread.items.map(renderItemRow)}
-                            </div>
+                          {isExpanded && thread.rootItems.length > 0 && (
+                            <CanvasThreadTreeBranch
+                              items={thread.rootItems}
+                              selectedNodeIds={selectedNodeIds}
+                              collapsedNodes={collapsedNodes}
+                              forceExpand={normalizedQuery.length > 0}
+                              isRootLevel
+                              onToggleCollapse={toggleNodeCollapsed}
+                              onFocusCard={onFocusCard}
+                            />
                           )}
                         </li>
                       );
@@ -767,7 +872,7 @@ export function CanvasSidebar({
                       <ul className="mt-1 space-y-0.5 px-1">
                         {visibleLooseCards.map((card) => {
                           const isSelected = selectedNodeIds.has(card.id);
-                          const label = canvasNodeLabel(card) || cardFallbackLabel(card.kind);
+                          const label = canvasNodeLabel(card) || cardFallbackLabel(card.kind, gt);
                           return (
                             <li key={card.id}>
                               <button
