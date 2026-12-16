@@ -690,6 +690,10 @@ function CanvasSurface({
     return acceptCanvasUpdate(result);
   });
 
+  const togglePin = useStableCallback((nodeId: CanvasNodeId, pinned: boolean) =>
+    canEdit ? save({ edit: { type: "setPinned", id: nodeId, pinned } }) : Promise.resolve(false),
+  );
+
   const renameZettel = useStableCallback((id: CanvasNodeId, title: string) => {
     const node = nodesById.get(id);
     if (node?.kind !== "zettel" || !title.trim()) return Promise.resolve(false);
@@ -2112,6 +2116,7 @@ function CanvasSurface({
         canExpandZettel,
         rollbackDiff,
         expandZettel,
+        togglePin,
         renameZettel,
         tuckPrompt,
         untuckPrompt,
@@ -2423,6 +2428,8 @@ function CanvasSurface({
             projectTitle={project?.title}
             snapshot={snapshot}
             threads={threads}
+            runningNodes={runningNodes}
+            onTogglePin={togglePin}
             looseCards={looseCards}
             open={sidebarOpen}
             section={sidebarSection}

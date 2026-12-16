@@ -230,6 +230,7 @@ export const CanvasNode = Schema.Struct({
   zettelReferencedFiles: Schema.optionalKey(Schema.Array(Schema.String)),
   zettelOriginalPositions: Schema.optionalKey(CanvasPositionRecord),
   createdAt: Schema.String,
+  pinnedAt: Schema.optionalKey(Schema.String),
   updatedAt: Schema.String,
 });
 export type CanvasNode = typeof CanvasNode.Type;
@@ -513,6 +514,11 @@ const CanvasNodeEdit = Schema.Union([
     promptText: CanvasNode.fields.promptText,
     modelSelection: CanvasNode.fields.modelSelection,
     imageAspectRatio: CanvasNode.fields.imageAspectRatio,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("setPinned"),
+    id: CanvasNodeId,
+    pinned: Schema.Boolean,
   }),
   Schema.Struct({
     type: Schema.Literal("renameThread"),

@@ -909,6 +909,33 @@ const seedSession = Effect.fn("test.seedSession")(function* (threadId: ThreadId)
 });
 
 describe("CanvasOrchestrationService", () => {
+  it.effect("keeps the original pin time until a card is unpinned or deleted", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const canvasId = (yield* service.create({ projectId })).board.id;
+      const prompt = card(canvasId, "root", "Remember this");
+      yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+      const setPinned = (pinned: boolean) =>
+        service.saveGraph({ canvasId, edit: { type: "setPinned", id: prompt.id, pinned } });
+
+      yield* setPinned(true);
+      const first = (yield* service.get({ canvasId })).nodes[0]!;
+      expect(first.pinnedAt).toBe(first.updatedAt);
+      yield* TestClock.adjust("1 second");
+      yield* setPinned(true);
+      const second = (yield* service.get({ canvasId })).nodes[0]!;
+      expect(second.updatedAt).not.toBe(first.updatedAt);
+      expect(second.pinnedAt).toBe(first.pinnedAt);
+
+      yield* setPinned(false);
+      expect((yield* service.get({ canvasId })).nodes[0]).not.toHaveProperty("pinnedAt");
+      yield* setPinned(true);
+      yield* service.saveGraph({ canvasId, deleteNodeIds: [prompt.id] });
+      expect((yield* service.get({ canvasId })).nodes).toEqual([]);
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect("titles only untitled roots in the background using the raw prompt", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {

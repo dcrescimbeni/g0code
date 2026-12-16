@@ -9576,12 +9576,15 @@
   "4b46c21b83d1fc1f": "File",
   "5c129ab73455d5ba": "Cámara",
   "15cb2a368a6ecf5b": "Revisar en el panel de diferencias",
+  "1fc8003695df8d65": "Desfijar tarjeta",
+  "1b6a608a25a3093e": "Fijar tarjeta",
   "8203f2f0724e25c3": "Comentar el texto seleccionado",
   "f6b33f6c6ccc404d": "Acciones de selección",
   "e0148ba13fb4142d": "Comentar",
   "361f4766debfdde5": ["Contraer ", ["label"]],
   "4e611ce6c4dbc245": ["Expandir ", ["label"]],
   "8e87a705b94895b2": "En curso",
+  "5d951bbad16901a1": "Fijados",
   "1f348fa540908f01": "Título del lienzo",
   "b2c60296454e3e18": "Canvas navigation",
   "fcec2af28d2309e2": [["count"], " en curso"],
@@ -9598,6 +9601,7 @@
   "2b326d3a4550bf72": "Zettel",
   "25971e402fcc1858": "Input",
   "0b29bd1ec3fc1c0f": "Tucked",
+  "973b56520b782496": "Loose cards",
   "ee5d50b0f9d900dd": "New canvas",
   "3e97196467c85925": "Switch canvas",
   "828338143547df04": "Eliminar lienzo",
@@ -9607,7 +9611,6 @@
   "622a159ad0eabdcb": "En ejecución",
   "b8b6de831bc7aa5b": "Add a prompt to start a thread.",
   "d6bab59aa40ea0f1": "No matching threads.",
-  "973b56520b782496": "Loose cards",
   "43a4a9b827236f28": [
     [
       "count",
@@ -21970,7 +21973,6 @@
   "615d2fdc0a93bb24": "Reactivado",
   "3289313a9cc92802": "Hecho",
   "915c92ecde05b381": "Pendiente",
-  "5d951bbad16901a1": "Fijados",
   "c44f94c59e5d5430": [
     [
       "count",

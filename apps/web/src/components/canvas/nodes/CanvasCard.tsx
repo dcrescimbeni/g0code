@@ -16,6 +16,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 
 import { useCanvas, type CanvasResizeDirection } from "../canvasContext";
+import { CanvasPinButton } from "../CanvasPinButton";
 import { CARD_SIZE_LIMITS } from "../canvasGraph";
 
 const EDGE_CONTROLS = [
@@ -75,6 +76,7 @@ export function CanvasCard({
     activateCard,
     canEdit,
     deleteNode,
+    togglePin,
     nodesById,
     runningNodes,
     tuckedPromptsById,
@@ -114,7 +116,7 @@ export function CanvasCard({
       data-running={running || undefined}
       onDoubleClick={handleDoubleClick}
       className={cn(
-        "rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary",
+        "group/canvas-card rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary",
         !running && "data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
         running && "border-2 border-dashed",
         running && !selected && "border-info/50 dark:border-info-foreground/45",
@@ -211,6 +213,13 @@ export function CanvasCard({
           className="nodrag flex shrink-0 items-center gap-1"
         >
           {actions}
+          {canEdit && (
+            <CanvasPinButton
+              nodeId={nodeId}
+              pinned={!!nodesById.get(nodeId)?.pinnedAt}
+              onTogglePin={togglePin}
+            />
+          )}
           {onPull && (
             <SharedTooltipTrigger
               label={gt`Pull into prompt`}

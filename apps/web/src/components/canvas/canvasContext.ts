@@ -94,6 +94,7 @@ export const CanvasContext = createContext<{
   canExpandZettel: boolean;
   rollbackDiff: (input: Omit<CanvasRollbackDiffInput, "canvasId">) => Promise<boolean>;
   expandZettel: (id: CanvasNodeId) => Promise<boolean>;
+  togglePin: (nodeId: CanvasNodeId, pinned: boolean) => Promise<boolean>;
   renameZettel: (id: CanvasNodeId, title: string) => Promise<boolean>;
   tuckPrompt: (edge: CanvasEdge) => Promise<boolean>;
   untuckPrompt: (id: CanvasNodeId) => Promise<boolean>;

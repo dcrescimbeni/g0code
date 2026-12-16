@@ -27,6 +27,7 @@ export function isGroupWire(edge: CanvasEdge) {
 function editNode(
   node: CanvasNode,
   edit: CanvasNodeEdit,
+  updatedAt: string,
   nodes: ReadonlyMap<CanvasNodeId, CanvasNode>,
 ): CanvasNode | undefined {
   switch (edit.type) {
@@ -45,6 +46,11 @@ function editNode(
       if (node.kind !== "prompt") return;
       const { type: _, ...fields } = edit;
       return { ...node, ...fields };
+    }
+    case "setPinned": {
+      if (edit.pinned) return { ...node, pinnedAt: node.pinnedAt ?? updatedAt };
+      const { pinnedAt: _, ...unpinned } = node;
+      return unpinned;
     }
     case "renameThread":
       return { ...node, title: edit.title };
@@ -153,7 +159,7 @@ export function resolveCanvasChanges(
   if (edit) {
     const node = modified.get(edit.id) ?? nodes.get(edit.id);
     if (!node) return;
-    const updated = editNode(node, edit, nodes);
+    const updated = editNode(node, edit, updatedAt, nodes);
     if (!updated) return;
     if (node.kind === "note" && node.markdown !== updated.markdown) changedNote = node.id;
     modified.set(node.id, { ...updated, updatedAt });

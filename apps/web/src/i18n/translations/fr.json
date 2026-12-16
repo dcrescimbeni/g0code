@@ -9642,12 +9642,15 @@
   "4b46c21b83d1fc1f": "File",
   "5c129ab73455d5ba": "Appareil photo",
   "15cb2a368a6ecf5b": "Examiner dans le panneau des différences",
+  "1fc8003695df8d65": "Désépingler la carte",
+  "1b6a608a25a3093e": "Épingler la carte",
   "8203f2f0724e25c3": "Commenter le texte sélectionné",
   "f6b33f6c6ccc404d": "Actions sur la sélection",
   "e0148ba13fb4142d": "Commenter",
   "361f4766debfdde5": ["Réduire ", ["label"]],
   "4e611ce6c4dbc245": ["Développer ", ["label"]],
   "8e87a705b94895b2": "En cours",
+  "5d951bbad16901a1": "Épinglés",
   "1f348fa540908f01": "Titre du canevas",
   "b2c60296454e3e18": "Canvas navigation",
   "fcec2af28d2309e2": [["count"], " en cours"],
@@ -9664,6 +9667,7 @@
   "2b326d3a4550bf72": "Zettel",
   "25971e402fcc1858": "Input",
   "0b29bd1ec3fc1c0f": "Tucked",
+  "973b56520b782496": "Loose cards",
   "ee5d50b0f9d900dd": "New canvas",
   "3e97196467c85925": "Switch canvas",
   "828338143547df04": "Supprimer le canevas",
@@ -9673,7 +9677,6 @@
   "622a159ad0eabdcb": "En cours",
   "b8b6de831bc7aa5b": "Add a prompt to start a thread.",
   "d6bab59aa40ea0f1": "No matching threads.",
-  "973b56520b782496": "Loose cards",
   "43a4a9b827236f28": [
     [
       "count",
@@ -22098,7 +22101,6 @@
   "615d2fdc0a93bb24": "Réveillé",
   "3289313a9cc92802": "Terminé",
   "915c92ecde05b381": "En attente",
-  "5d951bbad16901a1": "Épinglés",
   "c44f94c59e5d5430": [
     [
       "count",
