@@ -7,6 +7,11 @@ import {
 } from "~/lib/composerContextRecords";
 import { PreviewPanelShell } from "../preview/PreviewPanelShell";
 import { CanvasPanelButtons } from "./CanvasPanelButtons";
+import {
+  CanvasSelectionToolbar,
+  type CanvasPassageSelection,
+  type CanvasSelectionToolbarHandle,
+} from "./CanvasSelectionToolbar";
 import { canvasReviewAnnotation, canvasReviewComments } from "./canvasAnnotations";
 import { ImportSessionDialog } from "./ImportSessionDialog";
 import { CanvasImageAnnotatorDialog } from "./CanvasImageAnnotatorDialog";
@@ -267,6 +272,8 @@ function CanvasSurface({
   const selectLabel = gt({ context: "Canvas selection tool" })`Select (V)`;
   const panLabel = gt({ context: "Canvas hand tool" })`Pan (H)`;
   const surface = useRef<HTMLDivElement>(null);
+  const [surfaceElement, setSurfaceElement] = useState<HTMLDivElement | null>(null);
+  const selectionToolbarRef = useRef<CanvasSelectionToolbarHandle | null>(null);
   const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
   const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pendingViewport = useRef<CanvasViewport | undefined>(undefined);
@@ -1239,6 +1246,29 @@ function CanvasSurface({
   const comment = useStableCallback((source: CanvasNode, value: ReviewCommentContext) =>
     attachById(source.id, canvasReviewAnnotation(value)),
   );
+  const submitPassageComment = useStableCallback(
+    async (selection: CanvasPassageSelection, id: string, text: string) => {
+      const card = nodesById.get(selection.cardId);
+      if (!canEdit || !card) return false;
+      activateCard(card.id);
+      return comment(card, {
+        id,
+        sectionId: `passage:${card.id}:${selection.endBlockId}`,
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- Source identification in the provider context.
+        sectionTitle: `Canvas ${card.kind} ${card.id}`,
+        filePath: card.title?.trim() || (card.kind === "note" ? "Note" : "Response"),
+        rangeLabel:
+          selection.startIndex === selection.endIndex
+            ? `§ ${selection.startIndex + 1}`
+            : `§ ${selection.startIndex + 1}–${selection.endIndex + 1}`,
+        startIndex: selection.startIndex,
+        endIndex: selection.endIndex,
+        text,
+        diff: selection.selectedText,
+        fenceLanguage: "markdown",
+      });
+    },
+  );
   const removeComment = useStableCallback((source: CanvasNode | undefined, id: string) => {
     const prompt = draftFor(source);
     if (prompt)
@@ -1773,7 +1803,10 @@ function CanvasSurface({
       </WorkspacePageHeader>
       <div className="relative flex min-h-0 flex-1">
         <div
-          ref={surface}
+          ref={(element) => {
+            surface.current = element;
+            setSurfaceElement(element);
+          }}
           data-canvas-surface
           data-canvas-mode={effectiveMode}
           data-canvas-reconnecting={reconnectingKind ?? undefined}
@@ -1860,12 +1893,17 @@ function CanvasSurface({
               },
             )}
             onMoveStart={useStableCallback(() => {
+              selectionToolbarRef.current?.onViewportStart();
               cancelViewportSave();
+            })}
+            onMove={useStableCallback(() => {
+              selectionToolbarRef.current?.onViewportChange();
             })}
             onMoveEnd={useStableCallback<
               Parameters<NonNullable<CanvasFlowProps["onMoveEnd"]>>,
               void
             >((event, viewport) => {
+              selectionToolbarRef.current?.onViewportEnd();
               if (!event) {
                 cancelViewportSave();
                 return;
@@ -2018,6 +2056,15 @@ function CanvasSurface({
             />
             <MiniMap pannable zoomable className="@max-2xl:top-0 @max-2xl:bottom-auto!" />
           </ReactFlow>
+          {canEdit && (
+            <CanvasSelectionToolbar
+              surface={surfaceElement}
+              viewportRef={selectionToolbarRef}
+              environmentId={environmentId}
+              projectId={board.projectId}
+              onSubmitComment={submitPassageComment}
+            />
+          )}
           <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex flex-col items-center gap-2 px-2">
             {(selectedSlices.length > 0 || showCollapse) && (
               <div

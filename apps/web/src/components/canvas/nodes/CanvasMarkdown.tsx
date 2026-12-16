@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { DiffCommentAnnotation } from "~/components/diffs/DiffCommentAnnotation";
-import { nextFileCommentId } from "~/components/files/fileCommentAnnotations";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { CanvasNode } from "@t3tools/contracts";
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { ArrowRightToLineIcon, CheckIcon, GripVerticalIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -19,15 +16,8 @@ import { CANVAS_SLICE_DRAG_TYPE, type CanvasSlice } from "../canvasGraph";
 export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeight: boolean }) {
   const gt = useGT();
   const canvas = useCanvas();
-  const [editing, setEditing] = useState<ReviewCommentContext>();
-  const comments = canvas.commentsFor(card);
   const [restoringCode, setRestoringCode] = useState(false);
   const [hovered, setHovered] = useState<readonly string[]>([]);
-  const [activeSelection, setActiveSelection] = useState<{
-    blockId: string;
-    selectedText: string;
-    body: string | undefined;
-  } | null>(null);
   const running = card.kind === "response" && card.runStatus === "running";
   const blocks = card.parsedBlocks ?? parsePerforatedMarkdown(card.markdown ?? "");
   const slices = canvas.selectedSlices.filter(({ nodeId }) => nodeId === card.id);
@@ -44,24 +34,9 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
     ),
   );
 
-  const captureSelection = (element: HTMLElement, blockId: string) => {
-    const selection = element.ownerDocument.getSelection();
-    const selectedText = selection?.toString().trim();
-    if (
-      !selection?.anchorNode ||
-      !selection.focusNode ||
-      !selectedText ||
-      !element.contains(selection.anchorNode) ||
-      !element.contains(selection.focusNode)
-    ) {
-      setActiveSelection(null);
-      return;
-    }
-    setActiveSelection({ blockId, selectedText, body: card.markdown });
-  };
-
   return (
     <div
+      data-canvas-passage-card={card.id}
       className={cn(
         // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection to the card.
         "nodrag nopan overflow-auto rounded-b-xl px-2 py-2.5",
@@ -88,8 +63,6 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
         </p>
       )}
       {blocks.map((block, index) => {
-        const sectionId = `passage:${card.id}:${block.blockId}`;
-        const saved = comments.filter((c) => c.sectionId === sectionId);
         const locked = running && index === blocks.length - 1;
         const section = block.type === "heading";
         const sectionIds = section ? expandSectionBlockIds(blocks, block.blockId) : [];
@@ -103,10 +76,6 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
         };
         const pressed = slices.some((value) => canvasSliceKey(value) === canvasSliceKey(slice));
         const covered = selectedBlockIds.has(block.blockId);
-        const selectedText =
-          activeSelection?.blockId === block.blockId && activeSelection.body === card.markdown
-            ? activeSelection.selectedText
-            : null;
         const sectionLocked = running && sectionIds.includes(blocks.at(-1)?.blockId ?? "");
         const canSelect = canvas.canEdit && !locked;
         const canSelectSlice = canSelect && !sectionLocked;
@@ -127,9 +96,7 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
           <div
             key={block.blockId}
             data-brief-block={block.blockId}
-            data-highlighted={
-              saved.length > 0 || covered || hovered.includes(block.blockId) || undefined
-            }
+            data-highlighted={covered || hovered.includes(block.blockId) || undefined}
             className={cn(
               "group/canvas-block flex items-start gap-1.5 rounded-lg py-1 pr-1.5 pl-1 transition-colors hover:bg-accent/35 data-highlighted:bg-accent/65",
               section && index > 0 && "mt-2",
@@ -207,8 +174,8 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
                 )}
               <div
                 className="select-text text-sm"
-                onMouseUp={(event) => captureSelection(event.currentTarget, block.blockId)}
-                onKeyUp={(event) => captureSelection(event.currentTarget, block.blockId)}
+                data-canvas-passage-block={canSelect ? block.blockId : undefined}
+                data-canvas-passage-index={canSelect ? index : undefined}
               >
                 <ChatMarkdown
                   text={block.markdown}
@@ -223,81 +190,6 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
                   streamingId={`${card.id}:${block.blockId}`}
                 />
               </div>
-              {saved.map(
-                (c) =>
-                  c.id !== editing?.id && (
-                    <div
-                      key={c.id}
-                      className="mt-1 flex items-start gap-1 border-l-2 border-primary pl-2"
-                    >
-                      <button
-                        type="button"
-                        disabled={!canSelect}
-                        className="min-w-0 flex-1 cursor-pointer text-left text-xs wrap-anywhere"
-                        onClick={() => setEditing(c)}
-                      >
-                        <mark className="bg-primary/15 text-foreground">{c.diff}</mark>
-                        <span className="mt-1 block">{c.text}</span>
-                      </button>
-                      {canSelect && (
-                        <Button
-                          size="xs"
-                          variant="ghost-muted"
-                          onClick={() => canvas.removeComment(card, c.id)}
-                        >
-                          <T>Delete</T>
-                        </Button>
-                      )}
-                    </div>
-                  ),
-              )}
-              {editing?.sectionId === sectionId && canSelect && (
-                <div className="mt-2 rounded-md border border-border">
-                  <blockquote className="px-3 pt-2 text-xs text-muted-foreground">
-                    {editing.diff}
-                  </blockquote>
-                  <DiffCommentAnnotation
-                    kind="draft"
-                    environmentId={canvas.environmentId}
-                    projectId={canvas.projectId}
-                    ownerKey={editing.id}
-                    rangeLabel={editing.rangeLabel}
-                    text={editing.text}
-                    onTextChange={(text) => setEditing({ ...editing, text })}
-                    onCancel={() => setEditing(undefined)}
-                    onComment={async (text) => {
-                      if (await canvas.comment(card, { ...editing, text })) setEditing(undefined);
-                    }}
-                  />
-                </div>
-              )}
-              {selectedText && canSelect && (
-                <div className="mt-1 flex flex-wrap items-center gap-1">
-                  <Button
-                    size="xs"
-                    variant="ghost-muted"
-                    onClick={() => {
-                      setEditing({
-                        id: nextFileCommentId(),
-                        sectionId,
-                        // oxlint-disable-next-line t3code/no-untranslated-copy -- Source identification in the provider context.
-                        sectionTitle: `Canvas ${card.kind} ${card.id}`,
-                        filePath:
-                          card.title?.trim() || (card.kind === "note" ? "Note" : "Response"),
-                        rangeLabel: `§ ${index + 1}`,
-                        startIndex: index,
-                        endIndex: index,
-                        text: "",
-                        diff: selectedText,
-                        fenceLanguage: "markdown",
-                      });
-                      setActiveSelection(null);
-                    }}
-                  >
-                    <T>Comment</T>
-                  </Button>
-                </div>
-              )}
             </div>
             {canSelectSlice && (
               <div
