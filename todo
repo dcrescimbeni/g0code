@@ -40,6 +40,12 @@
 
 [ ] the canvas UI should be navigable and parseable by agents... controlled by a prompt card? or agent sidebar?
 
+[ ] tidy doesn't look good
+
+[ ] improve the edit title => should edit in place, no need to have an "edit" toggle
+
+[ ] pinning
+
 ---
 
 ## done
