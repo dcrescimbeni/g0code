@@ -63,6 +63,7 @@ import {
   type CanvasSnapshot,
   type CanvasStreamEvent,
   type CanvasSubscribeInput,
+  type OrchestrationV2TurnItem,
   type RunId,
 } from "@t3tools/contracts";
 import {
@@ -104,7 +105,12 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import { diffSelectionEdges, isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
 import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
-import { canvasDelegation, makeCanvasTurn, type CanvasGeneratedImage } from "./canvasTurn.ts";
+import {
+  canvasDelegation,
+  imageChildThreadIds,
+  makeCanvasTurn,
+  type CanvasGeneratedImage,
+} from "./canvasTurn.ts";
 
 export class CanvasOrchestrationService extends Context.Service<
   CanvasOrchestrationService,
@@ -450,6 +456,7 @@ const make = Effect.gen(function* () {
       input.afterSequence === undefined
         ? yield* threads.resolveRestartRunId(threadId, input.runId)
         : input.runId;
+    let cohortRunIds: readonly RunId[] = [runId];
     let turn = makeCanvasTurn(runId);
     let pending = false;
     let stopped = false;
@@ -457,6 +464,7 @@ const make = Effect.gen(function* () {
       const work = yield* readDelegation(threadId, runId);
       pending = work.pending;
       stopped = work.stopped;
+      cohortRunIds = work.runIds;
       if (!restore && (!work.current || work.current.id === runId)) return;
       runId = work.current?.id ?? runId;
       turn = makeCanvasTurn(runId);
@@ -570,18 +578,51 @@ const make = Effect.gen(function* () {
         );
       for (const payload of turnItems) turn.apply({ type: "turn-item.updated", payload });
     }
-    const children = yield* Effect.forEach(turn.imageChildThreads(), (childThreadId) =>
-      threads
-        .getThreadRecords(childThreadId, ["turnItems"], {
-          turnItemTypes: ["dynamic_tool"],
-          turnItemStatuses: ["completed"],
-        })
-        .pipe(
-          Effect.map(({ turnItems }) => turnItems),
-          Effect.orElseSucceed(() => []),
-        ),
-    );
-    const generated = turn.generatedImages(children.flat());
+    const earlierRunIds = cohortRunIds.filter((id) => id !== runId);
+    const earlierRunSet = new Set(earlierRunIds);
+    const earlierItems = earlierRunIds.length
+      ? yield* threads
+          .getThreadRecords(threadId, ["turnItems"], {
+            turnItemRunIds: earlierRunIds,
+            turnItemTypes: ["dynamic_tool", "subagent"],
+          })
+          .pipe(
+            Effect.map(({ turnItems }) =>
+              turnItems.filter((item) => item.runId !== null && earlierRunSet.has(item.runId)),
+            ),
+            Effect.orElseSucceed(() => []),
+          )
+      : [];
+    const visited = new Set<ThreadId>([threadId]);
+    const queue: ThreadId[] = [];
+    const enqueue = (childThreadIds: readonly ThreadId[]) => {
+      for (const childThreadId of childThreadIds) {
+        if (visited.has(childThreadId)) continue;
+        visited.add(childThreadId);
+        queue.push(childThreadId);
+      }
+    };
+    enqueue(imageChildThreadIds(earlierItems));
+    enqueue(turn.imageChildThreads());
+    const childItems: OrchestrationV2TurnItem[] = [];
+    while (queue.length) {
+      const batch = queue.splice(0);
+      const results = yield* Effect.forEach(batch, (childThreadId) =>
+        threads
+          .getThreadRecords(childThreadId, ["turnItems"], {
+            turnItemTypes: ["dynamic_tool", "subagent"],
+          })
+          .pipe(
+            Effect.map(({ turnItems }) => turnItems),
+            Effect.orElseSucceed(() => []),
+          ),
+      );
+      for (const items of results) {
+        childItems.push(...items);
+        enqueue(imageChildThreadIds(items));
+      }
+    }
+    const generated = turn.generatedImages([...earlierItems, ...childItems]);
     const images = (yield* Effect.forEach(generated, (source, index) =>
       storeGeneratedImage(canvasId, runId, source, index).pipe(
         Effect.orElseSucceed(() => undefined),

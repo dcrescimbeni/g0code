@@ -6,6 +6,7 @@ import type {
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
   RunId,
+  ThreadId,
 } from "@t3tools/contracts";
 import { subagentHoldsCompletion } from "@t3tools/provider-core/server/subagentProjection";
 import { isActiveRun } from "../orchestration-v2/CommandPolicy.ts";
@@ -81,7 +82,21 @@ export function canvasDelegation(
     );
   });
   const otherActive = records.runs.some((run) => !owned.has(run.id) && isActiveRun(run));
-  return { current, pending, stopped, otherActive };
+  const runIds = runs.length ? runs.map((run) => run.id) : [runId];
+  return { current, pending, stopped, otherActive, runIds };
+}
+
+export function imageChildThreadIds(
+  items: readonly OrchestrationV2TurnItem[],
+): ReadonlyArray<ThreadId> {
+  return items.flatMap((item) =>
+    item.type === "subagent" &&
+    item.childThreadId &&
+    ((item.origin === "provider_native" && item.driver === "antigravity") ||
+      (item.origin === "app_owned" && item.status === "completed"))
+      ? [item.childThreadId]
+      : [],
+  );
 }
 
 export function makeCanvasTurn(runId: RunId) {
@@ -120,14 +135,7 @@ export function makeCanvasTurn(runId: RunId) {
       );
     },
     imageChildThreads() {
-      return [...tools.values()].flatMap((item) =>
-        item.type === "subagent" &&
-        item.origin === "provider_native" &&
-        item.driver === "antigravity" &&
-        item.childThreadId
-          ? [item.childThreadId]
-          : [],
-      );
+      return imageChildThreadIds([...tools.values()]);
     },
     generatedImages(children: readonly OrchestrationV2TurnItem[]) {
       const images: CanvasGeneratedImage[] = [];

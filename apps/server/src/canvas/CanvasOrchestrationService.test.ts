@@ -31,6 +31,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2StoredEvent,
+  type OrchestrationV2TurnItem,
   ProjectId,
   ProviderInstanceId,
   RunId,
@@ -109,6 +110,12 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
     pending?: boolean;
     delegate?: boolean;
     imageChild?: boolean;
+    delegatedChildren?: Array<{
+      driver?: string;
+      status?: "completed" | "failed" | "cancelled";
+      images?: Array<{ path: string } | { data: string }>;
+      nestedAntigravityImages?: Array<{ path: string } | { data: string }>;
+    }>;
   }> = [];
   const workspace: { worktreePath: string | null } = { worktreePath: null };
   const diffQueries: OrchestrationGetTurnDiffInput[] = [];
@@ -325,6 +332,118 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
           { ...image.payload, threadId: childThreadId, runId: null, toolName: "generate_image" },
         ],
       });
+    }
+    if (reply.delegatedChildren?.length) {
+      const makeImageTool = (
+        ownerThreadId: ThreadId,
+        toolId: string,
+        image: { path: string } | { data: string },
+        ordinalIndex: number,
+      ) => ({
+        id: TurnItemId.make(toolId),
+        type: "dynamic_tool" as const,
+        threadId: ownerThreadId,
+        nodeId,
+        runId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: ordinalIndex + 1,
+        status: "completed" as const,
+        title: null,
+        startedAt: time,
+        completedAt: time,
+        updatedAt: time,
+        toolName: "imagegen",
+        input: {},
+        ...("path" in image
+          ? { generatedImage: image }
+          : {
+              generatedImage: "output" as const,
+              output: { content: [{ type: "image", mimeType: "image/png", data: image.data }] },
+            }),
+      });
+      for (const [childIndex, child] of reply.delegatedChildren.entries()) {
+        const childThreadId = ThreadId.make(id + ":delegate:" + childIndex);
+        const childNodeId = NodeId.make(id + ":delegate-node:" + childIndex);
+        events.push({
+          ...base,
+          id: EventId.make(id + ":delegate-item:" + childIndex),
+          type: "turn-item.updated",
+          payload: {
+            id: TurnItemId.make(id + ":delegate-item:" + childIndex),
+            type: "subagent",
+            threadId,
+            nodeId: childNodeId,
+            runId: id,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: childIndex + 1,
+            status: child.status ?? "completed",
+            title: "Delegated task",
+            startedAt: time,
+            completedAt: time,
+            updatedAt: time,
+            subagentId: childNodeId,
+            origin: "app_owned",
+            driver: ProviderDriverKind.make(child.driver ?? "codex"),
+            providerInstanceId: modelSelection.instanceId,
+            childThreadId,
+            prompt: "Generate mockups",
+            result: null,
+          },
+        });
+        const childTurnItems: OrchestrationV2TurnItem[] = (child.images ?? []).map(
+          (image, imageIndex) =>
+            makeImageTool(childThreadId, childThreadId + ":img:" + imageIndex, image, imageIndex),
+        );
+        if (child.nestedAntigravityImages?.length) {
+          const grandChildThreadId = ThreadId.make(childThreadId + ":ag");
+          const grandChildNodeId = NodeId.make(childThreadId + ":ag-node");
+          childTurnItems.push({
+            id: TurnItemId.make(childThreadId + ":ag-item"),
+            type: "subagent",
+            threadId: childThreadId,
+            nodeId: grandChildNodeId,
+            runId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: childTurnItems.length + 1,
+            status: "idle",
+            title: "image-generator",
+            startedAt: time,
+            completedAt: null,
+            updatedAt: time,
+            subagentId: grandChildNodeId,
+            origin: "provider_native",
+            driver: ProviderDriverKind.make("antigravity"),
+            providerInstanceId: modelSelection.instanceId,
+            childThreadId: grandChildThreadId,
+            prompt: "Draw",
+            result: null,
+          });
+          imported.set(grandChildThreadId, {
+            ...projection(grandChildThreadId),
+            turnItems: child.nestedAntigravityImages.map((image, imageIndex) =>
+              makeImageTool(
+                grandChildThreadId,
+                grandChildThreadId + ":img:" + imageIndex,
+                image,
+                imageIndex,
+              ),
+            ),
+          });
+        }
+        imported.set(childThreadId, {
+          ...projection(childThreadId),
+          turnItems: childTurnItems,
+        });
+      }
     }
     for (const event of events)
       stored.push({ sequence: stored.length + 1, commandId: null, event });
@@ -1593,6 +1712,90 @@ describe("CanvasOrchestrationService", () => {
       expect(done.nodes.filter((n) => n.kind === "image")).toHaveLength(1);
     }).pipe(Effect.provide(fixture.layer));
   });
+
+  it.effect(
+    "spawns images generated by completed delegated child threads and strips their embeds",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped();
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const {
+          board: { id: canvasId },
+        } = yield* service.create({ projectId });
+        const prompt = card(canvasId, "delegated-images", "Make 3 mockups with Codex");
+        yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+        const png = Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=",
+          "base64",
+        );
+        const mockup1 = path.join(dir, "mockup-1.png");
+        const mockup2 = path.join(dir, "mockup-2.png");
+        const nested = path.join(dir, "nested.png");
+        const cancelled = path.join(dir, "cancelled.png");
+        yield* fs.writeFile(mockup1, png);
+        yield* fs.writeFile(mockup2, png);
+        yield* fs.writeFile(nested, png);
+        yield* fs.writeFile(cancelled, png);
+        fixture.replies.push(
+          {
+            markdown: "Delegating to Codex",
+            delegate: true,
+            delegatedChildren: [
+              {
+                driver: "codex",
+                status: "completed",
+                images: [{ path: mockup1 }, { path: mockup2 }],
+              },
+              { driver: "codex", status: "cancelled", images: [{ path: cancelled }] },
+              {
+                driver: "antigravity",
+                status: "completed",
+                nestedAntigravityImages: [{ path: nested }],
+              },
+            ],
+          },
+          {
+            markdown:
+              "Here are the 3 mockups:\n\n![](<" +
+              mockup1 +
+              ">)\n\n![](<" +
+              mockup2 +
+              ">)\n\n![](<" +
+              nested +
+              ">)",
+          },
+        );
+        const started = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
+        yield* TestClock.adjust("1 second");
+        const wake = yield* fixture.deliver(started.runId);
+        expect(wake).toBeDefined();
+        const done = yield* settle(service, started);
+        const response = done.nodes.find((n) => n.id === started.targetNodeId);
+        expect(response).toMatchObject({
+          kind: "response",
+          runStatus: "completed",
+          markdown: "Here are the 3 mockups:",
+        });
+        const imageNodes = done.nodes.filter((n) => n.kind === "image");
+        expect(imageNodes).toHaveLength(3);
+        expect(
+          done.edges.filter(
+            (e) =>
+              e.sourceNodeId === started.targetNodeId &&
+              e.edgeKind === "spawn" &&
+              imageNodes.some((img) => img.id === e.targetNodeId),
+          ),
+        ).toHaveLength(3);
+      }).pipe(Effect.provide(fixture.layer));
+    },
+  );
 
   it.effect("stops a delegated cohort between turns without waiting for another wake", () => {
     const fixture = makeFixture();
