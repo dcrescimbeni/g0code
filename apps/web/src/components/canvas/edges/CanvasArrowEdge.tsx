@@ -121,7 +121,7 @@ export const CanvasArrowEdge = memo(function CanvasArrowEdge(props: EdgeProps<Fl
             )}
             {summary && (
               <span className="rounded-md bg-card">
-                <CanvasToolTracePopover summary={summary} targetNodeId={edge.targetNodeId} />
+                <CanvasToolTracePopover summary={summary} />
               </span>
             )}
             {showSelector && (

@@ -1,8 +1,8 @@
 import { resolveWorkEntryToolPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import { buildThreadFeed } from "@t3tools/client-runtime/work-log/thread-feed";
-import type { CanvasArrowToolSummary, CanvasNodeId } from "@t3tools/contracts";
+import type { CanvasArrowToolSummary } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { PinIcon, SquareIcon, ZapIcon } from "lucide-react";
+import { SquareIcon, ZapIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { ToolActivityIconView } from "~/components/chat/TimelineToolActivityIcon";
@@ -50,18 +50,10 @@ export function CanvasToolSummary({ summary }: { summary: CanvasArrowToolSummary
   );
 }
 
-function ToolTrace({
-  summary,
-  targetNodeId,
-}: {
-  summary: CanvasArrowToolSummary;
-  targetNodeId: CanvasNodeId;
-}) {
+function ToolTrace({ summary }: { summary: CanvasArrowToolSummary }) {
   const m = useMessages();
   const canvas = useCanvas();
   const thread = useEnvironmentThread(canvas.environmentId, summary.threadId);
-  const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
-  const [pinning, setPinning] = useState<string | null>(null);
   const projection = thread.data._tag === "Some" ? thread.data.value : undefined;
   const loadHistory = useAtomCommand(threadEnvironment.loadEarlierHistory, {
     reportFailure: false,
@@ -147,33 +139,6 @@ function ToolTrace({
                     </p>
                   )}
                 </div>
-                {canvas.canEdit && (
-                  <Button
-                    size="xs"
-                    variant="ghost-muted"
-                    disabled={pinning !== null || pinned.has(call.id)}
-                    onClick={async () => {
-                      setPinning(call.id);
-                      const detail = call.getCopyText();
-                      const fence = "~".repeat(
-                        Math.max(
-                          2,
-                          ...Array.from(detail.matchAll(/~+/g), ([match]) => match.length),
-                        ) + 1,
-                      );
-                      const added = await canvas.pinTrace(
-                        targetNodeId,
-                        title,
-                        `${fence}text\n${detail}\n${fence}`,
-                      );
-                      if (added) setPinned((current) => new Set([...current, call.id]));
-                      setPinning(null);
-                    }}
-                  >
-                    <PinIcon />
-                    {pinned.has(call.id) ? <T>Pinned</T> : <T>Pin to canvas</T>}
-                  </Button>
-                )}
               </li>
             );
           })}
@@ -185,11 +150,9 @@ function ToolTrace({
 
 export function CanvasToolTracePopover({
   summary,
-  targetNodeId,
   triggerLabel,
 }: {
   summary: CanvasArrowToolSummary;
-  targetNodeId: CanvasNodeId;
   triggerLabel?: ReactNode;
 }) {
   const gt = useGT();
@@ -218,9 +181,7 @@ export function CanvasToolTracePopover({
             </>
           ))}
       </PopoverTrigger>
-      <PopoverPopup>
-        {open && <ToolTrace summary={summary} targetNodeId={targetNodeId} />}
-      </PopoverPopup>
+      <PopoverPopup>{open && <ToolTrace summary={summary} />}</PopoverPopup>
     </Popover>
   );
 }

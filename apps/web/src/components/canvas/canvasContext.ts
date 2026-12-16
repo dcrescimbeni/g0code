@@ -116,7 +116,6 @@ export const CanvasContext = createContext<{
     selection: ModelSelection,
   ) => Promise<string | null>;
   cancelRun: (nodeId: CanvasNodeId) => Promise<boolean>;
-  pinTrace: (nodeId: CanvasNodeId, title: string, markdown: string) => Promise<boolean>;
   onNodeResizeStart: (nodeId: CanvasNodeId) => void;
   onNodeResize: (nodeId: CanvasNodeId) => void;
   onNodeResizeEnd: (

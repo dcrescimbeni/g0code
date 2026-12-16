@@ -35,6 +35,7 @@ import {
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { CanvasTitleInput } from "./CanvasTitleInput";
 import { Input } from "~/components/ui/input";
 import {
   Menu,
@@ -294,9 +295,6 @@ export function CanvasSidebar({
     .slice(0, 8);
 
   const [editingThread, setEditingThread] = useState<CanvasNodeId>();
-  const [renaming, setRenaming] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(board.title);
-  const [savingTitle, setSavingTitle] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "running">("all");
@@ -324,19 +322,6 @@ export function CanvasSidebar({
       )
     : looseCards;
 
-  const commitRename = async () => {
-    if (savingTitle) return;
-    const trimmed = draftTitle.trim();
-    if (!trimmed || trimmed === board.title) {
-      setRenaming(false);
-      return;
-    }
-    setSavingTitle(true);
-    const saved = await onRename(trimmed);
-    setSavingTitle(false);
-    if (saved) setRenaming(false);
-  };
-
   const toggleExpanded = (threadId: CanvasNodeId) => {
     setExpandedThreads((current) => {
       const next = new Set(current);
@@ -356,97 +341,86 @@ export function CanvasSidebar({
   };
 
   const renderTitleMenu = (compact: boolean) => (
-    <Menu>
-      <MenuTrigger
-        render={
-          <button
-            type="button"
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-1 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              compact && "max-w-44",
-            )}
+    <div className={cn("min-w-0 flex-1 px-1.5 py-1", compact && "max-w-44")}>
+      <div className="flex items-center gap-1 text-xs font-semibold text-foreground">
+        {canRename ? (
+          <CanvasTitleInput
+            key={board.id}
+            title={board.title}
+            label={gt`Canvas title`}
+            onSave={onRename}
           />
-        }
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <span className="truncate text-xs font-semibold text-foreground">{board.title}</span>
-            <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-          </div>
-          {!compact && projectTitle && (
-            <div className="truncate text-2xs leading-tight text-muted-foreground">
-              {projectTitle}
-            </div>
-          )}
-        </div>
-      </MenuTrigger>
-      <MenuPopup align="start">
-        {canRename && (
-          <MenuItem
-            onClick={() => {
-              setDraftTitle(board.title);
-              setRenaming(true);
-              if (!open) onOpenChange(true);
-            }}
-          >
-            <PencilIcon />
-            <T>Rename canvas</T>
-          </MenuItem>
+        ) : (
+          <span className="truncate">{board.title}</span>
         )}
-        {canCreateCanvas && (
-          <MenuItem
-            disabled={creating}
-            onClick={() => {
-              void createCanvas({ environmentId, projectId: board.projectId });
-            }}
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button size="icon-xs" variant="ghost-muted" aria-label={gt`Canvas navigation`} />
+            }
           >
-            <PlusIcon />
-            <T>New canvas</T>
-          </MenuItem>
-        )}
-        {otherBoards.length > 0 && (
-          <>
-            <MenuSeparator />
-            <MenuGroup>
-              <MenuGroupLabel>
-                <T>Switch canvas</T>
-              </MenuGroupLabel>
-              {otherBoards.map((other) => (
+            <ChevronDownIcon aria-hidden />
+          </MenuTrigger>
+          <MenuPopup align="start">
+            {canCreateCanvas && (
+              <MenuItem
+                disabled={creating}
+                onClick={() => {
+                  void createCanvas({ environmentId, projectId: board.projectId });
+                }}
+              >
+                <PlusIcon />
+                <T>New canvas</T>
+              </MenuItem>
+            )}
+            {otherBoards.length > 0 && (
+              <>
+                <MenuSeparator />
+                <MenuGroup>
+                  <MenuGroupLabel>
+                    <T>Switch canvas</T>
+                  </MenuGroupLabel>
+                  {otherBoards.map((other) => (
+                    <MenuItem
+                      key={other.id}
+                      onClick={() => {
+                        void navigate({
+                          to: "/canvas/$environmentId/$canvasId",
+                          params: { environmentId, canvasId: other.id },
+                        });
+                      }}
+                    >
+                      <LayoutGridIcon />
+                      <span className="min-w-0 flex-1 truncate">{other.title}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {other.nodeCount}
+                      </span>
+                    </MenuItem>
+                  ))}
+                </MenuGroup>
+              </>
+            )}
+            {canRemove && (
+              <>
+                <MenuSeparator />
                 <MenuItem
-                  key={other.id}
-                  onClick={() => {
-                    void navigate({
-                      to: "/canvas/$environmentId/$canvasId",
-                      params: { environmentId, canvasId: other.id },
-                    });
+                  variant="destructive"
+                  onClick={async () => {
+                    if (await onRemove()) await navigate({ to: "/canvases", replace: true });
                   }}
                 >
-                  <LayoutGridIcon />
-                  <span className="min-w-0 flex-1 truncate">{other.title}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {other.nodeCount}
-                  </span>
+                  <Trash2Icon />
+                  <T>Delete canvas</T>
                 </MenuItem>
-              ))}
-            </MenuGroup>
-          </>
-        )}
-        {canRemove && (
-          <>
-            <MenuSeparator />
-            <MenuItem
-              variant="destructive"
-              onClick={async () => {
-                if (await onRemove()) await navigate({ to: "/canvases", replace: true });
-              }}
-            >
-              <Trash2Icon />
-              <T>Delete canvas</T>
-            </MenuItem>
-          </>
-        )}
-      </MenuPopup>
-    </Menu>
+              </>
+            )}
+          </MenuPopup>
+        </Menu>
+      </div>
+      {!compact && projectTitle && (
+        <div className="truncate text-2xs leading-tight text-muted-foreground">{projectTitle}</div>
+      )}
+    </div>
   );
 
   const topOffsetClass = electron ? "top-[var(--workspace-topbar-height)]" : "top-3";
@@ -527,33 +501,7 @@ export function CanvasSidebar({
           <LayoutGridIcon />
         </SharedTooltipTrigger>
 
-        {renaming ? (
-          <form
-            className="min-w-0 flex-1"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void commitRename();
-            }}
-          >
-            <Input
-              size="compact"
-              autoFocus
-              aria-label={gt`Canvas title`}
-              value={draftTitle}
-              disabled={savingTitle}
-              onChange={(event) => setDraftTitle(event.currentTarget.value)}
-              onBlur={() => void commitRename()}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.stopPropagation();
-                  setRenaming(false);
-                }
-              }}
-            />
-          </form>
-        ) : (
-          renderTitleMenu(false)
-        )}
+        {renderTitleMenu(false)}
 
         <SharedTooltipTrigger
           label={gt`Collapse sidebar`}

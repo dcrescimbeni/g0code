@@ -1472,21 +1472,6 @@ function CanvasSurface({
     return result.value.stopped;
   });
 
-  const pinTrace = useStableCallback(
-    (targetNodeId: CanvasNodeId, name: string, markdown: string) => {
-      const target = flow.getNode(targetNodeId);
-      const position = target
-        ? placeCanvasCard(
-            { x: target.position.x + (target.width ?? CARD_WIDTH) + 176, y: target.position.y },
-            occupied(),
-          )
-        : centeredCardPosition(viewportCenter(), occupied());
-      return save({
-        createNodes: [{ ...makeCanvasNode(board.id, "response", position), title: name, markdown }],
-      });
-    },
-  );
-
   function capturePhoto(target?: CanvasNode) {
     setCamera(target ? { target } : {});
   }
@@ -2101,7 +2086,6 @@ function CanvasSurface({
         cancelRun,
         briefCount,
         panelTargetId: panel && panel.kind !== "file" ? panelDraft?.id : undefined,
-        pinTrace,
         onNodeResizeStart,
         onNodeResize,
         onNodeResizeEnd,

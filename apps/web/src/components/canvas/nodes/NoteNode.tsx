@@ -1,15 +1,13 @@
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT } from "gt-react";
-import { PencilIcon, StickyNoteIcon } from "lucide-react";
+import { StickyNoteIcon } from "lucide-react";
 import { memo, useState } from "react";
 
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
 
 import { useCanvas, type FlowCanvasNode } from "../canvasContext";
+import { CanvasTitleInput } from "../CanvasTitleInput";
 import { wholeCard } from "../canvasGraph";
 import { CanvasCard } from "./CanvasCard";
 import { CanvasMarkdown } from "./CanvasMarkdown";
@@ -20,9 +18,9 @@ export const NoteNode = memo(function NoteNode({
 }: NodeProps<FlowCanvasNode>) {
   const gt = useGT();
   const canvas = useCanvas();
-  const [localDraft, setDraft] = useState<{ title?: string; markdown?: string } | null>();
-  const draft =
-    localDraft === undefined && autoEdit && !card.markdown && !card.title ? {} : localDraft;
+  const [localDraft, setDraft] = useState<string | null>();
+  const markdown = card.markdown ?? "";
+  const draft = localDraft === undefined && autoEdit && !markdown && !card.title ? "" : localDraft;
   const [saving, setSaving] = useState(false);
   const title = card.title || gt`Untitled note`;
   const editing = canvas.canEdit && draft != null;
@@ -34,24 +32,35 @@ export const NoteNode = memo(function NoteNode({
       ?.some(({ selector }) => selector?.kind === "markdown_blocks");
 
   const save = async () => {
-    if (!draft || saving) return;
+    if (draft == null || saving) return;
+    if (draft === markdown) {
+      setDraft(null);
+      return;
+    }
     setSaving(true);
-    const saved = await canvas.saveNote(card.id, draft);
+    const saved = await canvas.saveNote(card.id, { markdown: draft });
     setSaving(false);
     if (saved) setDraft(null);
   };
 
   return (
     <CanvasCard
-      copyText={[draft?.title ?? card.title, draft?.markdown ?? card.markdown]
-        .filter(Boolean)
-        .join("\n\n")}
+      copyText={[card.title, draft ?? markdown].filter(Boolean).join("\n\n")}
       label={
         <span className="flex items-center gap-1.5">
           <StickyNoteIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <SharedTooltipTrigger render={<span className="truncate" />} label={title}>
-            {title}
-          </SharedTooltipTrigger>
+          {canvas.canEdit ? (
+            <CanvasTitleInput
+              title={card.title ?? ""}
+              label={gt`Note title`}
+              placeholder={gt`Untitled note`}
+              onSave={(title) => canvas.saveNote(card.id, { title })}
+            />
+          ) : (
+            <SharedTooltipTrigger render={<span className="truncate" />} label={title}>
+              {title}
+            </SharedTooltipTrigger>
+          )}
         </span>
       }
       nodeId={card.id}
@@ -64,66 +73,37 @@ export const NoteNode = memo(function NoteNode({
           ? () => void canvas.pullSlices([{ nodeId: card.id, selector: wholeCard, label: title }])
           : undefined
       }
-      actions={
-        editing ? (
-          <>
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              disabled={saving}
-              onClick={() => setDraft(null)}
-            >
-              <T>Cancel</T>
-            </Button>
-            <Button size="xs" disabled={saving} onClick={() => void save()}>
-              <T>Save</T>
-            </Button>
-          </>
-        ) : (
-          canvas.canEdit && (
-            <SharedTooltipTrigger
-              label={gt`Edit note`}
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label={gt`Edit note`}
-                  onClick={() => setDraft({})}
-                />
-              }
-            >
-              <PencilIcon />
-            </SharedTooltipTrigger>
-          )
-        )
-      }
     >
       {editing ? (
         <div
           className={cn(
             // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves note editing to the card.
-            "nodrag nopan space-y-2 overflow-auto p-3",
-            hasHeight && "min-h-0 flex-1",
+            "nodrag nopan flex flex-col overflow-auto py-3.5 pr-3.5 pl-9.5",
+            hasHeight ? "min-h-0 flex-1" : "max-h-128",
           )}
         >
-          <Input
-            size="compact"
-            aria-label={gt`Note title`}
-            placeholder={gt`Untitled note`}
-            value={draft.title ?? card.title ?? ""}
-            disabled={saving}
-            onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })}
-          />
-          <Textarea
+          <textarea
             autoFocus
-            rows={6}
+            rows={1}
+            className="field-sizing-content min-h-6 w-full grow resize-none bg-transparent text-sm outline-none"
             aria-label={gt`Note text`}
             placeholder={gt`Write or paste Markdown…`}
-            value={draft.markdown ?? card.markdown ?? ""}
-            disabled={saving}
-            onChange={(event) => setDraft({ ...draft, markdown: event.currentTarget.value })}
+            value={draft}
+            readOnly={saving}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            onBlur={() => void save()}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                setDraft(null);
+              } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
           />
-          {hasSlices && draft.markdown !== undefined && draft.markdown !== card.markdown && (
+          {hasSlices && draft !== markdown && (
             <p role="status" className="text-xs text-muted-foreground">
               <T>
                 Saving removes this note’s slices. Select them again after saving. Whole-note wires
@@ -133,7 +113,11 @@ export const NoteNode = memo(function NoteNode({
           )}
         </div>
       ) : (
-        <CanvasMarkdown card={card} hasHeight={hasHeight} />
+        <CanvasMarkdown
+          card={card}
+          hasHeight={hasHeight}
+          onEdit={canvas.canEdit ? () => setDraft(markdown) : undefined}
+        />
       )}
     </CanvasCard>
   );

@@ -63,7 +63,6 @@ export function TuckedPromptChips({ nodeId }: { nodeId: CanvasNodeId }) {
                     {summary && (
                       <CanvasToolTracePopover
                         summary={summary}
-                        targetNodeId={nodeId}
                         triggerLabel={<T>Open full tool trace</T>}
                       />
                     )}

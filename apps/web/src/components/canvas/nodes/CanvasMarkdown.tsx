@@ -13,7 +13,15 @@ import { cn } from "~/lib/utils";
 import { canvasSliceKey, useCanvas } from "../canvasContext";
 import { CANVAS_SLICE_DRAG_TYPE, type CanvasSlice } from "../canvasGraph";
 
-export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeight: boolean }) {
+export function CanvasMarkdown({
+  card,
+  hasHeight,
+  onEdit,
+}: {
+  card: CanvasNode;
+  hasHeight: boolean;
+  onEdit?: (() => void) | undefined;
+}) {
   const gt = useGT();
   const canvas = useCanvas();
   const [restoringCode, setRestoringCode] = useState(false);
@@ -37,10 +45,31 @@ export function CanvasMarkdown({ card, hasHeight }: { card: CanvasNode; hasHeigh
   return (
     <div
       data-canvas-passage-card={card.id}
+      tabIndex={onEdit ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && event.key === "Enter") onEdit?.();
+      }}
+      onClick={(event) => {
+        if (
+          !onEdit ||
+          event.defaultPrevented ||
+          event.currentTarget.ownerDocument.getSelection()?.isCollapsed === false
+        )
+          return;
+        if (
+          event.target instanceof Element &&
+          event.target.closest(
+            "a, button, input, textarea, select, summary, [role=button], [draggable=true]",
+          )
+        )
+          return;
+        onEdit();
+      }}
       className={cn(
         // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow leaves text selection to the card.
         "nodrag nopan overflow-auto rounded-b-xl px-2 py-2.5",
         hasHeight ? "min-h-0 flex-1" : "max-h-128",
+        onEdit && "cursor-text",
         running && "opacity-75",
       )}
     >
