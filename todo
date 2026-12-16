@@ -12,17 +12,9 @@
 
 [ ] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
 
-[ ] snapping on some placements for the cards (aligned)
-
 [ ] re-think how zettels work... idk if it's intuitive right now
 
 [ ] diff doesn't work reliably... really just outputs whatever
-
-[ ] should we update/stream or show something on the "running" card to show the work it's doing? some sort of just one line update...
-
-[ ] i don't need the "pin to canvas" feature in the tool tracing.
-
-[ ] show a starting time, so it shows the time it's been running, same as the threads.
 
 [ ] how do we solve approvals and inputs?
 
@@ -37,8 +29,6 @@
 [ ] the canvas UI should be navigable and parseable by agents... controlled by a prompt card? or agent sidebar?
 
 [ ] tidy doesn't look good
-
-[ ] improve the edit title => should edit in place, no need to have an "edit" toggle
 
 [ ] pinning
 
@@ -63,3 +53,13 @@
 [x] solve navigation: e.g. a list of root threads so you can easily navigate between them.
 
 [x] manual canvas thread naming: allow renaming a root-card thread cluster in the canvas sidebar instead of relying only on the earliest prompt text (pinning tracked below).
+
+[x] i don't need the "pin to canvas" feature in the tool tracing.
+
+[x] improve the edit title => should edit in place, no need to have an "edit" toggle (board title + seamless Linear-style inline editing for note title and body)
+
+[x] should we update/stream or show something on the "running" card to show the work it's doing? some sort of just one line update...
+
+[x] show a starting time, so it shows the time it's been running, same as the threads.
+
+[x] snapping on some placements for the cards (aligned)
