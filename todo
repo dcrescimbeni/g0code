@@ -10,8 +10,6 @@
 
 [ ] settle threads / reduce clutter: after several rounds on a canvas there are lots of cards and it gets cluttered — figure out how to organize them (e.g. tucking them away, dimming, etc.).
 
-[ ] solve navigation: e.g. a list of root threads so you can easily navigate between them.
-
 [ ] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
 
 [ ] snapping on some placements for the cards (aligned)
@@ -31,8 +29,6 @@
 [ ] cross-canvas live awareness: track running/finished threads across canvases (live running pills on Hub cards + unread/running dot on the top-left Hub button inside a canvas).
 
 [ ] extra canvas sidebar rail sections: add Assets (all Diffs/Images/Files/Zettels) and/or Running tabs to the floating left rail.
-
-[ ] manual canvas thread naming/pinning: allow renaming or pinning a root-card thread cluster in the canvas sidebar instead of relying only on the earliest prompt text.
 
 [ ] clicking on a file should open a pop-up for that file? if it has references of the line, should go to that line too
 
@@ -63,3 +59,7 @@
 [x] redesign the cards; don't like the dividers and the paragraph symbols; there must be a better way
 
 [x] manual tidy layout
+
+[x] solve navigation: e.g. a list of root threads so you can easily navigate between them.
+
+[x] manual canvas thread naming: allow renaming a root-card thread cluster in the canvas sidebar instead of relying only on the earliest prompt text (pinning tracked below).
