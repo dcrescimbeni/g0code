@@ -1,4 +1,5 @@
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+import { attachmentUploadError } from "@t3tools/client-runtime/state/attachment-uploads";
 import {
   deletePendingAttachmentUpload,
   fileAttachmentTooLargeMessage,
@@ -118,7 +119,7 @@ export async function uploadCanvasFile(input: {
               mimeType,
               signal,
             }),
-          catch: (error) => (error instanceof Error ? error : new Error(m(msg("Upload failed")))),
+          catch: attachmentUploadError,
         }),
     }),
   );
