@@ -46,6 +46,8 @@ const nodeJson = Schema.fromJsonString(CanvasNode);
 const edgeJson = Schema.fromJsonString(CanvasEdge);
 const BoardRow = Schema.Struct({
   ...CanvasBoard.fields,
+  lastRunCompletedAt: Schema.NullOr(Schema.String),
+  lastRunFailedAt: Schema.NullOr(Schema.String),
   viewport: Schema.NullOr(viewportJson),
   defaultModelSelection: Schema.NullOr(defaultModelSelectionJson),
   revision: Schema.Int,
@@ -105,11 +107,15 @@ export class CanvasRepository extends Context.Service<
 function boardFromRow({
   viewport,
   defaultModelSelection,
+  lastRunCompletedAt,
+  lastRunFailedAt,
   revision: _revision,
   ...board
 }: typeof BoardRow.Type): CanvasBoard {
   return {
     ...board,
+    ...(lastRunCompletedAt === null ? {} : { lastRunCompletedAt }),
+    ...(lastRunFailedAt === null ? {} : { lastRunFailedAt }),
     ...(viewport === null ? {} : { viewport }),
     ...(defaultModelSelection === null ? {} : { defaultModelSelection }),
   };
@@ -121,7 +127,13 @@ const make = Effect.gen(function* () {
     SELECT b.id, b.project_id AS "projectId", b.title, b.viewport_json AS "viewport",
       b.default_model_selection_json AS "defaultModelSelection",
       b.revision, b.created_at AS "createdAt", b.updated_at AS "updatedAt",
-      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id) AS "nodeCount"
+      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id) AS "nodeCount",
+      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id
+        AND json_extract(payload_json, '$.runStatus') = 'running') AS "runningCount",
+      (SELECT MAX(json_extract(payload_json, '$.runCompletedAt')) FROM canvas_nodes
+        WHERE canvas_id = b.id AND json_extract(payload_json, '$.runStatus') IN ('completed', 'failed')) AS "lastRunCompletedAt",
+      (SELECT MAX(json_extract(payload_json, '$.runCompletedAt')) FROM canvas_nodes
+        WHERE canvas_id = b.id AND json_extract(payload_json, '$.runStatus') = 'failed') AS "lastRunFailedAt"
     FROM canvas_boards b
   `;
 

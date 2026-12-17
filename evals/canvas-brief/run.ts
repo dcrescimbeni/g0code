@@ -9,7 +9,14 @@ const projectId = ProjectId.make("project");
 const dates = { createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
 await runTextEval(cases, (fixture, service, cwd, modelSelection) => {
   const snapshot: CanvasSnapshot = {
-    board: { id: canvasId, projectId, title: "Editor", nodeCount: fixture.cards.length, ...dates },
+    board: {
+      id: canvasId,
+      projectId,
+      title: "Editor",
+      nodeCount: fixture.cards.length,
+      runningCount: 0,
+      ...dates,
+    },
     revision: 1,
     edges: [],
     nodes: fixture.cards.map(([kind, text], index) => ({

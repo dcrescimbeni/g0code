@@ -22,6 +22,8 @@ export interface PersistedUiState {
   projectExpandedById?: Record<string, boolean>;
   projectOrder?: string[];
   threadLastVisitedAtById?: Record<string, string>;
+  canvasBoardSeenAtByKey?: Record<string, string>;
+  canvasNodeSeenAtByKey?: Record<string, string>;
   collapsedProjectCwds?: string[];
   expandedProjectCwds?: string[];
   projectOrderCwds?: string[];
@@ -39,6 +41,8 @@ export interface UiProjectState {
 
 export interface UiThreadState {
   threadLastVisitedAtById: Record<string, string>;
+  canvasBoardSeenAtByKey: Record<string, string>;
+  canvasNodeSeenAtByKey: Record<string, string>;
 }
 
 export interface UiEndpointState {
@@ -57,6 +61,8 @@ const initialState: UiState = {
   projectOrder: [],
   sidebarProjectScopeKeys: [],
   threadLastVisitedAtById: {},
+  canvasBoardSeenAtByKey: {},
+  canvasNodeSeenAtByKey: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
 };
@@ -140,6 +146,8 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     projectExpandedById,
     projectOrder,
     threadLastVisitedAtById: sanitizeTimestampRecord(parsed.threadLastVisitedAtById),
+    canvasBoardSeenAtByKey: sanitizeTimestampRecord(parsed.canvasBoardSeenAtByKey),
+    canvasNodeSeenAtByKey: sanitizeTimestampRecord(parsed.canvasNodeSeenAtByKey),
     defaultAdvertisedEndpointKey: sanitizeOptionalKey(parsed.defaultAdvertisedEndpointKey),
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
@@ -191,6 +199,8 @@ export function persistState(state: UiState): boolean {
         projectExpandedById: state.projectExpandedById,
         projectOrder: state.projectOrder,
         threadLastVisitedAtById: state.threadLastVisitedAtById,
+        canvasBoardSeenAtByKey: state.canvasBoardSeenAtByKey,
+        canvasNodeSeenAtByKey: state.canvasNodeSeenAtByKey,
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         // Older clients read only this field.
@@ -358,6 +368,11 @@ export function reorderProjects(
 }
 
 interface UiStateStore extends UiState {
+  markCanvasBoardSeen: (key: string, seenAt: string) => void;
+  setCanvasBoardSeenAt: (key: string, seenAt: string) => void;
+  markCanvasNodeSeen: (key: string, seenAt: string) => void;
+  setCanvasNodeSeenAt: (key: string, seenAt: string) => void;
+  markCanvasNodesSeen: (entries: ReadonlyArray<readonly [string, string]>) => void;
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
@@ -369,32 +384,56 @@ interface UiStateStore extends UiState {
 
 // Keep only the latest local edit per key until a successful write. Other tabs
 // can change the stored snapshot at any point during the debounce.
-const pendingVisits = new Map<string, "visit" | "unread">();
+const pendingVisits = {
+  threadLastVisitedAtById: new Map<string, "visit" | "unread">(),
+  canvasBoardSeenAtByKey: new Map<string, "visit" | "unread">(),
+  canvasNodeSeenAtByKey: new Map<string, "visit" | "unread">(),
+};
+
+function updateCanvasSeen(
+  field: "canvasBoardSeenAtByKey" | "canvasNodeSeenAtByKey",
+  entries: ReadonlyArray<readonly [string, string]>,
+  exact = false,
+) {
+  return (state: UiState) => {
+    let next: Record<string, string> | undefined;
+    for (const [key, seenAt] of entries) {
+      const previous = (next ?? state[field])[key];
+      if (exact ? previous === seenAt : !advancesVisit(previous, seenAt)) continue;
+      next ??= { ...state[field] };
+      next[key] = seenAt;
+      pendingVisits[field].set(key, exact ? "unread" : "visit");
+    }
+    return next ? { ...state, [field]: next } : state;
+  };
+}
 let pendingPreferences: Partial<UiState> = {};
 
 const debouncedPersistState = new Debouncer(
   (state: UiState) => {
     const latest = readPersistedState();
     if (!latest) return;
-    const threadLastVisitedAtById = { ...latest.threadLastVisitedAtById };
-    for (const [threadId, action] of pendingVisits) {
-      const visitedAt = state.threadLastVisitedAtById[threadId]!;
-      if (action === "unread" || advancesVisit(threadLastVisitedAtById[threadId], visitedAt)) {
-        threadLastVisitedAtById[threadId] = visitedAt;
-      }
-    }
     const merged = {
       ...latest,
       ...pendingPreferences,
-      threadLastVisitedAtById,
       projectExpandedById: {
         ...latest.projectExpandedById,
         ...pendingPreferences.projectExpandedById,
       },
     };
+    for (const field of Object.keys(pendingVisits) as Array<keyof typeof pendingVisits>) {
+      if (!pendingVisits[field].size) continue;
+      merged[field] = { ...latest[field] };
+      for (const [key, action] of pendingVisits[field]) {
+        const visitedAt = state[field][key]!;
+        if (action === "unread" || advancesVisit(latest[field][key], visitedAt)) {
+          merged[field][key] = visitedAt;
+        }
+      }
+    }
     if (persistState(merged)) {
       pendingPreferences = {};
-      pendingVisits.clear();
+      for (const visits of Object.values(pendingVisits)) visits.clear();
     }
   },
   { wait: 500 },
@@ -402,16 +441,25 @@ const debouncedPersistState = new Debouncer(
 
 export const useUiStateStore = create<UiStateStore>((set) => ({
   ...(readPersistedState() ?? initialState),
+  markCanvasBoardSeen: (key, seenAt) =>
+    set(updateCanvasSeen("canvasBoardSeenAtByKey", [[key, seenAt]])),
+  setCanvasBoardSeenAt: (key, seenAt) =>
+    set(updateCanvasSeen("canvasBoardSeenAtByKey", [[key, seenAt]], true)),
+  markCanvasNodeSeen: (key, seenAt) =>
+    set(updateCanvasSeen("canvasNodeSeenAtByKey", [[key, seenAt]])),
+  setCanvasNodeSeenAt: (key, seenAt) =>
+    set(updateCanvasSeen("canvasNodeSeenAtByKey", [[key, seenAt]], true)),
+  markCanvasNodesSeen: (entries) => set(updateCanvasSeen("canvasNodeSeenAtByKey", entries)),
   markThreadVisited: (threadId, visitedAt) =>
     set((state) => {
       const next = markThreadVisited(state, threadId, visitedAt);
-      if (next !== state) pendingVisits.set(threadId, "visit");
+      if (next !== state) pendingVisits.threadLastVisitedAtById.set(threadId, "visit");
       return next;
     }),
   markThreadUnread: (threadId, latestTurnCompletedAt) =>
     set((state) => {
       const next = markThreadUnread(state, threadId, latestTurnCompletedAt);
-      if (next !== state) pendingVisits.set(threadId, "unread");
+      if (next !== state) pendingVisits.threadLastVisitedAtById.set(threadId, "unread");
       return next;
     }),
   setDefaultAdvertisedEndpointKey: (key) =>

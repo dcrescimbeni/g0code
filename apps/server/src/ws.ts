@@ -3621,6 +3621,7 @@ const layerWsRpc = (
           [WS_METHODS.canvasImportSession]: canvas.importSession,
           [WS_METHODS.canvasList]: canvas.list,
           [WS_METHODS.canvasGet]: canvas.get,
+          [WS_METHODS.canvasSubscribeList]: canvas.subscribeList,
           [WS_METHODS.canvasSubscribe]: canvas.subscribe,
           [WS_METHODS.canvasCreate]: canvas.create,
           [WS_METHODS.canvasRename]: canvas.rename,

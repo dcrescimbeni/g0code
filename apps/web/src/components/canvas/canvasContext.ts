@@ -36,6 +36,9 @@ export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 export const CanvasContext = createContext<{
   briefCount: number;
   panelTargetId: CanvasNodeId | undefined;
+  unreadNodeIds: ReadonlySet<CanvasNodeId>;
+  markCardRead: (id: CanvasNodeId) => void;
+  markCardUnread: (id: CanvasNodeId) => void;
   activateCard: (id: CanvasNodeId) => void;
   openPanel: (
     kind: "browser" | "diff" | "file",

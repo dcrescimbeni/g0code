@@ -35,6 +35,8 @@ import {
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { CanvasActivityDot, CanvasBoardIndicator, useCanvasActivity } from "./CanvasActivity";
+import { canvasBoardKey } from "./canvasUnread";
 import { CanvasTitleInput } from "./CanvasTitleInput";
 import { Input } from "~/components/ui/input";
 import {
@@ -201,11 +203,15 @@ function CanvasThreadTreeBranch({
                     <Spinner size="xs" aria-label={gt`Running`} />
                   </span>
                 )}
-                {item.status === "failed" && (
+                {item.status === "failed" && item.isUnread ? (
                   <AlertCircleIcon
                     className="size-3 shrink-0 text-destructive"
                     aria-label={gt`Failed`}
                   />
+                ) : (
+                  (item.isUnread || (!isNodeExpanded && item.hasUnreadDescendant)) && (
+                    <CanvasActivityDot tone="success" />
+                  )
                 )}
               </button>
               {onTogglePin && (
@@ -243,6 +249,9 @@ export function CanvasSidebar({
   threads,
   looseCards,
   runningNodes,
+  unreadNodeIds,
+  unreadFailedNodeIds,
+  onMarkAllRead,
   open,
   section,
   selectedThreadId,
@@ -274,6 +283,9 @@ export function CanvasSidebar({
   snapshot: CanvasSnapshot;
   threads: readonly CanvasThread[];
   onTogglePin: TogglePin;
+  unreadNodeIds: ReadonlySet<CanvasNodeId>;
+  unreadFailedNodeIds: ReadonlySet<CanvasNodeId>;
+  onMarkAllRead: () => void;
   runningNodes: ReadonlySet<CanvasNodeId>;
   looseCards: readonly CanvasNode[];
   open: boolean;
@@ -304,6 +316,7 @@ export function CanvasSidebar({
   const navigate = useNavigate();
   const { createCanvas, creating } = useCreateCanvas();
   const canCreateCanvas = useAtomValue(canvasEnvironment.create.permissionAtom(environmentId));
+  const activity = useCanvasActivity(gt`All canvases`, canvasBoardKey(environmentId, board.id));
   const boardsResult = useAtomValue(canvasEnvironment.list({ environmentId, input: {} }));
   const otherBoards = (AsyncResult.getOrElse(boardsResult, () => null)?.boards ?? [])
     .filter((entry) => entry.id !== board.id)
@@ -312,7 +325,7 @@ export function CanvasSidebar({
   const [editingThread, setEditingThread] = useState<CanvasNodeId>();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "running">("all");
+  const [filter, setFilter] = useState<"all" | "running" | "unread">("all");
   const [expandedThreads, setExpandedThreads] = useState<ReadonlySet<CanvasNodeId>>(
     () => new Set(threads[0] ? [threads[0].id] : []),
   );
@@ -320,10 +333,14 @@ export function CanvasSidebar({
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [looseOpen, setLooseOpen] = useState(true);
 
+  const unreadThreadCount = threads.filter((thread) => thread.unreadCount > 0).length;
+
   const runningThreadCount = threads.filter((thread) => thread.status === "running").length;
+  const showFilters = runningThreadCount > 0 || unreadThreadCount > 0 || filter !== "all";
   const normalizedQuery = query.trim().toLowerCase();
 
   const visibleThreads = threads.filter((thread) => {
+    if (filter === "unread" && !thread.unreadCount) return false;
     if (filter === "running" && thread.status !== "running") return false;
     if (!normalizedQuery) return true;
     if (thread.title.toLowerCase().includes(normalizedQuery)) return true;
@@ -341,12 +358,18 @@ export function CanvasSidebar({
     runningNodes.has(card.id) ||
     card.runStatus === "running" ||
     threadsByAnchor.get(card.id)?.status === "running";
+  const isUnread = (card: CanvasNode) =>
+    unreadNodeIds.has(card.id) || !!threadsByAnchor.get(card.id)?.unreadCount;
   const pinnedCards = snapshot.nodes.filter((card) => card.pinnedAt && !card.collapsed);
   const pinnedIds = new Set(pinnedCards.map((card) => card.id));
   const visiblePins = pinnedCards
-    .filter((card) => matchesQuery(card) && (filter === "all" || isRunning(card)))
+    .filter(
+      (card) =>
+        matchesQuery(card) &&
+        (filter === "all" || (filter === "running" ? isRunning(card) : isUnread(card))),
+    )
     .sort((a, b) => b.pinnedAt!.localeCompare(a.pinnedAt!) || a.id.localeCompare(b.id));
-  const visibleLooseCards = looseCards.filter(matchesQuery);
+  const visibleLooseCards = filter === "unread" ? [] : looseCards.filter(matchesQuery);
 
   const renderCardSection = (cards: readonly CanvasNode[], isPinnedSection: boolean) => {
     if (!cards.length) return null;
@@ -396,6 +419,16 @@ export function CanvasSidebar({
                   >
                     {isRunning(card) ? (
                       <Spinner size="xs" aria-label={gt`Running`} />
+                    ) : isUnread(card) ? (
+                      unreadFailedNodeIds.has(card.id) ||
+                      threadsByAnchor.get(card.id)?.hasUnreadFailure ? (
+                        <AlertCircleIcon
+                          className="size-3 text-destructive"
+                          aria-label={gt`Failed`}
+                        />
+                      ) : (
+                        <CanvasActivityDot tone="success" />
+                      )
                     ) : (
                       <CardKindIcon kind={card.kind} />
                     )}
@@ -491,6 +524,7 @@ export function CanvasSidebar({
                     >
                       <LayoutGridIcon />
                       <span className="min-w-0 flex-1 truncate">{other.title}</span>
+                      <CanvasBoardIndicator environmentId={environmentId} board={other} />
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {other.nodeCount}
                       </span>
@@ -534,20 +568,35 @@ export function CanvasSidebar({
         )}
       >
         <SharedTooltipTrigger
-          label={gt`All canvases`}
+          label={activity.tooltip}
           side="bottom"
           render={
             <Button
               size="icon-sm"
               variant="ghost-muted"
-              aria-label={gt`All canvases`}
+              aria-label={activity.tooltip}
               render={<Link to="/canvases" />}
             />
           }
         >
-          <LayoutGridIcon />
+          <span className="relative inline-flex">
+            <LayoutGridIcon className="size-4" />
+            <CanvasActivityDot
+              tone={activity.tone}
+              className="absolute -right-1 -top-1 ring-2 ring-card"
+            />
+          </span>
         </SharedTooltipTrigger>
         {renderTitleMenu(true)}
+        {unreadThreadCount > 0 && (
+          <span
+            className="flex items-center gap-1 rounded-md bg-success/15 px-1.5 py-0.5 text-2xs font-medium text-success-foreground tabular-nums"
+            aria-label={gt`${{ count: unreadThreadCount }} unread`}
+          >
+            <CanvasActivityDot tone="success" />
+            {unreadThreadCount}
+          </span>
+        )}
         {runningThreadCount > 0 && (
           <span
             className="flex items-center gap-1 rounded-md bg-info/15 px-1.5 py-0.5 text-2xs font-medium text-info-foreground tabular-nums"
@@ -586,18 +635,24 @@ export function CanvasSidebar({
     >
       <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-2">
         <SharedTooltipTrigger
-          label={gt`All canvases`}
+          label={activity.tooltip}
           side="bottom"
           render={
             <Button
               size="icon-sm"
               variant="ghost-muted"
-              aria-label={gt`All canvases`}
+              aria-label={activity.tooltip}
               render={<Link to="/canvases" />}
             />
           }
         >
-          <LayoutGridIcon />
+          <span className="relative inline-flex">
+            <LayoutGridIcon className="size-4" />
+            <CanvasActivityDot
+              tone={activity.tone}
+              className="absolute -right-1 -top-1 ring-2 ring-card"
+            />
+          </span>
         </SharedTooltipTrigger>
 
         {renderTitleMenu(false)}
@@ -638,9 +693,16 @@ export function CanvasSidebar({
             <span className="truncate">
               <T>Threads</T>
             </span>
-            {runningThreadCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs leading-3.5 font-semibold text-info-foreground tabular-nums">
-                {runningThreadCount}
+            {(runningThreadCount > 0 || unreadThreadCount > 0) && (
+              <span
+                className={cn(
+                  "absolute top-0.5 right-0.5 flex min-w-3.5 items-center justify-center rounded-full px-1 text-3xs leading-3.5 font-semibold tabular-nums",
+                  runningThreadCount
+                    ? "bg-info text-info-foreground"
+                    : "bg-success text-success-foreground",
+                )}
+              >
+                {runningThreadCount || unreadThreadCount}
               </span>
             )}
           </button>
@@ -737,7 +799,7 @@ export function CanvasSidebar({
                 </div>
               </div>
 
-              {(searchOpen || runningThreadCount > 0 || filter === "running") && (
+              {(searchOpen || showFilters) && (
                 <div className="shrink-0 space-y-1.5 border-b border-border/70 px-2.5 pb-2">
                   {searchOpen && (
                     <Input
@@ -756,8 +818,8 @@ export function CanvasSidebar({
                       }}
                     />
                   )}
-                  {(runningThreadCount > 0 || filter === "running") && (
-                    <div className="flex items-center gap-1">
+                  {showFilters && (
+                    <div className="flex flex-wrap items-center gap-1">
                       <button
                         type="button"
                         aria-pressed={filter === "all"}
@@ -771,23 +833,47 @@ export function CanvasSidebar({
                       >
                         <T>All</T>
                       </button>
-                      <button
-                        type="button"
-                        aria-pressed={filter === "running"}
-                        onClick={() => setFilter("running")}
-                        className={cn(
-                          "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                          filter === "running"
-                            ? "bg-info/15 text-info-foreground"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                        )}
-                      >
-                        <span className="inline-flex shrink-0 text-info" aria-hidden="true">
-                          <Spinner size="xs" aria-hidden="true" role="presentation" />
-                        </span>
-                        <T>Running</T>
-                        <span className="tabular-nums">{runningThreadCount}</span>
-                      </button>
+                      {(runningThreadCount > 0 || filter === "running") && (
+                        <button
+                          type="button"
+                          aria-pressed={filter === "running"}
+                          onClick={() => setFilter("running")}
+                          className={cn(
+                            "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
+                            filter === "running"
+                              ? "bg-info/15 text-info-foreground"
+                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                          )}
+                        >
+                          <span className="inline-flex shrink-0 text-info" aria-hidden="true">
+                            <Spinner size="xs" aria-hidden="true" role="presentation" />
+                          </span>
+                          <T>Running</T>
+                          <span className="tabular-nums">{runningThreadCount}</span>
+                        </button>
+                      )}
+                      {(unreadThreadCount > 0 || filter === "unread") && (
+                        <button
+                          type="button"
+                          aria-pressed={filter === "unread"}
+                          onClick={() => setFilter("unread")}
+                          className={cn(
+                            "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
+                            filter === "unread"
+                              ? "bg-success/15 text-success-foreground"
+                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                          )}
+                        >
+                          <CanvasActivityDot tone="success" />
+                          <T>Unread</T>
+                          <span className="tabular-nums">{unreadThreadCount}</span>
+                        </button>
+                      )}
+                      {unreadNodeIds.size > 0 && (
+                        <Button size="xs" variant="ghost-muted" onClick={onMarkAllRead}>
+                          <T>Mark all read</T>
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -889,6 +975,14 @@ export function CanvasSidebar({
                                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
                                     {title}
                                   </span>
+                                  {thread.hasUnreadFailure ? (
+                                    <AlertCircleIcon
+                                      className="size-3.5 shrink-0 text-destructive"
+                                      aria-label={gt`Failed`}
+                                    />
+                                  ) : (
+                                    thread.unreadCount > 0 && <CanvasActivityDot tone="success" />
+                                  )}
                                   {thread.status === "running" ? (
                                     <span
                                       className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums"
@@ -897,14 +991,6 @@ export function CanvasSidebar({
                                       <span className="inline-flex text-info" aria-hidden="true">
                                         <Spinner size="xs" aria-hidden="true" role="presentation" />
                                       </span>
-                                      {thread.cardCount}
-                                    </span>
-                                  ) : thread.status === "failed" ? (
-                                    <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums">
-                                      <AlertCircleIcon
-                                        className="size-3.5 shrink-0 text-destructive"
-                                        aria-label={gt`Failed`}
-                                      />
                                       {thread.cardCount}
                                     </span>
                                   ) : (

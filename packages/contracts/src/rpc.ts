@@ -23,6 +23,7 @@ import {
   CanvasSaveGraphInput,
   CanvasDelta,
   CanvasSnapshot,
+  CanvasBoardListEvent,
   CanvasStreamEvent,
   CanvasSubscribeInput,
 } from "./canvas.ts";
@@ -728,6 +729,7 @@ export const WS_METHODS = {
   canvasImportSession: "canvas.importSession",
   canvasList: "canvas.list",
   canvasGet: "canvas.get",
+  canvasSubscribeList: "canvas.v2.subscribeList",
   canvasSubscribe: "canvas.v2.subscribe",
   canvasCreate: "canvas.create",
   canvasRename: "canvas.rename",
@@ -2813,6 +2815,13 @@ const WsCanvasGetRpc = Rpc.make(WS_METHODS.canvasGet, {
   error: CanvasRpcError,
 });
 
+const WsCanvasSubscribeListRpc = Rpc.make(WS_METHODS.canvasSubscribeList, {
+  payload: CanvasListInput,
+  success: CanvasBoardListEvent,
+  error: CanvasRpcError,
+  stream: true,
+});
+
 const WsCanvasSubscribeRpc = Rpc.make(WS_METHODS.canvasSubscribe, {
   payload: CanvasSubscribeInput,
   success: CanvasStreamEvent,
@@ -2885,6 +2894,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsCanvasImportSessionRpc,
   WsCanvasListRpc,
   WsCanvasGetRpc,
+  WsCanvasSubscribeListRpc,
   WsCanvasSubscribeRpc,
   WsCanvasCreateRpc,
   WsCanvasRenameRpc,

@@ -4,13 +4,14 @@ import {
   type CanvasDelta,
   type CanvasStreamEvent,
   type CanvasSubscribeInput,
-  type EnvironmentId,
+  type CanvasBoard,
+  type CanvasBoardListEvent,
+  type CanvasListInput,
 } from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Schedule from "effect/Schedule";
 import { subscribe } from "../rpc/client.ts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -20,6 +21,17 @@ import {
 } from "./runtime.ts";
 
 const compareIds = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
+
+export function applyCanvasBoardListEvent(
+  boards: readonly CanvasBoard[],
+  event: CanvasBoardListEvent,
+): readonly CanvasBoard[] {
+  if (event.type === "snapshot") return event.boards;
+  if (event.type === "deleted") return boards.filter(({ id }) => id !== event.canvasId);
+  return [...boards.filter(({ id }) => id !== event.board.id), event.board].sort(
+    (a, b) => compareIds(b.updatedAt, a.updatedAt) || compareIds(a.id, b.id),
+  );
+}
 
 /** A gap needs a fresh snapshot. Repeated deliveries can come from a save acknowledgement. */
 export function applyCanvasDelta(
@@ -101,15 +113,6 @@ function subscribeBoard(input: CanvasSubscribeInput) {
 export function createCanvasEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
-  const revision = Atom.family((_environmentId: EnvironmentId) => Atom.make(0));
-  const refresh = (
-    { environmentId }: { readonly environmentId: EnvironmentId },
-    registry: AtomRegistry.AtomRegistry,
-  ) => Effect.sync(() => registry.update(revision(environmentId), (value) => value + 1));
-
-  const refreshTrigger = ({ environmentId }: { readonly environmentId: EnvironmentId }) =>
-    revision(environmentId);
-
   return {
     listSessions: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:canvas:list-sessions",
@@ -119,59 +122,40 @@ export function createCanvasEnvironmentAtoms<R, E>(
       label: "environment-data:canvas:import-session",
       tag: WS_METHODS.canvasImportSession,
     }),
-    list: createEnvironmentRpcQueryAtomFamily(runtime, {
+    list: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:canvas:list",
-      tag: WS_METHODS.canvasList,
-      staleTimeMs: 0,
-      refreshTrigger,
+      subscribe: (input: CanvasListInput) =>
+        subscribe(WS_METHODS.canvasSubscribeList, input).pipe(
+          Stream.scan((): readonly CanvasBoard[] => [], applyCanvasBoardListEvent),
+          Stream.drop(1),
+          Stream.map((boards) => ({ boards })),
+        ),
     }),
     board: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:canvas:board",
-      subscribe: (input: CanvasSubscribeInput, environmentId) => {
-        let previous: CanvasSnapshot["board"] | undefined;
-        return subscribeBoard(input).pipe(
-          Stream.tap((event) => {
-            const board = event.type === "snapshot" ? event.snapshot.board : undefined;
-            const changed =
-              board?.title !== previous?.title || board?.nodeCount !== previous?.nodeCount;
-            previous = board;
-            return changed || !board
-              ? Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
-                  refresh({ environmentId }, registry),
-                )
-              : Effect.void;
-          }),
-        );
-      },
+      subscribe: subscribeBoard,
       completeWhen: (event) => event.type === "deleted",
     }),
     get: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:canvas:get",
       tag: WS_METHODS.canvasGet,
-      refreshTrigger,
+      staleTimeMs: 0,
     }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:create",
       tag: WS_METHODS.canvasCreate,
-      onSuccess: refresh,
     }),
     rename: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:rename",
       tag: WS_METHODS.canvasRename,
-      onSuccess: refresh,
     }),
     remove: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:remove",
       tag: WS_METHODS.canvasDelete,
-      onSuccess: refresh,
     }),
     saveGraph: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:save-graph",
       tag: WS_METHODS.canvasSaveGraph,
-      onSuccess: (target, registry) =>
-        target.input.createNodes?.length || target.input.deleteNodeIds?.length
-          ? refresh(target, registry)
-          : Effect.void,
     }),
     updateBrief: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:update-brief",

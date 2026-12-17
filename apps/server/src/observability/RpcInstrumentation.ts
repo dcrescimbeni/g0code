@@ -40,6 +40,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.canvasImportSession]: "canvas",
   [WS_METHODS.canvasList]: "canvas",
   [WS_METHODS.canvasGet]: "canvas",
+  [WS_METHODS.canvasSubscribeList]: "canvas",
   [WS_METHODS.canvasSubscribe]: "canvas",
   [WS_METHODS.canvasCreate]: "canvas",
   [WS_METHODS.canvasRename]: "canvas",

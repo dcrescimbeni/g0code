@@ -10,6 +10,8 @@ export type CanvasThreadItem = {
   readonly isTucked: boolean;
   readonly hostNodeId?: CanvasNodeId;
   readonly status: CanvasThreadStatus;
+  readonly isUnread: boolean;
+  readonly hasUnreadDescendant: boolean;
   readonly hasRunningDescendant: boolean;
   readonly label: string;
   readonly children: readonly CanvasThreadItem[];
@@ -22,6 +24,8 @@ export type CanvasThread = {
   readonly status: CanvasThreadStatus;
   readonly nodeIds: readonly CanvasNodeId[];
   readonly cardCount: number;
+  readonly unreadCount: number;
+  readonly hasUnreadFailure: boolean;
   readonly runningCount: number;
   readonly rootItems: readonly CanvasThreadItem[];
   readonly items: readonly CanvasThreadItem[];
@@ -131,6 +135,7 @@ export function deriveCanvasThreads(
   nodes: readonly CanvasNode[],
   edges: readonly CanvasEdge[],
   runningNodes: ReadonlySet<CanvasNodeId>,
+  unreadNodes: ReadonlySet<CanvasNodeId> = new Set(),
 ): {
   readonly threads: readonly CanvasThread[];
   readonly looseCards: readonly CanvasNode[];
@@ -237,11 +242,17 @@ export function deriveCanvasThreads(
         threadIdByNodeId.set(node.id, anchor.id);
       }
 
+      let unreadCount = 0;
+      let hasUnreadFailure = false;
       let runningCount = 0;
       let hasFailed = false;
       let hasCompleted = false;
       for (const node of allNodes) {
         const status = canvasNodeStatus(node, runningNodes);
+        if (unreadNodes.has(node.id)) {
+          unreadCount++;
+          if (node.runStatus === "failed") hasUnreadFailure = true;
+        }
         if (status === "running") runningCount += 1;
         else if (status === "failed") hasFailed = true;
         else if (status === "done" || node.kind === "response" || node.kind === "diff") {
@@ -264,6 +275,8 @@ export function deriveCanvasThreads(
           isTucked: true,
           hostNodeId: hostId,
           status: canvasNodeStatus(tucked, runningNodes),
+          isUnread: unreadNodes.has(tucked.id),
+          hasUnreadDescendant: false,
           hasRunningDescendant: false,
           label: canvasNodeLabel(tucked),
           children: [],
@@ -277,7 +290,11 @@ export function deriveCanvasThreads(
           depth,
           isContextInput: true,
           isTucked: false,
+          isUnread: unreadNodes.has(inputNode.id),
           status: canvasNodeStatus(inputNode, runningNodes),
+          hasUnreadDescendant: children.some(
+            (child) => child.isUnread || child.hasUnreadDescendant,
+          ),
           hasRunningDescendant: children.some(
             (child) => child.status === "running" || child.hasRunningDescendant,
           ),
@@ -381,7 +398,11 @@ export function deriveCanvasThreads(
           depth,
           isContextInput: false,
           isTucked: false,
+          isUnread: unreadNodes.has(node.id),
           status: canvasNodeStatus(node, runningNodes),
+          hasUnreadDescendant: children.some(
+            (child) => child.isUnread || child.hasUnreadDescendant,
+          ),
           hasRunningDescendant: children.some(
             (child) => child.status === "running" || child.hasRunningDescendant,
           ),
@@ -414,6 +435,9 @@ export function deriveCanvasThreads(
         return {
           ...first.item,
           children,
+          hasUnreadDescendant: children.some(
+            (child) => child.isUnread || child.hasUnreadDescendant,
+          ),
           hasRunningDescendant: children.some(
             (child) => child.status === "running" || child.hasRunningDescendant,
           ),
@@ -458,6 +482,8 @@ export function deriveCanvasThreads(
         nodeIds: component.map((node) => node.id),
         cardCount: component.length,
         runningCount,
+        unreadCount,
+        hasUnreadFailure,
         rootItems,
         items,
       };

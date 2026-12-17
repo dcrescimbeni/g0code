@@ -7,7 +7,7 @@ import {
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { useGT } from "gt-react";
-import { ArrowRightToLineIcon, XIcon } from "lucide-react";
+import { ArrowRightToLineIcon, MailIcon, MailOpenIcon, XIcon } from "lucide-react";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
 import { MessageCopyButton } from "~/components/chat/MessageCopyButton";
@@ -45,7 +45,7 @@ export function CanvasCard({
   nodeId,
   kind,
   selected,
-  running = false,
+  running: runningProp = false,
   explicitHeight = false,
   input = false,
   contextSource = false,
@@ -74,6 +74,9 @@ export function CanvasCard({
   const updateNodeInternals = useUpdateNodeInternals();
   const {
     activateCard,
+    unreadNodeIds,
+    markCardRead,
+    markCardUnread,
     canEdit,
     deleteNode,
     togglePin,
@@ -85,6 +88,15 @@ export function CanvasCard({
     onNodeResizeEnd,
     resetNodeHeight,
   } = useCanvas();
+  const card = nodesById.get(nodeId);
+  const running = runningProp || card?.runStatus === "running";
+  const isUnread = unreadNodeIds.has(nodeId);
+  const isFailed = card?.runStatus === "failed";
+  const toggleLabel = isUnread ? gt`Mark as read` : gt`Mark as unread`;
+  const activate = (event: { target: EventTarget }) => {
+    if (event.target instanceof Element && event.target.closest("[data-canvas-skip-read]")) return;
+    activateCard(nodeId);
+  };
   const hasHiddenCards =
     nodesById.get(nodeId)?.zettelChildNodeIds?.length || tuckedPromptsById.has(nodeId);
   const limits = CARD_SIZE_LIMITS[kind];
@@ -110,13 +122,14 @@ export function CanvasCard({
 
   return (
     <article
-      onPointerDownCapture={() => activateCard(nodeId)}
-      onFocusCapture={() => activateCard(nodeId)}
+      onPointerDownCapture={activate}
+      onFocusCapture={activate}
       data-selected={selected || undefined}
       data-running={running || undefined}
       onDoubleClick={handleDoubleClick}
       className={cn(
         "group/canvas-card rounded-xl border border-border bg-card text-card-foreground shadow-md data-selected:border-primary",
+        !running && isUnread && (isFailed ? "border-destructive/55" : "border-success/55"),
         !running && "data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
         running && "border-2 border-dashed",
         running && !selected && "border-info/50 dark:border-info-foreground/45",
@@ -204,7 +217,13 @@ export function CanvasCard({
         data-canvas-card-header
         className={cn(
           "flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b border-border px-3 py-1",
-          running ? "bg-info/10 dark:bg-info/12" : "bg-muted/35",
+          running
+            ? "bg-info/10 dark:bg-info/12"
+            : isUnread
+              ? isFailed
+                ? "bg-destructive/10"
+                : "bg-success/10"
+              : "bg-muted/35",
         )}
       >
         <div className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</div>
@@ -212,7 +231,43 @@ export function CanvasCard({
           // oxlint-disable-next-line shadcn/no-unknown-classes -- React Flow must ignore pointer gestures on header actions.
           className="nodrag flex shrink-0 items-center gap-1"
         >
+          {!running && isUnread && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-2xs font-medium",
+                isFailed ? "text-destructive" : "text-success-foreground",
+              )}
+            >
+              <span
+                className={cn("size-2 rounded-full", isFailed ? "bg-destructive" : "bg-success")}
+              />
+              {isFailed ? gt`Failed` : gt`Done`}
+            </span>
+          )}
           {actions}
+          {!running && card?.runCompletedAt && (
+            <span className="inline-flex opacity-0 group-hover/canvas-card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+              <SharedTooltipTrigger
+                label={toggleLabel}
+                render={
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    data-canvas-skip-read=""
+                    aria-label={toggleLabel}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isUnread) markCardRead(nodeId);
+                      else markCardUnread(nodeId);
+                    }}
+                  />
+                }
+              >
+                {isUnread ? <MailOpenIcon /> : <MailIcon />}
+              </SharedTooltipTrigger>
+            </span>
+          )}
           {canEdit && (
             <CanvasPinButton
               nodeId={nodeId}

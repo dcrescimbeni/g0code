@@ -45,6 +45,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -1295,6 +1296,47 @@ describe("CanvasOrchestrationService", () => {
     },
   );
 
+  it.effect("streams board summary changes without broadcasting layout or content edits", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const other = yield* service.create({ projectId: ProjectId.make("other") });
+      const events = yield* service
+        .subscribeList({ projectId })
+        .pipe(Stream.toQueue({ capacity: "unbounded" }));
+      expect(yield* Queue.take(events)).toEqual({ type: "snapshot", boards: [] });
+      yield* service.rename({ canvasId: other.board.id, title: "Unrelated" });
+      const { board } = yield* service.create({ projectId, title: "Ideas" });
+      const canvasId = board.id;
+      expect(yield* Queue.take(events)).toEqual({ type: "upsert", board });
+      const prompt = card(canvasId, "prompt", "First");
+      const added = yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+      expect(yield* Queue.take(events)).toEqual({ type: "upsert", board: added.board });
+      yield* service.saveGraph({ canvasId, layout: [{ id: prompt.id, width: 480 }] });
+      yield* service.saveGraph({ canvasId, viewport: { x: 10, y: 20, zoom: 1 } });
+      yield* service.saveGraph({
+        canvasId,
+        edit: { type: "prompt", id: prompt.id, promptText: "Revised" },
+      });
+      fixture.replies.push({ markdown: "Done" });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: prompt.id, modelSelection });
+      expect(yield* Queue.take(events)).toMatchObject({
+        type: "upsert",
+        board: { runningCount: 1 },
+      });
+      const done = yield* settle(service, run);
+      const response = done.nodes.find(({ id }) => id === run.targetNodeId)!;
+      expect(response.runCompletedAt).toBe(response.updatedAt);
+      expect(done.board).toMatchObject({ runningCount: 0, lastRunCompletedAt: response.updatedAt });
+      expect(done.board.lastRunFailedAt).toBeUndefined();
+      expect(yield* Queue.take(events)).toEqual({ type: "upsert", board: done.board });
+      const renamed = yield* service.rename({ canvasId, title: "Finished" });
+      expect(yield* Queue.take(events)).toEqual({ type: "upsert", board: renamed });
+      yield* service.remove({ canvasId });
+      expect(yield* Queue.take(events)).toEqual({ type: "deleted", canvasId });
+    }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+  });
+
   it.effect("persists graph state, revisions, rename, and cascading deletion", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {
@@ -2335,6 +2377,8 @@ describe("CanvasOrchestrationService", () => {
       expect(done.nodes.find(({ id }) => id === run.targetNodeId)).toMatchObject({
         ...resized,
         kind: "image",
+        runStatus: "completed",
+        runCompletedAt: expect.any(String),
       });
     }).pipe(Effect.scoped, Effect.provide(fixture.layer));
   });
@@ -2426,7 +2470,12 @@ describe("CanvasOrchestrationService", () => {
         markdown,
         runStatus: "failed",
         runError: "image_generation_failed",
+        runCompletedAt: expect.any(String),
       });
+      expect(result.board.lastRunFailedAt).toBe(
+        result.nodes.find(({ id }) => id === started.targetNodeId)?.runCompletedAt,
+      );
+      expect(result.board.lastRunCompletedAt).toBe(result.board.lastRunFailedAt);
       expect(result.edges[0]?.toolSummary?.status).toBe("failed");
     }).pipe(Effect.provide(fixture.layer));
   });
@@ -2676,6 +2725,10 @@ describe("CanvasOrchestrationService", () => {
           markdown: "Partial plan so far...",
           runStatus: "interrupted",
         });
+        expect(
+          settled.nodes.find((node) => node.id === started.targetNodeId)?.runCompletedAt,
+        ).toBeUndefined();
+        expect(settled.board.lastRunCompletedAt).toBeUndefined();
         expect(settled.edges.find((edge) => edge.id === started.edgeId)?.toolSummary?.status).toBe(
           "interrupted",
         );

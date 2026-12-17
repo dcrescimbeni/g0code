@@ -18,6 +18,8 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     threadLastVisitedAtById: {},
+    canvasBoardSeenAtByKey: {},
+    canvasNodeSeenAtByKey: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
     ...overrides,
@@ -80,6 +82,8 @@ describe("parsePersistedState", () => {
     });
 
     expect(parsed).toEqual({
+      canvasBoardSeenAtByKey: {},
+      canvasNodeSeenAtByKey: {},
       projectExpandedById: {
         logical: false,
       },
@@ -136,6 +140,14 @@ describe("uiStateStore persistence", () => {
     const earlier = "2026-02-25T12:30:00.000Z";
     const later = "2026-02-25T12:35:00.000Z";
     local.setProjectExpanded("local", false);
+    local.markCanvasBoardSeen("board", later);
+    local.markCanvasBoardSeen("board", earlier);
+    local.markCanvasNodesSeen([
+      ["a", later],
+      ["b", later],
+    ]);
+    local.markCanvasNodeSeen("a", earlier);
+    local.setCanvasNodeSeenAt("b", earlier);
     local.markThreadVisited("local", earlier);
     local.markThreadVisited("shared", earlier);
     local.markThreadUnread("unread", earlier);
@@ -151,6 +163,8 @@ describe("uiStateStore persistence", () => {
 
     expect(JSON.parse(localStorageStub.getItem(PERSISTED_STATE_KEY)!)).toMatchObject({
       pullRequestMergeMethod: "squash",
+      canvasBoardSeenAtByKey: { board: later },
+      canvasNodeSeenAtByKey: { a: later, b: earlier },
       projectExpandedById: { local: false, other: false },
       threadLastVisitedAtById: {
         local: earlier,
@@ -179,6 +193,8 @@ describe("uiStateStore persistence", () => {
       localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
     ) as PersistedUiState;
     expect(persisted).toEqual({
+      canvasBoardSeenAtByKey: {},
+      canvasNodeSeenAtByKey: {},
       projectExpandedById: {
         logical: false,
       },

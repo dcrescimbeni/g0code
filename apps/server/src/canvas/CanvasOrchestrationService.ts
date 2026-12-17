@@ -44,6 +44,7 @@ import {
   type CanvasArrowToolSummary,
   type CanvasUpdateBriefInput,
   type CanvasBoard,
+  type CanvasBoardListEvent,
   type CanvasDelta,
   type CanvasCollapseToZettelInput,
   type CanvasCreateInput,
@@ -134,6 +135,9 @@ export class CanvasOrchestrationService extends Context.Service<
     readonly list: (
       input: CanvasListInput,
     ) => Effect.Effect<{ readonly boards: ReadonlyArray<CanvasBoard> }, CanvasRpcError>;
+    readonly subscribeList: (
+      input: CanvasListInput,
+    ) => Stream.Stream<CanvasBoardListEvent, CanvasRpcError>;
     readonly get: (input: CanvasGetInput) => Effect.Effect<CanvasSnapshot, CanvasRpcError>;
     readonly subscribe: (
       input: CanvasSubscribeInput,
@@ -296,6 +300,22 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const scope = yield* Scope.Scope;
   const events = yield* PubSub.unbounded<CanvasStreamEvent>();
+  const listEvents = yield* PubSub.unbounded<CanvasBoardListEvent>();
+  const fingerprints = new Map<CanvasId, string>();
+  const fingerprint = (board: CanvasBoard) =>
+    JSON.stringify([
+      board.title,
+      board.nodeCount,
+      board.runningCount,
+      board.lastRunCompletedAt,
+      board.lastRunFailedAt,
+    ]);
+  const publishBoard = Effect.fnUntraced(function* (board: CanvasBoard) {
+    const next = fingerprint(board);
+    if (fingerprints.get(board.id) === next) return;
+    fingerprints.set(board.id, next);
+    yield* PubSub.publish(listEvents, { type: "upsert", board });
+  });
   const canvasLocks = () => RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
   const writes = yield* canvasLocks();
   const refreshes = yield* canvasLocks();
@@ -327,6 +347,7 @@ const make = Effect.gen(function* () {
 
   const publish = Effect.fn("CanvasOrchestrationService.publish")(function* (canvasId: CanvasId) {
     const snapshot = yield* read({ canvasId });
+    yield* publishBoard(snapshot.board);
     yield* PubSub.publish(events, { type: "snapshot", snapshot });
     return snapshot;
   });
@@ -361,6 +382,7 @@ const make = Effect.gen(function* () {
       deleteEdgeIds: input.deleteEdgeIds ?? [],
       deleteNodeIds: input.deleteNodeIds ?? [],
     };
+    yield* publishBoard(head.board);
     yield* PubSub.publish(events, { type: "delta", delta });
     return delta;
   });
@@ -873,10 +895,13 @@ const make = Effect.gen(function* () {
             ? "failed"
             : turn.status;
         const { pendingTarget, ...settled } = live;
+        const completion =
+          status === "completed" || status === "failed" ? { runCompletedAt: updatedAt } : {};
         const outcome = {
           ...settled,
           latestRunId: runId,
           runStatus: status,
+          ...completion,
           updatedAt,
           ...(turn.nativeThreadRef === undefined
             ? {}
@@ -942,6 +967,8 @@ const make = Effect.gen(function* () {
               ...(reuse && live.width !== undefined && { width: live.width }),
               ...(reuse && live.height !== undefined && { height: live.height }),
               imageAttachmentId: attachment.id,
+              runStatus: "completed",
+              runCompletedAt: updatedAt,
               imageName: attachment.name,
               imageMimeType: attachment.mimeType,
               latestRunId: runId,
@@ -1037,6 +1064,7 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { latestNativeThreadRef: turn.nativeThreadRef }),
               runStatus: status,
+              ...completion,
               diffVersions: [entry],
               activeDiffVersion: version,
               createdAt: updatedAt,
@@ -1068,6 +1096,7 @@ const make = Effect.gen(function* () {
               ? {}
               : { latestNativeThreadRef: turn.nativeThreadRef }),
             runStatus: status,
+            ...completion,
             diffVersions: [...versions, entry],
             activeDiffVersion: version,
             updatedAt,
@@ -1136,7 +1165,16 @@ const make = Effect.gen(function* () {
             const { imageNodes, imageEdges } = yield* buildImages(updated);
             yield* save({
               canvasId,
-              upsertNodes: [{ ...updated, nativeRefConsumed: true, updatedAt }, ...imageNodes],
+              upsertNodes: [
+                {
+                  ...updated,
+                  runStatus: "completed",
+                  runCompletedAt: updatedAt,
+                  nativeRefConsumed: true,
+                  updatedAt,
+                },
+                ...imageNodes,
+              ],
               deleteNodeIds: [live.id],
               deleteEdgeIds: [edge.id],
               upsertEdges: [
@@ -1444,15 +1482,45 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const list = Effect.fn("CanvasOrchestrationService.list")(function* ({
+    projectId,
+  }: CanvasListInput) {
+    const boards = yield* repo
+      .list(projectId)
+      .pipe(Effect.mapError((cause) => new CanvasError({ operation: "list", cause })));
+    return { boards };
+  });
+
+  for (const board of yield* repo.list().pipe(Effect.orElseSucceed(() => []))) {
+    fingerprints.set(board.id, fingerprint(board));
+    if (board.runningCount > 0) {
+      const input = { canvasId: board.id };
+      yield* locked(get(input), input).pipe(Effect.ignore, Effect.forkIn(scope));
+    }
+  }
+
   return CanvasOrchestrationService.of({
     listSessions,
     importSession,
-    list: Effect.fn("CanvasOrchestrationService.list")(function* ({ projectId }) {
-      const boards = yield* repo
-        .list(projectId)
-        .pipe(Effect.mapError((cause) => new CanvasError({ operation: "list", cause })));
-      return { boards };
-    }),
+    list,
+    subscribeList: (input) =>
+      Stream.unwrap(
+        Effect.gen(function* () {
+          const subscription = yield* PubSub.subscribe(listEvents);
+          const { boards } = yield* list(input);
+          return Stream.concat(
+            Stream.succeed<CanvasBoardListEvent>({ type: "snapshot", boards }),
+            Stream.fromSubscription(subscription).pipe(
+              Stream.filter(
+                (event) =>
+                  event.type !== "upsert" ||
+                  input.projectId === undefined ||
+                  event.board.projectId === input.projectId,
+              ),
+            ),
+          );
+        }),
+      ),
     get: Effect.fn("CanvasOrchestrationService.open")(get, locked),
     subscribe: ({ canvasId }) =>
       Stream.unwrap(
@@ -1484,13 +1552,16 @@ const make = Effect.gen(function* () {
           title,
           projectId: input.projectId,
           nodeCount: 0,
+          runningCount: 0,
           createdAt: time,
           updatedAt: time,
         })
         .pipe(
           Effect.mapError((cause) => new CanvasError({ operation: "create", canvasId, cause })),
         );
-      return yield* read({ canvasId });
+      const snapshot = yield* read({ canvasId });
+      yield* publishBoard(snapshot.board);
+      return snapshot;
     }),
     rename: Effect.fn("CanvasOrchestrationService.rename")(function* ({ canvasId, title }) {
       yield* get({ canvasId });
@@ -1512,6 +1583,8 @@ const make = Effect.gen(function* () {
         );
       if (deleted) {
         if (snapshot) yield* removeCanvasAttachments(canvasId, ownedAttachmentIds(snapshot.nodes));
+        fingerprints.delete(canvasId);
+        yield* PubSub.publish(listEvents, { type: "deleted", canvasId });
         yield* PubSub.publish(events, { type: "deleted", canvasId });
       }
       return { deleted };

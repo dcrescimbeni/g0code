@@ -1,3 +1,4 @@
+import { CanvasBoardIndicator } from "./CanvasActivity";
 import type { CanvasBoard, EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -43,6 +44,7 @@ export const SidebarCanvasRow = memo(function SidebarCanvasRow({
         >
           <LayoutGridIcon className="size-4 shrink-0 text-sidebar-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{board.title}</span>
+          <CanvasBoardIndicator environmentId={environmentId} board={board} />
           <span
             className="shrink-0 rounded-sm bg-sidebar-row-active px-1 text-xs text-sidebar-muted-foreground tabular-nums"
             aria-label={gt`${{ count: board.nodeCount }} cards`}

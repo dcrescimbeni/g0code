@@ -199,6 +199,7 @@ export const CanvasNode = Schema.Struct({
   latestRunId: Schema.optionalKey(RunId),
   latestNativeThreadRef: Schema.optionalKey(Schema.String),
   nativeRefConsumed: Schema.optionalKey(Schema.Boolean),
+  runCompletedAt: Schema.optionalKey(Schema.String),
   runStatus: Schema.optionalKey(
     Schema.Literals(["idle", "running", "completed", "failed", "interrupted"]),
   ),
@@ -266,6 +267,9 @@ export const CanvasBoard = Schema.Struct({
   viewport: Schema.optionalKey(CanvasViewport),
   defaultModelSelection: Schema.optionalKey(ModelSelection),
   nodeCount: Schema.Int,
+  runningCount: Schema.Int,
+  lastRunCompletedAt: Schema.optionalKey(Schema.String),
+  lastRunFailedAt: Schema.optionalKey(Schema.String),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -330,6 +334,13 @@ export const CanvasDelta = Schema.Struct({
   deleteEdgeIds: Schema.Array(CanvasEdgeId),
 });
 export type CanvasDelta = typeof CanvasDelta.Type;
+
+export const CanvasBoardListEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("snapshot"), boards: Schema.Array(CanvasBoard) }),
+  Schema.Struct({ type: Schema.Literal("upsert"), board: CanvasBoard }),
+  Schema.Struct({ type: Schema.Literal("deleted"), canvasId: CanvasId }),
+]);
+export type CanvasBoardListEvent = typeof CanvasBoardListEvent.Type;
 
 export const CanvasStreamEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("delta"), delta: CanvasDelta }),

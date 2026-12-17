@@ -17,6 +17,14 @@ import { ImportSessionDialog } from "./ImportSessionDialog";
 import { CanvasImageAnnotatorDialog } from "./CanvasImageAnnotatorDialog";
 import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { tidyCanvas } from "./canvasTidy";
+import { useUiStateStore } from "~/uiStateStore";
+import {
+  canvasBoardKey,
+  canvasNodeKey,
+  isCanvasNodeUnread,
+  isCanvasNodeUnreadFailure,
+  rewindSeenTimestamp,
+} from "./canvasUnread";
 import { CanvasSidebar, type CanvasSidebarSection } from "./CanvasSidebar";
 import { CanvasThreadFocusOverlay } from "./CanvasThreadFocusOverlay";
 import { deriveCanvasThreads, type CanvasThread } from "./canvasThreads";
@@ -339,6 +347,36 @@ function CanvasSurface({
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
   const briefCount = snapshot.brief?.entries.length ?? 0;
   const { board } = snapshot;
+  const boardKey = canvasBoardKey(environmentId, board.id);
+  const completedAt = board.lastRunCompletedAt;
+  const observed = useRef<{ key: string; at: string } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only acknowledge board completions while the document is visible.
+  useEffect(() => {
+    if (!completedAt) return;
+    const visit = () => {
+      if (document.visibilityState !== "visible") return;
+      if (
+        observed.current?.key === boardKey &&
+        Date.parse(observed.current.at) >= Date.parse(completedAt)
+      )
+        return;
+      observed.current = { key: boardKey, at: completedAt };
+      useUiStateStore.getState().markCanvasBoardSeen(boardKey, completedAt);
+    };
+    visit();
+    document.addEventListener("visibilitychange", visit);
+    return () => document.removeEventListener("visibilitychange", visit);
+  }, [boardKey, completedAt]);
+  const seenNodes = useUiStateStore((state) => state.canvasNodeSeenAtByKey);
+  const nodeKey = (id: CanvasNodeId) => canvasNodeKey(environmentId, board.id, id);
+  const unreadNodeIds = new Set<CanvasNodeId>();
+  const unreadFailedNodeIds = new Set<CanvasNodeId>();
+  for (const node of snapshot.nodes) {
+    if (!node.runCompletedAt) continue;
+    const seenAt = seenNodes[nodeKey(node.id)];
+    if (isCanvasNodeUnread(node, seenAt)) unreadNodeIds.add(node.id);
+    if (isCanvasNodeUnreadFailure(node, seenAt)) unreadFailedNodeIds.add(node.id);
+  }
   const project = useAtomValue(
     environmentProjects.projectAtom(scopeProjectRef(environmentId, board.projectId)),
   );
@@ -892,7 +930,28 @@ function CanvasSurface({
     setPanel(undefined);
   }
 
+  const markCardRead = useStableCallback((id: CanvasNodeId) => {
+    const at = nodesById.get(id)?.runCompletedAt;
+    if (at && unreadNodeIds.has(id)) useUiStateStore.getState().markCanvasNodeSeen(nodeKey(id), at);
+  });
+  const markCardUnread = useStableCallback((id: CanvasNodeId) => {
+    const at = nodesById.get(id)?.runCompletedAt;
+    if (!at) return;
+    const store = useUiStateStore.getState();
+    const boardAt = completedAt ?? at;
+    observed.current = { key: boardKey, at: boardAt };
+    store.setCanvasNodeSeenAt(nodeKey(id), rewindSeenTimestamp(at));
+    store.setCanvasBoardSeenAt(boardKey, rewindSeenTimestamp(boardAt));
+  });
+  const markAllRead = () => {
+    const store = useUiStateStore.getState();
+    store.markCanvasNodesSeen(
+      Array.from(unreadNodeIds, (id) => [nodeKey(id), nodesById.get(id)!.runCompletedAt!] as const),
+    );
+    if (completedAt) store.markCanvasBoardSeen(boardKey, completedAt);
+  };
   const activateCard = useStableCallback((id: CanvasNodeId) => {
+    markCardRead(id);
     const card = nodesById.get(id);
     if (card?.kind === "prompt" && !outputsBySource.has(id)) setTargetId(id);
     else if (
@@ -1968,6 +2027,7 @@ function CanvasSurface({
     snapshot.nodes,
     snapshot.edges,
     runningNodes,
+    unreadNodeIds,
   );
   const selectedCanvasNodeIds = new Set<CanvasNodeId>(
     visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
@@ -2030,6 +2090,7 @@ function CanvasSurface({
   });
 
   const focusCard = useStableCallback((cardId: CanvasNodeId, hostCardId?: CanvasNodeId) => {
+    markCardRead(cardId);
     const visibleTargetId = hostCardId ?? cardId;
     setSelectedThreadId(threadIdByNodeId.get(visibleTargetId));
     selectSingleNode(visibleTargetId);
@@ -2087,6 +2148,9 @@ function CanvasSurface({
       value={{
         environmentId,
         activateCard,
+        unreadNodeIds,
+        markCardRead,
+        markCardUnread,
         openPanel,
         comment,
         removeComment,
@@ -2435,6 +2499,9 @@ function CanvasSurface({
             projectTitle={project?.title}
             snapshot={snapshot}
             threads={threads}
+            unreadNodeIds={unreadNodeIds}
+            unreadFailedNodeIds={unreadFailedNodeIds}
+            onMarkAllRead={markAllRead}
             runningNodes={runningNodes}
             onTogglePin={togglePin}
             looseCards={looseCards}

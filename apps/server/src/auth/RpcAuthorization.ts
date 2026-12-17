@@ -147,6 +147,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.canvasListSessions]: AuthOrchestrationReadScope,
   [WS_METHODS.canvasList]: AuthOrchestrationReadScope,
   [WS_METHODS.canvasGet]: AuthOrchestrationReadScope,
+  [WS_METHODS.canvasSubscribeList]: AuthOrchestrationReadScope,
   [WS_METHODS.canvasSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.homeWidgetsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,

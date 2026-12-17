@@ -1,3 +1,4 @@
+import { groupBy } from "effect/Array";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -38,6 +39,10 @@ import { SidebarInset } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
+import { CanvasActivityDot } from "./CanvasActivity";
+import { canvasBoardKey, canvasBoardTone, summarizeCanvasActivity } from "./canvasUnread";
+import { useUiStateStore } from "~/uiStateStore";
+import { Spinner } from "~/components/ui/spinner";
 import { canvasBoardsStateByEnvironment } from "~/state/canvas";
 import { useProjects } from "~/state/entities";
 import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
@@ -151,6 +156,34 @@ function CanvasHubItem({
   const messages = useMessages();
   const navigate = useNavigate();
   const actions = useCanvasBoardActions(entry.environmentId, entry.board);
+  const seenAt = useUiStateStore(
+    (state) => state.canvasBoardSeenAtByKey[canvasBoardKey(entry.environmentId, entry.board.id)],
+  );
+  const tone = canvasBoardTone(entry.board, seenAt);
+  const pill = tone && (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium",
+        tone === "info"
+          ? "bg-info/15 text-info-foreground"
+          : tone === "destructive"
+            ? "bg-destructive/15 text-destructive"
+            : "bg-success/15 text-success-foreground",
+      )}
+    >
+      {tone === "info" ? (
+        <>
+          <Spinner size="xs" aria-hidden role="presentation" />
+          {gt`${{ count: entry.board.runningCount }} running`}
+        </>
+      ) : (
+        <>
+          <CanvasActivityDot tone={tone} />
+          {tone === "destructive" ? gt`Failed` : gt`Done`}
+        </>
+      )}
+    </span>
+  );
   const [draftTitle, setDraftTitle] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -272,6 +305,7 @@ function CanvasHubItem({
               </div>
               <div className="truncate text-xs text-muted-foreground">{locationLabel}</div>
             </div>
+            {pill}
             <span className="hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">
               {cardCountLabel}
             </span>
@@ -286,15 +320,29 @@ function CanvasHubItem({
   }
 
   return (
-    <li className="group/canvas-card flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/20">
+    <li
+      className={cn(
+        "group/canvas-card flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/20",
+        tone === "info"
+          ? "border-info/45"
+          : tone === "destructive"
+            ? "border-destructive/45"
+            : tone === "success"
+              ? "border-success/45"
+              : "border-border",
+      )}
+    >
       <Link
         to="/canvas/$environmentId/$canvasId"
         params={{ environmentId: entry.environmentId, canvasId: entry.board.id }}
         tabIndex={-1}
         aria-hidden
-        className="block"
+        className="relative block"
       >
         <CanvasPreviewSurface boardId={entry.board.id} nodeCount={entry.board.nodeCount} />
+        {pill && (
+          <span className="absolute right-2 top-2 inline-flex rounded-full bg-card">{pill}</span>
+        )}
       </Link>
       <div className="flex items-start gap-2 p-3">
         {draftTitle !== undefined ? (
@@ -462,7 +510,14 @@ export function CanvasesHubPage() {
       canCreate: canvasCreationEnvironments.includes(project.environmentId),
     }));
 
-  const projectOptions = buildCanvasHubProjectOptions(nonArchivedProjects, entries);
+  const seenBoards = useUiStateStore((state) => state.canvasBoardSeenAtByKey);
+  const byProject = groupBy(entries, (entry) => entry.projectKey);
+  const projectOptions = buildCanvasHubProjectOptions(nonArchivedProjects, entries).map(
+    (project) => ({
+      ...project,
+      tone: summarizeCanvasActivity(byProject[project.key] ?? [], seenBoards).tone,
+    }),
+  );
   const activeProject =
     selectedProjectKey !== null
       ? (projectOptions.find((option) => option.key === selectedProjectKey) ?? null)
@@ -565,6 +620,7 @@ export function CanvasesHubPage() {
                       >
                         <FolderIcon className="size-4 shrink-0" aria-hidden />
                         <span className="min-w-0 flex-1 truncate">{project.title}</span>
+                        <CanvasActivityDot tone={project.tone} />
                         <span className="shrink-0 text-xs text-sidebar-muted-foreground tabular-nums">
                           {project.boardCount}
                         </span>
@@ -768,12 +824,13 @@ export function CanvasesHubPage() {
                   aria-pressed={isActive}
                   onClick={() => setSelectedProjectKey(project.key)}
                   className={cn(
-                    "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                    "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
                     isActive
                       ? "bg-accent text-accent-foreground"
                       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                   )}
                 >
+                  <CanvasActivityDot tone={project.tone} />
                   {project.title}
                 </button>
               );

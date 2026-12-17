@@ -297,6 +297,7 @@ describe("canvas context", () => {
       ...makeCanvasNode(canvasId, "diff", { x: 400, y: 200 }),
       createdAt: "2026-01-01T00:00:03.000Z",
       title: "Root diff",
+      runStatus: "failed",
     };
     const branchA1: CanvasNode = {
       ...makeCanvasNode(canvasId, "prompt", { x: -200, y: 500 }),
@@ -348,11 +349,15 @@ describe("canvas context", () => {
       [p1, r1, diff1, branchA1, respA1, branchA2, respA2, branchB1],
       edges,
       new Set([respA2.id]),
+      new Set([diff1.id, respA1.id]),
     );
     const thread = result.threads[0]!;
     expect(thread.rootItems.map((item) => item.node.id)).toEqual([p1.id]);
 
     const p1Item = thread.rootItems[0]!;
+    expect(thread.unreadCount).toBe(2);
+    expect(thread.hasUnreadFailure).toBe(true);
+    expect(p1Item.hasUnreadDescendant).toBe(true);
     expect(p1Item.hasRunningDescendant).toBe(true);
     expect(p1Item.children.map((item) => item.node.id)).toEqual([r1.id]);
 
@@ -365,6 +370,8 @@ describe("canvas context", () => {
     ]);
 
     const branchA1Item = r1Item.children[1]!;
+    expect(branchA1Item.hasUnreadDescendant).toBe(true);
+    expect(branchA1Item.children[0]!.isUnread).toBe(true);
     expect(branchA1Item.hasRunningDescendant).toBe(true);
     expect(branchA1Item.children.map((item) => item.node.id)).toEqual([respA1.id, branchA2.id]);
     expect(branchA1Item.children[1]!.children.map((item) => item.node.id)).toEqual([respA2.id]);
@@ -389,6 +396,7 @@ describe("canvas context", () => {
           id: CanvasId.make("c1"),
           projectId: projA,
           title: "Zebra Architecture",
+          runningCount: 0,
           nodeCount: 2,
           createdAt: "2026-01-01T00:00:01.000Z",
           updatedAt: "2026-01-01T00:00:10.000Z",
@@ -404,6 +412,7 @@ describe("canvas context", () => {
           id: CanvasId.make("c2"),
           projectId: projB,
           title: "API Sketch",
+          runningCount: 0,
           nodeCount: 9,
           createdAt: "2026-01-01T00:00:02.000Z",
           updatedAt: "2026-01-01T00:00:05.000Z",
