@@ -8,19 +8,16 @@ import { memo, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
-import { cn } from "~/lib/utils";
 
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 
 export const SidebarCanvasRow = memo(function SidebarCanvasRow({
   environmentId,
   board,
-  nested,
   onOpen,
 }: {
   environmentId: EnvironmentId;
   board: CanvasBoard;
-  nested?: boolean;
   onOpen?: () => void;
 }) {
   const gt = useGT();
@@ -29,24 +26,19 @@ export const SidebarCanvasRow = memo(function SidebarCanvasRow({
   const [saving, setSaving] = useState(false);
 
   return (
-    <li
-      className={cn(
-        "group/canvas-row flex min-h-8 list-none items-center gap-1 rounded-md pr-1 hover:bg-sidebar-row-hover",
-        nested && "ml-5",
-      )}
-    >
+    <li className="group/canvas-row relative flex min-h-8 list-none items-center rounded-lg hover:bg-sidebar-row-hover">
       {draft === undefined ? (
         <Link
           to="/canvas/$environmentId/$canvasId"
           params={{ environmentId, canvasId: board.id }}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[status=active]:bg-sidebar-row-active data-[status=active]:font-medium"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[status=active]:bg-sidebar-row-active data-[status=active]:font-medium"
           onClick={onOpen}
         >
           <LayoutGridIcon className="size-4 shrink-0 text-sidebar-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{board.title}</span>
           <CanvasBoardIndicator environmentId={environmentId} board={board} />
           <span
-            className="shrink-0 rounded-sm bg-sidebar-row-active px-1 text-xs text-sidebar-muted-foreground tabular-nums"
+            className="shrink-0 rounded-sm bg-sidebar-row-active px-1.5 text-xs text-sidebar-muted-foreground tabular-nums pointer-fine:group-hover/canvas-row:opacity-0 pointer-fine:group-focus-within/canvas-row:opacity-0"
             aria-label={gt`${{ count: board.nodeCount }} cards`}
           >
             {board.nodeCount}
@@ -54,7 +46,7 @@ export const SidebarCanvasRow = memo(function SidebarCanvasRow({
         </Link>
       ) : (
         <form
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 px-1"
           onSubmit={async (event) => {
             event.preventDefault();
             if (!draft.trim() || saving) return;
@@ -80,7 +72,7 @@ export const SidebarCanvasRow = memo(function SidebarCanvasRow({
         </form>
       )}
       {(actions.canRename || actions.canRemove) && draft === undefined && (
-        <div className="shrink-0 opacity-0 focus-within:opacity-100 group-hover/canvas-row:opacity-100 pointer-coarse:opacity-100">
+        <div className="shrink-0 pr-1 pointer-fine:absolute pointer-fine:right-1 pointer-fine:pr-0 pointer-fine:opacity-0 pointer-fine:focus-within:opacity-100 pointer-fine:group-hover/canvas-row:opacity-100">
           <Menu>
             <MenuTrigger
               render={

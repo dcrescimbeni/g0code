@@ -1,10 +1,4 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartNoAxesColumnIcon,
-  LayoutGridIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -19,7 +13,6 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
-import { CanvasActivityDot, useCanvasActivity } from "../canvas/CanvasActivity";
 import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
@@ -242,7 +235,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
-  const activity = useCanvasActivity(gt`Canvases`);
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
@@ -267,11 +259,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/settings" });
   };
-  const handleCanvasesClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/canvases" });
-  };
-
   const handleUsageClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -312,19 +299,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             }
             label={gt`Settings`}
             onClick={handleSettingsClick}
-          />
-          <SidebarUtilityItem
-            icon={
-              <>
-                <LayoutGridIcon />
-                <CanvasActivityDot
-                  tone={activity.tone}
-                  className="absolute right-1 top-1 ring-2 ring-sidebar"
-                />
-              </>
-            }
-            label={activity.tooltip}
-            onClick={handleCanvasesClick}
           />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem

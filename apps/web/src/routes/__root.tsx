@@ -190,7 +190,7 @@ function RootRouteBranch() {
     return hostedPromptLinkLanding;
   }
 
-  const isCanvas = pathname === "/canvases" || pathname.startsWith("/canvas/");
+  const isCanvasBoard = pathname.startsWith("/canvas/");
   if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
     return <Outlet />;
   }
@@ -226,8 +226,8 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, and canvases run full-screen with their own sidebar. */}
-      <AppSidebarLayout showSidebar={!isWelcome && !isCanvas}>
+      {/* Setup starts with an empty workspace, and individual boards run full-screen with their own sidebar. */}
+      <AppSidebarLayout showSidebar={!isWelcome && !isCanvasBoard}>
         <Outlet />
       </AppSidebarLayout>
       {/* Beside the layout, so a pop-out does not read the main window's sidebar state. */}

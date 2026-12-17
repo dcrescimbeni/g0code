@@ -1592,7 +1592,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:open-canvases",
     searchTerms: ["canvas", "canvases", "hub", "boards", "all canvases"],
-    title: gt`All canvases`,
+    title: gt`All canvas`,
     icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/canvases" });

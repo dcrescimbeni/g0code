@@ -112,6 +112,29 @@ function project(id: string): Project {
   };
 }
 
+it("switches between thread and canvas navigation and clears the hub project filter", async () => {
+  vi.mocked(useProjects).mockReturnValue([project("example")]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+    { router: "/canvases" },
+  );
+  await expect
+    .element(screen.getByRole("tab", { name: "Canvas" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(screen.getByLabelText("Search threads")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /example/ }));
+  await vi.waitFor(() => expect(screen.router!.state.location.search.project).toBeTruthy());
+  await userEvent.click(screen.getByRole("button", { name: /All canvas/ }));
+  await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/canvases"));
+  await userEvent.click(screen.getByRole("tab", { name: "Threads" }));
+  await expect.element(screen.getByLabelText("Search threads")).toBeInTheDocument();
+  await expect.element(screen.getByLabelText("Search canvas")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: "Canvas" }));
+  await expect.element(screen.getByLabelText("Search canvas")).toBeInTheDocument();
+});
+
 describe("sidebar header new thread", () => {
   it.each([
     { mode: "normal", count: 2, shift: false, picker: true },

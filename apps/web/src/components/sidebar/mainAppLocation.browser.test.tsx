@@ -7,15 +7,20 @@ import {
   startMainAppLocationTracking,
   useCloseAppModal,
   useNavigateToMainApp,
+  useNavigateToThreads,
 } from "./mainAppLocation";
 
 const THREAD_PATH = "/environment-one/thread-one";
 
 function ReturnControls() {
+  const threads = useNavigateToThreads();
   const closeAppModal = useCloseAppModal();
   const navigateToMainApp = useNavigateToMainApp();
   return (
     <>
+      <button type="button" onClick={() => void threads()}>
+        Threads
+      </button>
       <button type="button" onClick={() => void closeAppModal()}>
         Close modal
       </button>
@@ -35,6 +40,23 @@ async function settled(router: AnyRouter, navigation: Promise<void>) {
 }
 
 describe("main app return location", () => {
+  it("returns utilities to the filtered canvas hub and Threads to the previous thread", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    const hub = "/canvases?project=one";
+    await settled(router, router.navigate({ href: "/canvas/environment-one/board" }));
+    await settled(router, router.navigate({ href: hub }));
+    await settled(router, router.navigate({ href: "/issues" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to app" }));
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe(hub));
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe(hub));
+    await userEvent.click(screen.getByRole("button", { name: "Threads" }));
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe(THREAD_PATH));
+  });
+
   it("closes Usage without leaving the current document when the app started with history", async () => {
     await using screen = await render(<ReturnControls />, { router: "/" });
     const router = screen.router!;

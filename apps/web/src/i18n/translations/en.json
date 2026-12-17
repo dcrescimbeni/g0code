@@ -1874,6 +1874,8 @@
   "15eb78d09462585e": "A walk through the diff and what to read closely.",
   "15ee8bc75c1646fe": "Select a pull request first",
   "15f5f03f58a86ce7": "List view",
+  "a2ef84f06ff5c4e1": [["count"], " canvas"],
+  "fb5c8f81e8083f72": "Canvas",
   "15ff0de995d2f414": "No custom prices or mappings. Add a row to set one.",
   "16001dc86b606203": "What happened",
   "16062ac4bcd9ab9e": "Note",
@@ -2407,7 +2409,6 @@
   "1be5381706b2bf35": "Power, idle, lock, and thermal state are supplied by the desktop host. Process telemetry remains fully active in this browser session.",
   "1be55b1db636492b": "Ended",
   "1beaf4a85c14844b": "Pairing code",
-  "1c08a49dc0321307": "Canvas hub navigation",
   "1c0b60942485e277": [["organization"], " manages T3 Code updates."],
   "1c0ea80db888744e": "No models found",
   "1c17416799e52ded": "Choose a window each time",
@@ -2602,7 +2603,6 @@
   "1dfac1ff9d18080f": "Chat: New",
   "1e01c8fef070fabc": ["Permanently delete native ACP session \"", ["session"], "\"?"],
   "1e04834c2ea257b5": "One or more color themes in that extension could not be imported safely.",
-  "1e04eabe18a9cd0f": "Search canvases…",
   "1e088960607c3f2d": "The prompt was stashed, but browser storage rejected its images. They will be missing if you reload.",
   "1e152e52e1854268": "This environment does not support this setting. Update T3 Code on it.",
   "1e18736c5a0b0c8f": ["on ", ["environment"]],
@@ -3106,7 +3106,6 @@
   "2460963f1dc69e20": ["Comment on lines ", ["rangeLabel"]],
   "246548713fddbef9": "Edit environment preferences and keybindings.",
   "246f4ced8ab2303e": "Fetch base branch",
-  "246faae6ab51fc1c": "Search canvases",
   "247271111f0b1553": ["Sign in to ", ["server"]],
   "24894c6827082fb9": "Delete branch",
   "24956820c78ad1b3": "Canvas selection",
@@ -3220,7 +3219,6 @@
   "25692f9f3c0e85da": "Registry default",
   "256a3b4f3e3f3ac8": "Open preview in right panel",
   "256a718904049152": "Shortcut",
-  "256e4828e58bfa9a": "All canvases",
   "2574c185a04794cc": "Could not unlink T3 Chat account.",
   "257dd12afa7a13d4": ["Reopen #", ["number"]],
   "257edec5a125ff6e": "Provider error",
@@ -3586,6 +3584,8 @@
   "29b81a372276b911": "Worked",
   "29d01a21b68f3db0": "Large",
   "29d8b88c443dab1f": "Recently updated",
+  "c52902705b2f77c8": "Search canvas",
+  "172406cca2881ced": "Search canvas…",
   "29da4b42e31e8c18": "Theme: Select",
   "29dd981bf838aad1": "Only if the client has one",
   "29e03bbf849d87e3": "Failed to read text from the clipboard.",
@@ -5129,7 +5129,6 @@
   "3979ff2f2d666a00": "Check that the branch still exists and is not checked out elsewhere, then try again.",
   "397b79de870fa784": "Pinned 1 thread",
   "397d7cee615a9376": [["count"], "+ pages"],
-  "397eee070b43e276": "No canvases in this project",
   "397f3740c0212dad": [
     [
       "count",
@@ -5216,6 +5215,7 @@
     ]
   ],
   "3a16e63273d7d383": "Projects",
+  "37e8aca9f358a91f": "Recent",
   "3a213909e52af774": "Every 6 hours",
   "3a22d6e521b377c5": "Started by hand",
   "3a274eb447a7dc3c": "Invalid TIFF strip.",
@@ -5517,7 +5517,6 @@
   "3d01047596ba4f86": [["organization"], " limits threads to Auto-accept edits."],
   "3d0196e1070ccbe0": "Show the floating preview when an agent opens a browser or device unless the agent says otherwise, and when you close the right panel.",
   "3d04fa76db44a4c8": ["This connection requires ", ["scope"], "."],
-  "3d06c5c1fd078848": "Canvases",
   "3d084099adaeed61": "Authenticated",
   "3d09a0b09a4f6800": "Recently updated",
   "3d0a4088eec48975": "Stop watching a pull request",
@@ -7194,7 +7193,6 @@
   "4d05417a58dd4fc2": "No instrumented application I/O has been recorded yet.",
   "4d102d9038bd645c": "Spreadsheet template",
   "4d1054ac404cc03d": "Linux/WSL",
-  "4d156827cbd0863f": "No matching canvases",
   "4d1ac47e59ac5c68": "Uses SSE, which T3 Code doesn't support.",
   "4d1ce2c25d0cde77": "Prefix",
   "4d23b5f990f701dd": "Two-way",
@@ -7906,6 +7904,7 @@
   "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
   "547f96861c267f10": "Read file",
   "5480cdeb9795f7a1": "No connected environment can add a project",
+  "bcf55eaaf00a478b": "All canvas",
   "5481d774ff388a5c": [
     "This app cannot switch: its server predates database checks; update it on ",
     ["from"],
@@ -9487,6 +9486,9 @@
   "6756ae8537340415": "Esc discards the recording",
   "67571d84e5950239": "Restoring...",
   "675ace56292fd9f2": "Filter by project",
+  "03016dbf0767b028": "No matching canvas",
+  "3112979743c3f31f": "No canvas in this project",
+  "64355e242518f796": "No canvas yet",
   "67684646fd3d0740": "Also include skills in the / command menu. Skills always appear when you type $.",
   "6769d95831ddd2d2": "Base",
   "6776c8c65bce6d94": [
@@ -9776,16 +9778,6 @@
   ],
   "6a04fa75dce373d6": "Diff file contents are unavailable for this selection.",
   "6a09543ad18a70db": "Certificate authority is not trusted",
-  "6a0a1084908051d1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " canvas"],
-        "other": [["count"], " canvases"]
-      }
-    ]
-  ],
   "6a0a61799496d235": [
     [
       "status",
@@ -12566,7 +12558,6 @@
   "8741aa00df2aae1a": "linear jira issues tracker team api key connect bind project",
   "874677ba5dd6e121": "MCP URL copied",
   "8747248ce40d33be": "Branch",
-  "874c416645275739": "All canvases",
   "874f580f14f98712": "No local commits to push.",
   "8751a5e7387b6e20": "Usage metric",
   "875235e18aff9e7e": "Archive thread",
@@ -12889,7 +12880,6 @@
   "8a0556dd1ca859bf": "Connect an environment to set model prices.",
   "8a0d63098b57730b": "Default workspace",
   "8a0ee30310422da0": "Apple Speech handles silence itself.",
-  "8a135e63b19b5636": "Settings",
   "8a14edbbeff4ced8": ["Could not update environment cloud preferences: ", ["detail"]],
   "8a180a194cd718f9": "Orientation",
   "8a239b0b1a372440": "Failed to copy webhook URL to the clipboard.",
@@ -13090,7 +13080,6 @@
   "8c7ca771b5379228": "Could not update everything",
   "8c7e8e15a62e2dea": "How T3 Code reaches it",
   "8c80d344438840fa": "Yellow",
-  "8c832a04815bdfdd": "Chats",
   "8c876bf61f962449": "Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.",
   "8c92f29a2b29adb5": "Uncommitted changes",
   "8c93ad0dee246874": "ChatGPT sign-in on the primary environment was interrupted. Try again.",
@@ -15819,6 +15808,7 @@
   "a9c9ac8d192e9ac8": "Connecting video…",
   "a9c9b92f663fa340": "Importing from this browser isn't possible on this platform.",
   "a9cf0307b74d1ead": "Could not prepare PNG. Try a smaller image.",
+  "42daac77f74a29cd": "All canvas",
   "a9d12fc831bed0a8": "Amount",
   "a9d175e987c826db": "Link pull request to thread",
   "a9d4380a5bd24f74": "Speed: update server for this benchmark",
@@ -17626,7 +17616,6 @@
   "bce781677dec6069": "Failed to archive thread",
   "bceed73aed25e9b6": "Side by side",
   "bcf43ae7b6c16ae5": "Cleaning up…",
-  "bd0120dfa7e34f57": "Chats",
   "bd07ccc79ad985fc": "Limited support",
   "bd129acbdbfac7e9": "Coalesce key",
   "bd193e3c7d88a4b3": "Composer: Effort",
@@ -22972,6 +22961,9 @@
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "f64edbc1f7a8bab3": "Floating device preview",
   "f64ffea16cb8c16f": "Most cards",
+  "89324eb1eb883e7c": "No matching canvas",
+  "ce7b5e204879309a": "No canvas in this project",
+  "b0e29d8782e0a7a6": "No canvas yet",
   "f652df7b3176c9d3": ["From ", ["branch"], " (remote)"],
   "f65628d38ac7f74e": [
     "Download a speech model once. Your audio is transcribed on ",
@@ -23276,7 +23268,6 @@
   "f9a96943b2430d2b": "Search themes...",
   "f9aca37d9d1c0ab4": "Voice input has no draft to record into.",
   "f9acaf4dcbd2ad74": "Remove condition",
-  "f9b046a6d9ac0a90": "Canvases",
   "f9c66e42006b8ced": "speech transcription polish clean provider prompt post-processing",
   "f9c7065f2fcf5c40": "Enable network access",
   "f9caec72d5132aad": "Use",
@@ -23734,7 +23725,6 @@
   ],
   "ff5390ce987074ee": "Environment is not connected.",
   "ff56417bdb195448": ["Environment: ", ["environment"]],
-  "ff5a097b0e665ed6": "No canvases yet",
   "ff5f1c260e87ecde": "Verify the backend is reachable from this browser, supports CORS for hosted clients, and is served over HTTPS when opening this page from HTTPS.",
   "ff69810de5340bfb": "done",
   "ff6c7578d7672602": [

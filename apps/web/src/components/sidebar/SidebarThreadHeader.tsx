@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { HistoryIcon, LayoutGridIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { HistoryIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -21,7 +21,6 @@ export interface SidebarThreadHeaderProps {
   projectScope: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
-  onNewCanvas?: (() => void) | undefined;
   newThreadShortcutLabel: string | null | undefined;
   newThreadInProjectShortcutLabel: string | null | undefined;
   showNewThreadInProjectHint: boolean;
@@ -40,7 +39,6 @@ export function SidebarThreadHeader({
   projectScope,
   onNewThread,
   newThreadDisabled,
-  onNewCanvas,
   newThreadShortcutLabel,
   newThreadInProjectShortcutLabel,
   showNewThreadInProjectHint,
@@ -153,15 +151,6 @@ export function SidebarThreadHeader({
         >
           <SquarePenIcon />
         </SidebarHeaderIconButton>
-        {hasProjects && (
-          <SidebarHeaderIconButton
-            label={gt`New canvas`}
-            disabled={!onNewCanvas}
-            onClick={onNewCanvas ?? (() => {})}
-          >
-            <LayoutGridIcon />
-          </SidebarHeaderIconButton>
-        )}
       </div>
     </div>
   );

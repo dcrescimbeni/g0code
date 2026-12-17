@@ -316,7 +316,7 @@ export function CanvasSidebar({
   const navigate = useNavigate();
   const { createCanvas, creating } = useCreateCanvas();
   const canCreateCanvas = useAtomValue(canvasEnvironment.create.permissionAtom(environmentId));
-  const activity = useCanvasActivity(gt`All canvases`, canvasBoardKey(environmentId, board.id));
+  const activity = useCanvasActivity(gt`All canvas`, canvasBoardKey(environmentId, board.id));
   const boardsResult = useAtomValue(canvasEnvironment.list({ environmentId, input: {} }));
   const otherBoards = (AsyncResult.getOrElse(boardsResult, () => null)?.boards ?? [])
     .filter((entry) => entry.id !== board.id)

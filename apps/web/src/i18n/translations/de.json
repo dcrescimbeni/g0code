@@ -1886,6 +1886,8 @@
   "15eb78d09462585e": "Ein Rundgang durch den Diff und was du genau lesen solltest.",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
   "15f5f03f58a86ce7": "List view",
+  "a2ef84f06ff5c4e1": ["Leinwände: ", ["count"]],
+  "fb5c8f81e8083f72": "Leinwand",
   "15ff0de995d2f414": "Keine eigenen Preise oder Zuordnungen. Füge eine Zeile hinzu, um einen festzulegen.",
   "16001dc86b606203": "Was passiert ist",
   "16062ac4bcd9ab9e": "Notiz",
@@ -2418,7 +2420,6 @@
   "1be5381706b2bf35": "Energie-, Leerlauf-, Sperr- und thermischer Zustand werden vom Desktop-Host geliefert. Die Prozesstelemetrie bleibt in dieser Browsersitzung voll aktiv.",
   "1be55b1db636492b": "Beendet",
   "1beaf4a85c14844b": "Kopplungscode",
-  "1c08a49dc0321307": "Canvas hub navigation",
   "1c0b60942485e277": [["organization"], " verwaltet die Updates von T3 Code."],
   "1c0ea80db888744e": "Keine Modelle gefunden",
   "1c17416799e52ded": "Jedes Mal ein Fenster wählen",
@@ -2624,7 +2625,6 @@
   "1dfac1ff9d18080f": "Chat: Neu",
   "1e01c8fef070fabc": ["Native ACP-Sitzung „", ["session"], "“ dauerhaft löschen?"],
   "1e04834c2ea257b5": "Mindestens ein Farbdesign dieser Erweiterung konnte nicht sicher importiert werden.",
-  "1e04eabe18a9cd0f": "Search canvases…",
   "1e088960607c3f2d": "Der Prompt wurde abgelegt, aber der Browserspeicher hat seine Bilder abgelehnt. Sie fehlen, wenn du neu lädst.",
   "1e152e52e1854268": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere T3 Code dort.",
   "1e18736c5a0b0c8f": ["auf ", ["environment"]],
@@ -3130,7 +3130,6 @@
   "2460963f1dc69e20": ["Zeilen ", ["rangeLabel"], " kommentieren"],
   "246548713fddbef9": "Umgebungseinstellungen und Tastenkürzel bearbeiten.",
   "246f4ced8ab2303e": "Basis-Branch fetchen",
-  "246faae6ab51fc1c": "Search canvases",
   "247271111f0b1553": ["Bei ", ["server"], " anmelden"],
   "24894c6827082fb9": "Branch löschen",
   "24956820c78ad1b3": "Leinwandauswahl",
@@ -3242,7 +3241,6 @@
   "25692f9f3c0e85da": "Registry-Standard",
   "256a3b4f3e3f3ac8": "Vorschau im rechten Panel öffnen",
   "256a718904049152": "Tastenkürzel",
-  "256e4828e58bfa9a": "All canvases",
   "2574c185a04794cc": "Das T3-Chat-Konto konnte nicht getrennt werden.",
   "257dd12afa7a13d4": ["#", ["number"], " wieder öffnen"],
   "257edec5a125ff6e": "Anbieterfehler",
@@ -3614,6 +3612,8 @@
   "29b81a372276b911": "Gearbeitet",
   "29d01a21b68f3db0": "Groß",
   "29d8b88c443dab1f": "Kürzlich aktualisiert",
+  "c52902705b2f77c8": "Leinwände durchsuchen",
+  "172406cca2881ced": "Leinwände durchsuchen…",
   "29da4b42e31e8c18": "Design: Auswählen",
   "29dd981bf838aad1": "Nur falls der Client eines hat",
   "29e03bbf849d87e3": "Der Text konnte nicht aus der Zwischenablage gelesen werden.",
@@ -5175,7 +5175,6 @@
   "3979ff2f2d666a00": "Prüfe, ob der Branch noch existiert und nicht anderswo ausgecheckt ist, und versuche es dann erneut.",
   "397b79de870fa784": "1 Thread angeheftet",
   "397d7cee615a9376": [["count"], "+ Seiten"],
-  "397eee070b43e276": "No canvases in this project",
   "397f3740c0212dad": [
     [
       "count",
@@ -5262,6 +5261,7 @@
     ]
   ],
   "3a16e63273d7d383": "Projects",
+  "37e8aca9f358a91f": "Zuletzt verwendet",
   "3a213909e52af774": "Alle 6 Stunden",
   "3a22d6e521b377c5": "Wird von Hand gestartet",
   "3a274eb447a7dc3c": "Ungültiger TIFF-Streifen.",
@@ -5563,7 +5563,6 @@
   ],
   "3d0196e1070ccbe0": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt, und wenn du das rechte Panel schließt.",
   "3d04fa76db44a4c8": ["Diese Verbindung erfordert ", ["scope"], "."],
-  "3d06c5c1fd078848": "Leinwände",
   "3d084099adaeed61": "Authentifiziert",
   "3d09a0b09a4f6800": "Recently updated",
   "3d0a4088eec48975": "Beobachtung eines Pull Requests beenden",
@@ -7283,7 +7282,6 @@
   "4d05417a58dd4fc2": "Es wurden noch keine instrumentierten Anwendungs-I/O erfasst.",
   "4d102d9038bd645c": "Tabellenvorlage",
   "4d1054ac404cc03d": "Linux/WSL",
-  "4d156827cbd0863f": "No matching canvases",
   "4d1ac47e59ac5c68": "Verwendet SSE, das T3 Code nicht unterstützt.",
   "4d1ce2c25d0cde77": "Präfix",
   "4d23b5f990f701dd": "Beidseitig",
@@ -7999,6 +7997,7 @@
   "547d15c444d601ac": "Das Skript wurde gespeichert, aber diese Verbindung kann keine Tastenkürzel mehr ändern.",
   "547f96861c267f10": "Datei gelesen",
   "5480cdeb9795f7a1": "Keine verbundene Umgebung kann ein Projekt hinzufügen",
+  "bcf55eaaf00a478b": "Alle Leinwände",
   "5481d774ff388a5c": [
     "Diese App kann nicht wechseln: ihr Server ist älter als die Datenbankprüfungen; aktualisiere ihn zuerst auf ",
     ["from"],
@@ -9598,6 +9597,9 @@
   "6756ae8537340415": "Esc verwirft die Aufnahme",
   "67571d84e5950239": "Wird wiederhergestellt...",
   "675ace56292fd9f2": "Filter by project",
+  "03016dbf0767b028": "Keine passenden Leinwände",
+  "3112979743c3f31f": "Keine Leinwände in diesem Projekt",
+  "64355e242518f796": "Noch keine Leinwände",
   "67684646fd3d0740": "Skills auch im /-Befehlsmenü anzeigen. Skills erscheinen immer, wenn du $ tippst.",
   "6769d95831ddd2d2": "Basis",
   "6776c8c65bce6d94": [
@@ -9894,16 +9896,6 @@
   ],
   "6a04fa75dce373d6": "Für diese Auswahl sind keine Diff-Dateiinhalte verfügbar.",
   "6a09543ad18a70db": "Der Zertifizierungsstelle wird nicht vertraut",
-  "6a0a1084908051d1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " canvas"],
-        "other": [["count"], " canvases"]
-      }
-    ]
-  ],
   "6a0a61799496d235": [
     [
       "status",
@@ -12733,7 +12725,6 @@
   "8741aa00df2aae1a": "linear jira issues tracker team api-schlüssel verbinden zuordnen projekt",
   "874677ba5dd6e121": "MCP-URL kopiert",
   "8747248ce40d33be": "Branch",
-  "874c416645275739": "All canvases",
   "874f580f14f98712": "Keine lokalen Commits zum Pushen.",
   "8751a5e7387b6e20": "Nutzungsmetrik",
   "875235e18aff9e7e": "Thread archivieren",
@@ -13057,7 +13048,6 @@
   "8a0556dd1ca859bf": "Verbinde eine Umgebung, um Modellpreise festzulegen.",
   "8a0d63098b57730b": "Standard-Arbeitsbereich",
   "8a0ee30310422da0": "Apple Speech verarbeitet Stille selbst.",
-  "8a135e63b19b5636": "Settings",
   "8a14edbbeff4ced8": [
     "Cloud-Einstellungen der Umgebung konnten nicht aktualisiert werden: ",
     ["detail"]
@@ -13264,7 +13254,6 @@
   "8c7ca771b5379228": "Nicht alles konnte aktualisiert werden",
   "8c7e8e15a62e2dea": "Wie T3 Code ihn erreicht",
   "8c80d344438840fa": "Gelb",
-  "8c832a04815bdfdd": "Chats",
   "8c876bf61f962449": "Nach einer Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen, sofern der Anbieter das unterstützt. Im Web und auf dem Desktop übernimmt Tab sie, auf Mobilgeräten die Leertaste. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Offene Threads übernehmen eine Änderung eventuell erst nach einem Neustart.",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "8c93ad0dee246874": "Die ChatGPT-Anmeldung in der primären Umgebung wurde unterbrochen. Versuche es erneut.",
@@ -16031,6 +16020,7 @@
   "a9c9ac8d192e9ac8": "Video wird verbunden…",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "a9cf0307b74d1ead": "PNG konnte nicht vorbereitet werden. Versuche es mit einem kleineren Bild.",
+  "42daac77f74a29cd": "Alle Leinwände",
   "a9d12fc831bed0a8": "Menge",
   "a9d175e987c826db": "Pull Request mit Thread verknüpfen",
   "a9d4380a5bd24f74": "Geschwindigkeit: Server für diesen Benchmark aktualisieren",
@@ -17891,7 +17881,6 @@
   "bce781677dec6069": "Thread konnte nicht archiviert werden",
   "bceed73aed25e9b6": "Nebeneinander",
   "bcf43ae7b6c16ae5": "Wird bereinigt…",
-  "bd0120dfa7e34f57": "Chats",
   "bd07ccc79ad985fc": "Eingeschränkt unterstützt",
   "bd129acbdbfac7e9": "Zusammenfassungsschlüssel",
   "bd193e3c7d88a4b3": "Eingabefeld: Aufwand",
@@ -23334,6 +23323,9 @@
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "f64edbc1f7a8bab3": "Schwebende Gerätevorschau",
   "f64ffea16cb8c16f": "Most cards",
+  "89324eb1eb883e7c": "Keine passenden Leinwände",
+  "ce7b5e204879309a": "Keine Leinwände in diesem Projekt",
+  "b0e29d8782e0a7a6": "Noch keine Leinwände",
   "f652df7b3176c9d3": ["Von ", ["branch"], " (Remote)"],
   "f65628d38ac7f74e": [
     "Lade einmalig ein Sprachmodell herunter. Dein Audio wird auf ",
@@ -23643,7 +23635,6 @@
   "f9a96943b2430d2b": "Designs suchen...",
   "f9aca37d9d1c0ab4": "Die Spracheingabe hat keinen Entwurf, in den sie aufnehmen kann.",
   "f9acaf4dcbd2ad74": "Bedingung entfernen",
-  "f9b046a6d9ac0a90": "Canvases",
   "f9c66e42006b8ced": "sprache transkription aufpolieren bereinigen anbieter prompt nachbearbeitung",
   "f9c7065f2fcf5c40": "Netzwerkzugriff aktivieren",
   "f9caec72d5132aad": "Einlösen",
@@ -24104,7 +24095,6 @@
   ],
   "ff5390ce987074ee": "Umgebung ist nicht verbunden.",
   "ff56417bdb195448": ["Umgebung: ", ["environment"]],
-  "ff5a097b0e665ed6": "No canvases yet",
   "ff5f1c260e87ecde": "Prüfe, ob das Backend von diesem Browser aus erreichbar ist, CORS für gehostete Clients unterstützt und über HTTPS ausgeliefert wird, wenn du diese Seite über HTTPS öffnest.",
   "ff69810de5340bfb": "fertig",
   "ff6c7578d7672602": [

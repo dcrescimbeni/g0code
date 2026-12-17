@@ -1876,6 +1876,8 @@
   "15eb78d09462585e": "En genomgång av diffen och vad som är värt att läsa noga.",
   "15ee8bc75c1646fe": "Välj en pull request först",
   "15f5f03f58a86ce7": "List view",
+  "a2ef84f06ff5c4e1": ["Arbetsytor: ", ["count"]],
+  "fb5c8f81e8083f72": "Arbetsyta",
   "15ff0de995d2f414": "Inga anpassade priser eller mappningar. Lägg till en rad för att ange en.",
   "16001dc86b606203": "Vad som hände",
   "16062ac4bcd9ab9e": "Anteckning",
@@ -2412,7 +2414,6 @@
   "1be5381706b2bf35": "Ström, inaktivitet, lås och termiskt tillstånd tillhandahålls av skrivbordsvärden. Processtelemetrin är fortfarande helt aktiv i den här webbläsarsessionen.",
   "1be55b1db636492b": "Avslutat",
   "1beaf4a85c14844b": "Parkopplingskod",
-  "1c08a49dc0321307": "Canvas hub navigation",
   "1c0b60942485e277": [["organization"], " hanterar uppdateringar av T3 Code."],
   "1c0ea80db888744e": "Inga modeller hittades",
   "1c17416799e52ded": "Välj ett fönster varje gång",
@@ -2616,7 +2617,6 @@
   "1dfac1ff9d18080f": "Chatt: ny",
   "1e01c8fef070fabc": ["Ta bort den inbyggda ACP-sessionen ”", ["session"], "” permanent?"],
   "1e04834c2ea257b5": "Ett eller flera färgteman i tillägget kunde inte importeras säkert.",
-  "1e04eabe18a9cd0f": "Search canvases…",
   "1e088960607c3f2d": "Prompten lades undan, men webbläsarens lagring avvisade dess bilder. De saknas om du laddar om.",
   "1e152e52e1854268": "Miljön stöder inte den här inställningen. Uppdatera T3 Code där.",
   "1e18736c5a0b0c8f": ["på ", ["environment"]],
@@ -3118,7 +3118,6 @@
   "2460963f1dc69e20": ["Kommentera raderna ", ["rangeLabel"]],
   "246548713fddbef9": "Redigera miljöinställningar och kortkommandon.",
   "246f4ced8ab2303e": "Hämta basgren",
-  "246faae6ab51fc1c": "Search canvases",
   "247271111f0b1553": ["Logga in på ", ["server"]],
   "24894c6827082fb9": "Ta bort gren",
   "24956820c78ad1b3": "Markering på arbetsytan",
@@ -3232,7 +3231,6 @@
   "25692f9f3c0e85da": "Registrets standard",
   "256a3b4f3e3f3ac8": "Öppna förhandsvisningen i högerpanelen",
   "256a718904049152": "Kortkommando",
-  "256e4828e58bfa9a": "All canvases",
   "2574c185a04794cc": "Kunde inte ta bort länken till T3 Chat-kontot.",
   "257dd12afa7a13d4": ["Öppna #", ["number"], " igen"],
   "257edec5a125ff6e": "Leverantörsfel",
@@ -3607,6 +3605,8 @@
   "29b81a372276b911": "Arbetade",
   "29d01a21b68f3db0": "Stor",
   "29d8b88c443dab1f": "Nyligen uppdaterade",
+  "c52902705b2f77c8": "Sök arbetsytor",
+  "172406cca2881ced": "Sök arbetsytor…",
   "29da4b42e31e8c18": "Tema: välj",
   "29dd981bf838aad1": "Bara om klienten har en",
   "29e03bbf849d87e3": "Kunde inte läsa text från urklipp.",
@@ -5155,7 +5155,6 @@
   "3979ff2f2d666a00": "Kontrollera att grenen fortfarande finns och inte är utcheckad någon annanstans och försök sedan igen.",
   "397b79de870fa784": "Fäste 1 tråd",
   "397d7cee615a9376": [["count"], "+ sidor"],
-  "397eee070b43e276": "No canvases in this project",
   "397f3740c0212dad": [
     [
       "count",
@@ -5233,6 +5232,7 @@
     ]
   ],
   "3a16e63273d7d383": "Projects",
+  "37e8aca9f358a91f": "Senaste",
   "3a213909e52af774": "Var 6:e timme",
   "3a22d6e521b377c5": "Startas manuellt",
   "3a274eb447a7dc3c": "Ogiltig TIFF-remsa.",
@@ -5537,7 +5537,6 @@
   "3d01047596ba4f86": [["organization"], " begränsar trådar till Godkänn ändringar automatiskt."],
   "3d0196e1070ccbe0": "Visa den flytande förhandsvisningen när en agent öppnar en webbläsare eller enhet, om inte agenten säger något annat, och när du stänger den högra panelen.",
   "3d04fa76db44a4c8": ["Den här anslutningen kräver ", ["scope"], "."],
-  "3d06c5c1fd078848": "Arbetsytor",
   "3d084099adaeed61": "Autentiserad",
   "3d09a0b09a4f6800": "Recently updated",
   "3d0a4088eec48975": "Sluta bevaka en pull request",
@@ -7218,7 +7217,6 @@
   "4d05417a58dd4fc2": "Ingen instrumenterad I/O i applikationen har registrerats än.",
   "4d102d9038bd645c": "Kalkylbladsmall",
   "4d1054ac404cc03d": "Linux/WSL",
-  "4d156827cbd0863f": "No matching canvases",
   "4d1ac47e59ac5c68": "Använder SSE, som T3 Code inte stöder.",
   "4d1ce2c25d0cde77": "Prefix",
   "4d23b5f990f701dd": "Åt båda håll",
@@ -7926,6 +7924,7 @@
   "547d15c444d601ac": "Skriptet sparades, men den här anslutningen kan inte längre ändra kortkommandon.",
   "547f96861c267f10": "Läste fil",
   "5480cdeb9795f7a1": "Ingen ansluten miljö kan lägga till ett projekt",
+  "bcf55eaaf00a478b": "Alla arbetsytor",
   "5481d774ff388a5c": [
     "Den här appen kan inte byta: dess server är äldre än databaskontrollerna; uppdatera den på ",
     ["from"],
@@ -9532,6 +9531,9 @@
   "6756ae8537340415": "Esc kasserar inspelningen",
   "67571d84e5950239": "Återställer...",
   "675ace56292fd9f2": "Filter by project",
+  "03016dbf0767b028": "Inga matchande arbetsytor",
+  "3112979743c3f31f": "Inga arbetsytor i det här projektet",
+  "64355e242518f796": "Inga arbetsytor ännu",
   "67684646fd3d0740": "Ta även med färdigheter i kommandomenyn /. Färdigheter visas alltid när du skriver $.",
   "6769d95831ddd2d2": "Bas",
   "6776c8c65bce6d94": [
@@ -9817,16 +9819,6 @@
   ],
   "6a04fa75dce373d6": "Diffens filinnehåll är inte tillgängligt för den här markeringen.",
   "6a09543ad18a70db": "Certifikatutfärdaren är inte betrodd",
-  "6a0a1084908051d1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " canvas"],
-        "other": [["count"], " canvases"]
-      }
-    ]
-  ],
   "6a0a61799496d235": [
     [
       "status",
@@ -12637,7 +12629,6 @@
   "8741aa00df2aae1a": "linear jira ärenden ärendehanterare team api-nyckel anslut koppla projekt issues",
   "874677ba5dd6e121": "MCP-URL kopierad",
   "8747248ce40d33be": "Gren",
-  "874c416645275739": "All canvases",
   "874f580f14f98712": "Inga lokala commits att pusha.",
   "8751a5e7387b6e20": "Användningsmått",
   "875235e18aff9e7e": "Arkivera tråd",
@@ -12960,7 +12951,6 @@
   "8a0556dd1ca859bf": "Anslut en miljö för att ange modellpriser.",
   "8a0d63098b57730b": "Standardarbetsyta",
   "8a0ee30310422da0": "Apple Speech hanterar tystnad på egen hand.",
-  "8a135e63b19b5636": "Settings",
   "8a14edbbeff4ced8": ["Kunde inte uppdatera miljöns molninställningar: ", ["detail"]],
   "8a180a194cd718f9": "Orientering",
   "8a239b0b1a372440": "Kunde inte kopiera webhook-URL:en till urklipp.",
@@ -13161,7 +13151,6 @@
   "8c7ca771b5379228": "Kunde inte uppdatera allt",
   "8c7e8e15a62e2dea": "Hur T3 Code når den",
   "8c80d344438840fa": "Gul",
-  "8c832a04815bdfdd": "Chats",
   "8c876bf61f962449": "Visa ett förutsagt nästa meddelande i det tomma inmatningsfältet efter en omgång, för leverantörer som stöder det. Tab använder det på webben och datorn, mellanslag i mobilen. Varje förslag är en extra cachad begäran i ditt abonnemang. Öppna trådar kan behöva startas om för att ta in en ändring.",
   "8c92f29a2b29adb5": "Ej committade ändringar",
   "8c93ad0dee246874": "ChatGPT-inloggningen i den primära miljön avbröts. Försök igen.",
@@ -15906,6 +15895,7 @@
   "a9c9ac8d192e9ac8": "Ansluter video…",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
   "a9cf0307b74d1ead": "Kunde inte förbereda PNG-filen. Prova en mindre bild.",
+  "42daac77f74a29cd": "Alla arbetsytor",
   "a9d12fc831bed0a8": "Antal",
   "a9d175e987c826db": "Länka pull request till tråd",
   "a9d4380a5bd24f74": "Hastighet: uppdatera servern för den här benchmarken",
@@ -17730,7 +17720,6 @@
   "bce781677dec6069": "Det gick inte att arkivera tråden",
   "bceed73aed25e9b6": "Sida vid sida",
   "bcf43ae7b6c16ae5": "Städar upp…",
-  "bd0120dfa7e34f57": "Chats",
   "bd07ccc79ad985fc": "Begränsat stöd",
   "bd129acbdbfac7e9": "Sammanslagningsnyckel",
   "bd193e3c7d88a4b3": "Inmatningsfält: ansträngning",
@@ -23113,6 +23102,9 @@
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "f64edbc1f7a8bab3": "Svävande enhetsförhandsvisning",
   "f64ffea16cb8c16f": "Most cards",
+  "89324eb1eb883e7c": "Inga matchande arbetsytor",
+  "ce7b5e204879309a": "Inga arbetsytor i det här projektet",
+  "b0e29d8782e0a7a6": "Inga arbetsytor ännu",
   "f652df7b3176c9d3": ["Från ", ["branch"], " (fjärr)"],
   "f65628d38ac7f74e": [
     "Ladda ned en talmodell en gång. Ditt ljud transkriberas på ",
@@ -23422,7 +23414,6 @@
   "f9a96943b2430d2b": "Sök teman...",
   "f9aca37d9d1c0ab4": "Röstinmatningen har inget utkast att spela in i.",
   "f9acaf4dcbd2ad74": "Ta bort villkor",
-  "f9b046a6d9ac0a90": "Canvases",
   "f9c66e42006b8ced": "tal transkribering putsa rensa leverantör prompt efterbearbetning",
   "f9c7065f2fcf5c40": "Aktivera nätverksåtkomst",
   "f9caec72d5132aad": "Använd",
@@ -23881,7 +23872,6 @@
   ],
   "ff5390ce987074ee": "Miljön är inte ansluten.",
   "ff56417bdb195448": ["Miljö: ", ["environment"]],
-  "ff5a097b0e665ed6": "No canvases yet",
   "ff5f1c260e87ecde": "Kontrollera att backenden kan nås från den här webbläsaren, stöder CORS för webbaserade klienter och betjänas via HTTPS när den här sidan öppnas via HTTPS.",
   "ff69810de5340bfb": "klar",
   "ff6c7578d7672602": [

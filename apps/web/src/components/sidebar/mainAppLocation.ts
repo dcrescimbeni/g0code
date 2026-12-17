@@ -37,6 +37,7 @@ export function isShellLessPage(pathname: string) {
 
 const isImporterPage = (pathname: string) => /^\/welcome\/?$/.test(pathname);
 
+let lastThreadsHref = "/";
 let mainAppHref: string | null = null;
 interface AppModalReturnLocation {
   readonly href: string;
@@ -76,6 +77,7 @@ function dismissAppModalEntries(keys: readonly string[]) {
 
 /** Remembers where Settings, Usage, and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
+  lastThreadsHref = "/";
   initialHistoryIndex = router.state.location.state.__TSR_index;
   appModalReturnLocations = [];
   const record = () => {
@@ -123,7 +125,15 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
       threadTarget: resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}),
       isImporterOverAppModal: isOverAppModal && isImporterPage(pathname),
     });
-    if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
+    if (!isSidebarUtilityPage(pathname)) {
+      mainAppHref = href;
+      if (
+        !isImporterPage(pathname) &&
+        !/^\/canvases\/?$/.test(pathname) &&
+        !pathname.startsWith("/canvas/")
+      )
+        lastThreadsHref = href;
+    }
   };
   record();
   // Forward onto a dismissed modal returns to the page it closed to instead of reopening it.
@@ -143,6 +153,28 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
 /** The thread Settings or Usage opened over, for views mounted while the modal is open. */
 export function getAppModalReturnThreadTarget() {
   return appModalReturnLocations.at(-1)?.threadTarget ?? null;
+}
+
+export function isCanvasHubPage(pathname: string) {
+  return /^\/canvases\/?$/.test(pathname);
+}
+
+/** Whether the unified sidebar should keep the Canvas tab active for this pathname. */
+export function isCanvasSidebarActive(pathname: string) {
+  if (isCanvasHubPage(pathname)) return true;
+  if (isAppModalPage(pathname)) {
+    const returnHref = appModalReturnLocations.at(-1)?.href;
+    return returnHref ? isCanvasHubPage(returnHref.split(/[?#]/)[0] ?? "") : false;
+  }
+  if (isSidebarUtilityPage(pathname)) {
+    return mainAppHref ? isCanvasHubPage(mainAppHref.split(/[?#]/)[0] ?? "") : false;
+  }
+  return false;
+}
+
+export function useNavigateToThreads() {
+  const navigate = useNavigate();
+  return () => navigate({ href: lastThreadsHref });
 }
 
 export function useNavigateToMainApp() {

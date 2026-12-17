@@ -2011,6 +2011,8 @@
   "15eb78d09462585e": "Przewodnik po różnicach i wskazówki, co czytać uważnie.",
   "15ee8bc75c1646fe": "Najpierw wybierz pull request",
   "15f5f03f58a86ce7": "List view",
+  "a2ef84f06ff5c4e1": ["Płótna: ", ["count"]],
+  "fb5c8f81e8083f72": "Płótno",
   "15ff0de995d2f414": "Brak własnych cen lub mapowań. Dodaj wiersz, aby je ustawić.",
   "16001dc86b606203": "Co się stało",
   "16062ac4bcd9ab9e": "Notatka",
@@ -2566,7 +2568,6 @@
   "1be5381706b2bf35": "Stan zasilania, bezczynności, blokady i termiczny dostarcza host aplikacji komputerowej. Telemetria procesów pozostaje w pełni aktywna w tej sesji przeglądarki.",
   "1be55b1db636492b": "Zakończono",
   "1beaf4a85c14844b": "Kod parowania",
-  "1c08a49dc0321307": "Canvas hub navigation",
   "1c0b60942485e277": [["organization"], " zarządza aktualizacjami T3 Code."],
   "1c0ea80db888744e": "Nie znaleziono modeli",
   "1c17416799e52ded": "Wybieraj okno za każdym razem",
@@ -2773,7 +2774,6 @@
   "1dfac1ff9d18080f": "Czat: Nowy",
   "1e01c8fef070fabc": ["Trwale usunąć natywną sesję ACP \\\"", ["session"], "\\\"?"],
   "1e04834c2ea257b5": "Co najmniej jeden motyw kolorystyczny w tym rozszerzeniu nie mógł zostać zaimportowany bezpiecznie.",
-  "1e04eabe18a9cd0f": "Search canvases…",
   "1e088960607c3f2d": "Prompt został odłożony, ale pamięć przeglądarki odrzuciła jego obrazy. Będą brakować po odświeżeniu.",
   "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
   "1e18736c5a0b0c8f": ["na ", ["environment"]],
@@ -3325,7 +3325,6 @@
   "2460963f1dc69e20": ["Skomentuj wiersze ", ["rangeLabel"]],
   "246548713fddbef9": "Edytowanie preferencji środowiska i skrótów klawiszowych.",
   "246f4ced8ab2303e": "Pobieranie gałęzi bazowej",
-  "246faae6ab51fc1c": "Search canvases",
   "247271111f0b1553": ["Zaloguj się do ", ["server"]],
   "24894c6827082fb9": "Usuń gałąź",
   "24956820c78ad1b3": "Zaznaczenie na tablicy",
@@ -3445,7 +3444,6 @@
   "25692f9f3c0e85da": "Domyślne z rejestru",
   "256a3b4f3e3f3ac8": "Otwórz podgląd w prawym panelu",
   "256a718904049152": "Skrót",
-  "256e4828e58bfa9a": "All canvases",
   "2574c185a04794cc": "Nie udało się usunąć powiązania konta T3 Chat.",
   "257dd12afa7a13d4": ["Otwórz ponownie #", ["number"]],
   "257edec5a125ff6e": "Błąd dostawcy",
@@ -3839,6 +3837,8 @@
   "29b81a372276b911": "Działał",
   "29d01a21b68f3db0": "Duży",
   "29d8b88c443dab1f": "Ostatnio zaktualizowane",
+  "c52902705b2f77c8": "Szukaj płócien",
+  "172406cca2881ced": "Szukaj płócien…",
   "29da4b42e31e8c18": "Motyw: Wybierz",
   "29dd981bf838aad1": "Tylko jeśli klient go ma",
   "29e03bbf849d87e3": "Nie udało się odczytać tekstu ze schowka.",
@@ -5460,7 +5460,6 @@
   "3979ff2f2d666a00": "Sprawdź, czy gałąź nadal istnieje i nie jest objęta checkoutem w innym miejscu, a następnie spróbuj ponownie.",
   "397b79de870fa784": "Przypięto 1 wątek",
   "397d7cee615a9376": [["count"], "+ stron"],
-  "397eee070b43e276": "No canvases in this project",
   "397f3740c0212dad": [
     [
       "count",
@@ -5555,6 +5554,7 @@
     ]
   ],
   "3a16e63273d7d383": "Projects",
+  "37e8aca9f358a91f": "Ostatnie",
   "3a213909e52af774": "Co 6 godzin",
   "3a22d6e521b377c5": "Uruchomione ręcznie",
   "3a274eb447a7dc3c": "Nieprawidłowy pas TIFF.",
@@ -5880,7 +5880,6 @@
   ],
   "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",
   "3d04fa76db44a4c8": ["To połączenie wymaga ", ["scope"], "."],
-  "3d06c5c1fd078848": "Tablice",
   "3d084099adaeed61": "Uwierzytelniono",
   "3d09a0b09a4f6800": "Recently updated",
   "3d0a4088eec48975": "Przestań obserwować pull request",
@@ -7714,7 +7713,6 @@
   "4d05417a58dd4fc2": "Nie zarejestrowano jeszcze żadnego instrumentowanego we/wy aplikacji.",
   "4d102d9038bd645c": "Szablon arkusza",
   "4d1054ac404cc03d": "Linux/WSL",
-  "4d156827cbd0863f": "No matching canvases",
   "4d1ac47e59ac5c68": "Używa SSE, którego T3 Code nie obsługuje.",
   "4d1ce2c25d0cde77": "Prefiks",
   "4d23b5f990f701dd": "Dwustronne",
@@ -8493,6 +8491,7 @@
   "547d15c444d601ac": "Skrypt został zapisany, ale to połączenie nie może już zmieniać skrótów klawiszowych.",
   "547f96861c267f10": "Odczytano plik",
   "5480cdeb9795f7a1": "Żadne połączone środowisko nie może dodać projektu",
+  "bcf55eaaf00a478b": "Wszystkie płótna",
   "5481d774ff388a5c": [
     "Ta aplikacja nie może przełączyć: jej serwer jest starszy niż sprawdzanie bazy danych; najpierw zaktualizuj ją na ",
     ["from"],
@@ -10208,6 +10207,9 @@
   "6756ae8537340415": "Esc odrzuca nagranie",
   "67571d84e5950239": "Przywracanie...",
   "675ace56292fd9f2": "Filter by project",
+  "03016dbf0767b028": "Brak pasujących płócien",
+  "3112979743c3f31f": "Brak płócien w tym projekcie",
+  "64355e242518f796": "Nie ma jeszcze płócien",
   "67684646fd3d0740": "Uwzględnij też umiejętności w menu poleceń /. Umiejętności pojawiają się zawsze, gdy wpisujesz $.",
   "6769d95831ddd2d2": "Baza",
   "6776c8c65bce6d94": [
@@ -10506,16 +10508,6 @@
   ],
   "6a04fa75dce373d6": "Zawartość pliku diff jest niedostępna dla tego zaznaczenia.",
   "6a09543ad18a70db": "Centrum certyfikacji nie jest zaufane",
-  "6a0a1084908051d1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " canvas"],
-        "other": [["count"], " canvases"]
-      }
-    ]
-  ],
   "6a0a61799496d235": [
     [
       "status",
@@ -13558,7 +13550,6 @@
   "8741aa00df2aae1a": "linear jira zgłoszenia tracker zespół klucz api połącz powiąż projekt",
   "874677ba5dd6e121": "Skopiowano adres URL MCP",
   "8747248ce40d33be": "Gałąź",
-  "874c416645275739": "All canvases",
   "874f580f14f98712": "Brak lokalnych commitów do przesłania.",
   "8751a5e7387b6e20": "Metryka użycia",
   "875235e18aff9e7e": "Zarchiwizuj wątek",
@@ -13903,7 +13894,6 @@
   "8a0556dd1ca859bf": "Połącz środowisko, aby ustawić ceny modeli.",
   "8a0d63098b57730b": "Domyślny workspace",
   "8a0ee30310422da0": "Apple Speech samo obsługuje ciszę.",
-  "8a135e63b19b5636": "Settings",
   "8a14edbbeff4ced8": ["Nie udało się zaktualizować preferencji chmury środowiska: ", ["detail"]],
   "8a180a194cd718f9": "Orientacja",
   "8a239b0b1a372440": "Nie udało się skopiować adresu URL webhooka do schowka.",
@@ -14116,7 +14106,6 @@
   "8c7ca771b5379228": "Nie udało się zaktualizować wszystkiego",
   "8c7e8e15a62e2dea": "Jak T3 Code się z nim łączy",
   "8c80d344438840fa": "Żółty",
-  "8c832a04815bdfdd": "Chats",
   "8c876bf61f962449": "Pokazuj przewidywaną następną wiadomość w pustym composerze po turze, u dostawców, którzy to obsługują. W przeglądarce i na komputerze wpisuje ją Tab, na telefonie spacja. Każda to dodatkowe zapisane żądanie w ramach Twojego planu. Otwarte wątki mogą wymagać restartu, by uwzględnić zmianę.",
   "8c92f29a2b29adb5": "Niezacommitowane zmiany",
   "8c93ad0dee246874": "Logowanie do ChatGPT w głównym środowisku zostało przerwane. Spróbuj ponownie.",
@@ -17083,6 +17072,7 @@
   "a9c9ac8d192e9ac8": "Łączenie wideo…",
   "a9c9b92f663fa340": "Import z tej przeglądarki nie jest możliwy na tej platformie.",
   "a9cf0307b74d1ead": "Nie udało się przygotować pliku PNG. Spróbuj użyć mniejszego obrazu.",
+  "42daac77f74a29cd": "Wszystkie płótna",
   "a9d12fc831bed0a8": "Ilość",
   "a9d175e987c826db": "Powiąż pull request z wątkiem",
   "a9d4380a5bd24f74": "Szybkość: zaktualizuj serwer dla tego benchmarku",
@@ -19075,7 +19065,6 @@
   "bce781677dec6069": "Nie udało się zarchiwizować wątku",
   "bceed73aed25e9b6": "Obok siebie",
   "bcf43ae7b6c16ae5": "Czyszczenie…",
-  "bd0120dfa7e34f57": "Chats",
   "bd07ccc79ad985fc": "Ograniczona obsługa",
   "bd129acbdbfac7e9": "Klucz scalania",
   "bd193e3c7d88a4b3": "Composer: Wysiłek",
@@ -24923,6 +24912,9 @@
   "f64cfb78d6194173": "beta alfa simlock callstack symulator emulator ios android pula dzierżawa brama",
   "f64edbc1f7a8bab3": "Pływający podgląd urządzenia",
   "f64ffea16cb8c16f": "Most cards",
+  "89324eb1eb883e7c": "Brak pasujących płócien",
+  "ce7b5e204879309a": "Brak płócien w tym projekcie",
+  "b0e29d8782e0a7a6": "Nie ma jeszcze płócien",
   "f652df7b3176c9d3": ["Z ", ["branch"], " (remote)"],
   "f65628d38ac7f74e": [
     "Pobierz model mowy jednorazowo. Twoje audio jest transkrybowane na ",
@@ -25243,7 +25235,6 @@
   "f9a96943b2430d2b": "Szukaj motywów...",
   "f9aca37d9d1c0ab4": "Wprowadzanie głosowe nie ma szkicu, do którego można nagrywać.",
   "f9acaf4dcbd2ad74": "Usuń warunek",
-  "f9b046a6d9ac0a90": "Canvases",
   "f9c66e42006b8ced": "mowa transkrypcja dopracuj czysty dostawca prompt przetwarzanie końcowe",
   "f9c7065f2fcf5c40": "Włącz dostęp do sieci",
   "f9caec72d5132aad": "Użycie",
@@ -25753,7 +25744,6 @@
   ],
   "ff5390ce987074ee": "Środowisko nie jest połączone.",
   "ff56417bdb195448": ["Środowisko: ", ["environment"]],
-  "ff5a097b0e665ed6": "No canvases yet",
   "ff5f1c260e87ecde": "Sprawdź, czy backend jest osiągalny z tej przeglądarki, obsługuje CORS dla klientów hostowanych i jest serwowany po HTTPS, gdy ta strona jest otwierana z HTTPS.",
   "ff69810de5340bfb": "gotowe",
   "ff6c7578d7672602": [

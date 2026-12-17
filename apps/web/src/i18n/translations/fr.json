@@ -1911,6 +1911,8 @@
   "15eb78d09462585e": "Un parcours du diff et des points à lire attentivement.",
   "15ee8bc75c1646fe": "Sélectionnez d’abord une pull request",
   "15f5f03f58a86ce7": "List view",
+  "a2ef84f06ff5c4e1": ["Canevas: ", ["count"]],
+  "fb5c8f81e8083f72": "Canevas",
   "15ff0de995d2f414": "Aucun prix ni correspondance personnalisés. Ajoutez une ligne pour en définir un.",
   "16001dc86b606203": "Ce qui s’est passé",
   "16062ac4bcd9ab9e": "Note",
@@ -2452,7 +2454,6 @@
   "1be5381706b2bf35": "L’alimentation, l’inactivité, le verrouillage et l’état thermique sont fournis par l’hôte de bureau. La télémétrie des processus reste pleinement active dans cette session de navigateur.",
   "1be55b1db636492b": "Fin",
   "1beaf4a85c14844b": "Code d’appairage",
-  "1c08a49dc0321307": "Canvas hub navigation",
   "1c0b60942485e277": [["organization"], " gère les mises à jour de T3 Code."],
   "1c0ea80db888744e": "Aucun modèle trouvé",
   "1c17416799e52ded": "Choisir une fenêtre à chaque fois",
@@ -2656,7 +2657,6 @@
   "1dfac1ff9d18080f": "Discussion : nouvelle",
   "1e01c8fef070fabc": ["Supprimer définitivement la session ACP native « ", ["session"], " » ?"],
   "1e04834c2ea257b5": "Un ou plusieurs thèmes de couleurs de cette extension n’ont pas pu être importés en toute sécurité.",
-  "1e04eabe18a9cd0f": "Search canvases…",
   "1e088960607c3f2d": "Le prompt a été mis de côté, mais le stockage du navigateur a refusé ses images. Elles manqueront si vous rechargez.",
   "1e152e52e1854268": "Cet environnement ne prend pas en charge ce paramètre. Mettez-y T3 Code à jour.",
   "1e18736c5a0b0c8f": ["sur ", ["environment"]],
@@ -3158,7 +3158,6 @@
   "2460963f1dc69e20": ["Commenter les lignes ", ["rangeLabel"]],
   "246548713fddbef9": "Modifier les préférences et les raccourcis clavier de l’environnement.",
   "246f4ced8ab2303e": "Récupérer la branche de base",
-  "246faae6ab51fc1c": "Search canvases",
   "247271111f0b1553": ["Se connecter à ", ["server"]],
   "24894c6827082fb9": "Supprimer la branche",
   "24956820c78ad1b3": "Sélection du canevas",
@@ -3272,7 +3271,6 @@
   "25692f9f3c0e85da": "Valeur par défaut du registre",
   "256a3b4f3e3f3ac8": "Ouvrir l’aperçu dans le panneau de droite",
   "256a718904049152": "Raccourci",
-  "256e4828e58bfa9a": "All canvases",
   "2574c185a04794cc": "Impossible de dissocier le compte T3 Chat.",
   "257dd12afa7a13d4": ["Rouvrir #", ["number"]],
   "257edec5a125ff6e": "Erreur du fournisseur",
@@ -3643,6 +3641,8 @@
   "29b81a372276b911": "A travaillé",
   "29d01a21b68f3db0": "Grand",
   "29d8b88c443dab1f": "Mises à jour récemment",
+  "c52902705b2f77c8": "Rechercher des canevas",
+  "172406cca2881ced": "Rechercher des canevas…",
   "29da4b42e31e8c18": "Thème : sélectionner",
   "29dd981bf838aad1": "Seulement si le client en a un",
   "29e03bbf849d87e3": "Impossible de lire le texte depuis le presse-papiers.",
@@ -5208,7 +5208,6 @@
   "3979ff2f2d666a00": "Vérifiez que la branche existe toujours et qu’elle n’est pas utilisée ailleurs, puis réessayez.",
   "397b79de870fa784": "1 fil épinglé",
   "397d7cee615a9376": [["count"], "+ pages"],
-  "397eee070b43e276": "No canvases in this project",
   "397f3740c0212dad": [
     [
       "count",
@@ -5295,6 +5294,7 @@
     ]
   ],
   "3a16e63273d7d383": "Projects",
+  "37e8aca9f358a91f": "Récents",
   "3a213909e52af774": "Toutes les 6 heures",
   "3a22d6e521b377c5": "Démarré à la main",
   "3a274eb447a7dc3c": "Bande TIFF non valide.",
@@ -5602,7 +5602,6 @@
   ],
   "3d0196e1070ccbe0": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, et quand vous fermez le panneau de droite.",
   "3d04fa76db44a4c8": ["Cette connexion nécessite ", ["scope"], "."],
-  "3d06c5c1fd078848": "Canevas",
   "3d084099adaeed61": "Authentifié",
   "3d09a0b09a4f6800": "Recently updated",
   "3d0a4088eec48975": "Arrêter de suivre une pull request",
@@ -7303,7 +7302,6 @@
   "4d05417a58dd4fc2": "Aucune E/S applicative instrumentée n’a encore été enregistrée.",
   "4d102d9038bd645c": "Modèle de feuille de calcul",
   "4d1054ac404cc03d": "Linux/WSL",
-  "4d156827cbd0863f": "No matching canvases",
   "4d1ac47e59ac5c68": "Utilise SSE, qui n'est pas pris en charge par T3 Code.",
   "4d1ce2c25d0cde77": "Préfixe",
   "4d23b5f990f701dd": "Dans les deux sens",
@@ -8018,6 +8016,7 @@
   "547d15c444d601ac": "Le script a été enregistré, mais cette connexion ne peut plus modifier les raccourcis clavier.",
   "547f96861c267f10": "Fichier lu",
   "5480cdeb9795f7a1": "Aucun environnement connecté ne peut ajouter de projet",
+  "bcf55eaaf00a478b": "Tous les canevas",
   "5481d774ff388a5c": [
     "Cette app ne peut pas basculer : son serveur est antérieur aux vérifications de base de données ; mettez-le d’abord à jour sur ",
     ["from"],
@@ -9642,6 +9641,9 @@
   "6756ae8537340415": "Esc annule l'enregistrement",
   "67571d84e5950239": "Restauration...",
   "675ace56292fd9f2": "Filter by project",
+  "03016dbf0767b028": "Aucun canevas correspondant",
+  "3112979743c3f31f": "Aucun canevas dans ce projet",
+  "64355e242518f796": "Aucun canevas pour le moment",
   "67684646fd3d0740": "Inclut aussi les skills dans le menu de commandes /. Les skills apparaissent toujours quand vous tapez $.",
   "6769d95831ddd2d2": "Base",
   "6776c8c65bce6d94": [
@@ -9931,16 +9933,6 @@
   ],
   "6a04fa75dce373d6": "Le contenu des fichiers du diff n’est pas disponible pour cette sélection.",
   "6a09543ad18a70db": "L’autorité de certification n’est pas approuvée",
-  "6a0a1084908051d1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " canvas"],
-        "other": [["count"], " canvases"]
-      }
-    ]
-  ],
   "6a0a61799496d235": [
     [
       "status",
@@ -12785,7 +12777,6 @@
   "8741aa00df2aae1a": "linear jira tickets gestionnaire équipe clé api connecter lier projet",
   "874677ba5dd6e121": "URL MCP copiée",
   "8747248ce40d33be": "Branche",
-  "874c416645275739": "All canvases",
   "874f580f14f98712": "Aucun commit local à pousser.",
   "8751a5e7387b6e20": "Métrique d’utilisation",
   "875235e18aff9e7e": "Archiver le fil",
@@ -13108,7 +13099,6 @@
   "8a0556dd1ca859bf": "Connectez un environnement pour définir les prix des modèles.",
   "8a0d63098b57730b": "Espace de travail par défaut",
   "8a0ee30310422da0": "Apple Speech gère lui-même les silences.",
-  "8a135e63b19b5636": "Settings",
   "8a14edbbeff4ced8": [
     "Impossible de mettre à jour les préférences cloud de l’environnement : ",
     ["detail"]
@@ -13311,7 +13301,6 @@
   "8c7ca771b5379228": "Impossible de tout mettre à jour",
   "8c7e8e15a62e2dea": "Comment T3 Code le joint",
   "8c80d344438840fa": "Jaune",
-  "8c832a04815bdfdd": "Chats",
   "8c876bf61f962449": "Affiche un prochain message suggéré dans la zone de saisie vide après un tour, pour les fournisseurs qui le prennent en charge. Tab l’utilise sur le web et le bureau, Espace sur mobile. Chaque suggestion est une requête en cache supplémentaire sur votre forfait. Les fils ouverts peuvent nécessiter un redémarrage pour appliquer un changement.",
   "8c92f29a2b29adb5": "Modifications non commitées",
   "8c93ad0dee246874": "La connexion à ChatGPT sur l’environnement principal a été interrompue. Réessayez.",
@@ -16080,6 +16069,7 @@
   "a9c9ac8d192e9ac8": "Connexion de la vidéo…",
   "a9c9b92f663fa340": "L’import depuis ce navigateur n’est pas possible sur cette plateforme.",
   "a9cf0307b74d1ead": "Impossible de préparer le PNG. Essayez une image plus petite.",
+  "42daac77f74a29cd": "Tous les canevas",
   "a9d12fc831bed0a8": "Quantité",
   "a9d175e987c826db": "Associer une pull request au fil",
   "a9d4380a5bd24f74": "Vitesse : mettez à jour le serveur pour ce benchmark",
@@ -17932,7 +17922,6 @@
   "bce781677dec6069": "Échec de l’archivage du fil",
   "bceed73aed25e9b6": "Côte à côte",
   "bcf43ae7b6c16ae5": "Nettoyage…",
-  "bd0120dfa7e34f57": "Chats",
   "bd07ccc79ad985fc": "Prise en charge limitée",
   "bd129acbdbfac7e9": "Clé de regroupement",
   "bd193e3c7d88a4b3": "Zone de saisie : effort",
@@ -23382,6 +23371,9 @@
   "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "f64edbc1f7a8bab3": "Aperçu flottant de l’appareil",
   "f64ffea16cb8c16f": "Most cards",
+  "89324eb1eb883e7c": "Aucun canevas correspondant",
+  "ce7b5e204879309a": "Aucun canevas dans ce projet",
+  "b0e29d8782e0a7a6": "Aucun canevas pour le moment",
   "f652df7b3176c9d3": ["Depuis ", ["branch"], " (distante)"],
   "f65628d38ac7f74e": [
     "Téléchargez un modèle vocal une seule fois. Votre audio est transcrit sur ",
@@ -23690,7 +23682,6 @@
   "f9a96943b2430d2b": "Rechercher des thèmes...",
   "f9aca37d9d1c0ab4": "La saisie vocale n’a aucun brouillon dans lequel enregistrer.",
   "f9acaf4dcbd2ad74": "Supprimer la condition",
-  "f9b046a6d9ac0a90": "Canvases",
   "f9c66e42006b8ced": "parole transcription peaufiner nettoyer fournisseur prompt post-traitement",
   "f9c7065f2fcf5c40": "Activer l’accès réseau",
   "f9caec72d5132aad": "Utiliser",
@@ -24152,7 +24143,6 @@
   ],
   "ff5390ce987074ee": "L’environnement n’est pas connecté.",
   "ff56417bdb195448": ["Environnement : ", ["environment"]],
-  "ff5a097b0e665ed6": "No canvases yet",
   "ff5f1c260e87ecde": "Vérifiez que le backend est joignable depuis ce navigateur, qu’il prend en charge CORS pour les clients hébergés et qu’il est servi en HTTPS si cette page est ouverte en HTTPS.",
   "ff69810de5340bfb": "terminé",
   "ff6c7578d7672602": [

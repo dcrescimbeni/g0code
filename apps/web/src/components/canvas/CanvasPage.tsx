@@ -261,7 +261,7 @@ export function CanvasPage({
           <WorkspacePageHeader electron={isElectron}>
             <Button size="sm" variant="ghost-muted" render={<Link to="/canvases" />}>
               <LayoutGridIcon />
-              <T>All canvases</T>
+              <T>All canvas</T>
             </Button>
           </WorkspacePageHeader>
           <div className="m-auto px-4 text-sm text-muted-foreground" role="status">
