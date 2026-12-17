@@ -116,6 +116,7 @@ export const CanvasDiffVersionCheckpoint = Schema.Struct({
   checkpointId: CheckpointId,
   scopeId: CheckpointScopeId,
   appRunOrdinal: Schema.Int,
+  fromTurnCount: Schema.optionalKey(Schema.Int),
   gitCheckpointRef: Schema.String,
   filesChanged: CanvasChangedFiles,
   summaryMarkdown: Schema.optionalKey(Schema.String),

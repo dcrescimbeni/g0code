@@ -48,7 +48,7 @@ export function diffThreadId(
 
 export function canvasDiffRange(version: CanvasDiffVersionCheckpoint) {
   return {
-    fromTurnCount: Math.max(0, version.appRunOrdinal - 1),
+    fromTurnCount: version.fromTurnCount ?? Math.max(0, version.appRunOrdinal - 1),
     toTurnCount: version.appRunOrdinal,
     ignoreWhitespace: false,
   };

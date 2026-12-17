@@ -108,6 +108,7 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
   const replies: Array<{
     markdown: string;
     file?: string;
+    externalFile?: string;
     read?: string;
     images?: Array<{ path: string } | { data: string }>;
     pending?: boolean;
@@ -207,6 +208,8 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
       }
       return run;
     }
+    const changedFile = reply.file ?? reply.externalFile;
+    const tools = reply.file ? [undefined, ...(reply.images ?? [])] : (reply.images ?? []);
     const events: OrchestrationV2DomainEvent[] = [
       {
         ...base,
@@ -227,7 +230,7 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
           updatedAt: time,
         },
       },
-      ...(reply.images ?? []).map((image, index): OrchestrationV2DomainEvent => ({
+      ...tools.map((image, index): OrchestrationV2DomainEvent => ({
         ...base,
         id: EventId.make(id + ":image:" + index),
         type: "turn-item.updated",
@@ -247,14 +250,18 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
           startedAt: time,
           completedAt: time,
           updatedAt: time,
-          toolName: "generate",
+          toolName: image ? "generate" : "write",
           input: {},
-          ...("path" in image
-            ? { generatedImage: image }
-            : {
-                generatedImage: "output",
-                output: { content: [{ type: "image", mimeType: "image/png", data: image.data }] },
-              }),
+          ...(image === undefined
+            ? {}
+            : "path" in image
+              ? { generatedImage: image }
+              : {
+                  generatedImage: "output",
+                  output: {
+                    content: [{ type: "image", mimeType: "image/png", data: image.data }],
+                  },
+                }),
         },
       })),
       ...(reply.read
@@ -300,8 +307,8 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
           appRunOrdinal: ordinal,
           ref: CheckpointRef.make("refs/checkpoints/" + id),
           status: "ready",
-          files: reply.file
-            ? [{ path: reply.file, kind: "modified", additions: ordinal, deletions: 0 }]
+          files: changedFile
+            ? [{ path: changedFile, kind: "modified", additions: ordinal, deletions: 0 }]
             : [],
           capturedAt: time,
         },
@@ -718,12 +725,15 @@ function makeFixture(capture: Effect.Effect<void> = Effect.void) {
             }),
         }),
         Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({
-          getTurnDiff: (input) =>
+          getTurnDiff: (input, format) =>
             Effect.sync(() => {
               diffQueries.push(input);
               return {
                 ...input,
-                diff: "diff --git a/src/main.ts b/src/main.ts\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n",
+                diff:
+                  format === "numstat"
+                    ? "2\t1\tearlier.ts\0"
+                    : "diff --git a/src/main.ts b/src/main.ts\n--- a/src/main.ts\n+++ b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n",
               };
             }),
         }),
@@ -1699,6 +1709,25 @@ describe("CanvasOrchestrationService", () => {
           activeDiffVersion: 2,
           diffVersions: [{ version: 1 }, { version: 2, summaryMarkdown: "Second change." }],
         });
+        const question = card(canvasId, "question", "Explain this");
+        yield* service.saveGraph({
+          canvasId,
+          createNodes: [question],
+          upsertEdges: [pull(canvasId, diff.id, question.id)],
+        });
+        fixture.replies.push({
+          markdown: "Explanation",
+          read: "src/main.ts",
+          externalFile: "unrelated.ts",
+        });
+        const answer = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: question.id,
+          modelSelection,
+        });
+        const answered = yield* settle(service, answer);
+        expect(answered.nodes.find((n) => n.id === answer.targetNodeId)?.kind).toBe("response");
+        expect(answered.nodes.find((n) => n.id === diff.id)?.diffVersions).toHaveLength(2);
         const compare = card(canvasId, "compare", "Compare");
         yield* service.saveGraph({
           canvasId,
@@ -1754,7 +1783,12 @@ describe("CanvasOrchestrationService", () => {
         const prompt = card(canvasId, "delegate", "Delegate this");
         yield* service.saveGraph({ canvasId, createNodes: [prompt] });
         fixture.replies.push(
-          { markdown: "Delegating", delegate: true },
+          {
+            markdown: "Delegating",
+            delegate: true,
+            file: "earlier.ts",
+            images: [{ data: "iVBORw0KGgo=" }],
+          },
           { markdown: "Checking", delegate: true },
         );
         const started = yield* service.runPrompt({
@@ -1780,11 +1814,7 @@ describe("CanvasOrchestrationService", () => {
         );
         return { canvasId, started, wake };
       }).pipe(Effect.provide(Layer.fresh(Canvas.layer)), Effect.scoped);
-      fixture.replies.push({
-        markdown: "Finished",
-        file: "final.ts",
-        images: [{ data: "iVBORw0KGgo=" }],
-      });
+      fixture.replies.push({ markdown: "Finished" });
       const final = yield* fixture.deliver(wake.id);
       const service = yield* Canvas.CanvasOrchestrationService;
       yield* service.get({ canvasId });
@@ -1794,7 +1824,12 @@ describe("CanvasOrchestrationService", () => {
         latestRunId: final?.id,
         runStatus: "completed",
       });
-      expect(done.nodes.find((n) => n.kind === "diff")?.diffVersions?.[0]?.runId).toBe(final?.id);
+      expect(done.nodes.find((n) => n.kind === "diff")?.diffVersions?.[0]).toMatchObject({
+        runId: final?.id,
+        fromTurnCount: 0,
+        appRunOrdinal: 3,
+        filesChanged: [{ path: "earlier.ts", additions: 2, deletions: 1 }],
+      });
       expect(done.nodes.filter((n) => n.kind === "image")).toHaveLength(1);
     }).pipe(Effect.provide(fixture.layer));
   });

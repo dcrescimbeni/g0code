@@ -105,6 +105,7 @@ import {
   resolveAttachmentPathById,
   toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
+import { parseTurnDiffFilesFromNumstat } from "../checkpointing/Diffs.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "../config.ts";
 import { inferImageExtension } from "../imageMime.ts";
@@ -726,7 +727,7 @@ const make = Effect.gen(function* () {
           )
       : undefined;
     if (captured?.run) turn.apply({ type: "run.updated", payload: captured.run });
-    const checkpoint = captured?.checkpoint;
+
     // The bounded event stream omits inline image bytes.
     if (turn.needsImageOutput) {
       const { turnItems } = yield* threads
@@ -745,7 +746,7 @@ const make = Effect.gen(function* () {
       ? yield* threads
           .getThreadRecords(threadId, ["turnItems"], {
             turnItemRunIds: earlierRunIds,
-            turnItemTypes: ["dynamic_tool", "subagent"],
+            turnItemTypes: ["dynamic_tool", "subagent", "file_change", "command_execution"],
           })
           .pipe(
             Effect.map(({ turnItems }) =>
@@ -754,6 +755,56 @@ const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => []),
           )
       : [];
+    const mayModifyFiles = turn.mayModifyFiles(earlierItems);
+    const earlier =
+      turn.finished && earlierRunIds.length && mayModifyFiles
+        ? yield* Effect.forEach(earlierRunIds, (id) =>
+            threads.awaitRunCheckpoint(threadId, id).pipe(
+              Effect.map((result) => result.checkpoint),
+              Effect.orElseSucceed(() => undefined),
+            ),
+          )
+        : [];
+    const ready = [...earlier, captured?.checkpoint]
+      .flatMap((checkpoint) =>
+        mayModifyFiles && checkpoint?.status === "ready" && checkpoint.appRunOrdinal !== null
+          ? [{ ...checkpoint, appRunOrdinal: checkpoint.appRunOrdinal }]
+          : [],
+      )
+      .sort((a, b) => a.appRunOrdinal - b.appRunOrdinal);
+    const checkpoint = ready.at(-1);
+    const first = ready[0];
+    const fromTurnCount =
+      first && first !== checkpoint ? Math.max(0, first.appRunOrdinal - 1) : undefined;
+    const files =
+      fromTurnCount !== undefined && checkpoint
+        ? yield* diffs
+            .getTurnDiff(
+              {
+                threadId,
+                fromTurnCount,
+                toTurnCount: checkpoint.appRunOrdinal,
+                ignoreWhitespace: false,
+              },
+              "numstat",
+            )
+            .pipe(
+              Effect.map((result) => [
+                ...parseTurnDiffFilesFromNumstat(result.diff),
+                ...(result.repositories ?? []).flatMap((repo) =>
+                  parseTurnDiffFilesFromNumstat(repo.diff).map((file) => ({
+                    ...file,
+                    path: (repo.relativePath ? repo.relativePath + "/" : "") + file.path,
+                  })),
+                ),
+              ]),
+              Effect.catch((cause) =>
+                Effect.logWarning("canvas cohort diff unavailable", { threadId, cause }).pipe(
+                  Effect.as([]),
+                ),
+              ),
+            )
+        : (checkpoint?.files ?? []);
     const visited = new Set<ThreadId>([threadId]);
     const queue: ThreadId[] = [];
     const enqueue = (childThreadIds: readonly ThreadId[]) => {
@@ -828,12 +879,9 @@ const make = Effect.gen(function* () {
             ? { runError: missingImage ? "image_generation_failed" : "The canvas turn failed." }
             : {}),
         } satisfies CanvasNode;
-        const toolSummary = { ...turn.summary(edge.toolSummary, checkpoint), runId, status };
+        const toolSummary = { ...turn.summary(edge.toolSummary, files), runId, status };
         const finishedEdge = { ...liveEdge, toolSummary };
-        const diffOrdinal =
-          checkpoint?.status === "ready" && checkpoint.files.length
-            ? checkpoint.appRunOrdinal
-            : null;
+        const diffOrdinal = checkpoint && files.length ? checkpoint.appRunOrdinal : null;
         if (
           status === "interrupted" &&
           !markdown.trim() &&
@@ -950,7 +998,8 @@ const make = Effect.gen(function* () {
             scopeId: checkpoint.scopeId,
             appRunOrdinal: diffOrdinal,
             gitCheckpointRef: checkpoint.ref,
-            filesChanged: checkpoint.files.map(({ path, additions, deletions }) => ({
+            ...(fromTurnCount !== undefined && { fromTurnCount }),
+            filesChanged: files.map(({ path, additions, deletions }) => ({
               path,
               additions,
               deletions,

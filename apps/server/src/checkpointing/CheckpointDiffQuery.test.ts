@@ -50,6 +50,7 @@ function makeProjection(): ProjectionCheckpointContext {
 function layerFor(input: {
   readonly projection: Effect.Effect<ProjectionCheckpointContext, OrchestratorProjectionError>;
   readonly diffCheckpoints?: CheckpointStore.CheckpointStore["Service"]["diffCheckpoints"];
+  readonly hasStart?: boolean;
   readonly authoredPaths?: ReadonlySet<string>;
 }) {
   return CheckpointDiffQuery.layer.pipe(
@@ -59,6 +60,8 @@ function layerFor(input: {
           getCheckpointContext: () => input.projection,
         }),
         Layer.mock(CheckpointStore.CheckpointStore)({
+          hasCheckpointRef: ({ checkpointRef }) =>
+            Effect.succeed(Boolean(input.hasStart && checkpointRef.endsWith("/2-start"))),
           diffCheckpoints: input.diffCheckpoints ?? (() => Effect.succeed("diff")),
           listAuthoredPaths: () => Effect.succeed(input.authoredPaths ?? null),
         }),
@@ -142,6 +145,25 @@ function makeProjectionAfterStoppedRun(stoppedRunCheckpoint: boolean) {
     ],
   } satisfies ProjectionCheckpointContext;
 }
+
+it.effect("starts a cohort at the first run baseline even when an older end ref exists", () => {
+  const diffCheckpoints = vi.fn((_input: CheckpointStore.DiffCheckpointsInput) =>
+    Effect.succeed("diff"),
+  );
+  return Effect.gen(function* () {
+    const query = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+    yield* query.getTurnDiff({ threadId, fromTurnCount: 1, toTurnCount: 3 });
+    assert.match(diffCheckpoints.mock.calls[0]![0].fromCheckpointRef, /ordinal\/2-start$/);
+  }).pipe(
+    Effect.provide(
+      layerFor({
+        projection: Effect.succeed(makeProjectionAfterStoppedRun(true)),
+        diffCheckpoints,
+        hasStart: true,
+      }),
+    ),
+  );
+});
 
 it.effect.each([false, true])(
   "diffs a stopped run and the turn after it from their checkpoints (stopped run captured: %s)",

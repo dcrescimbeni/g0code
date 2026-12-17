@@ -146,6 +146,8 @@ it.effect(
               isGitRepository: () => Effect.succeed(true),
               hasCheckpointRef: ({ checkpointRef }) =>
                 Ref.get(refs).pipe(Effect.map((current) => current.has(checkpointRef))),
+              copyCheckpointRefIfUnchanged: ({ fromCheckpointRef }) =>
+                Ref.get(refs).pipe(Effect.map((current) => current.has(fromCheckpointRef))),
               captureCheckpoint: ({ checkpointRef }) =>
                 Effect.gen(function* () {
                   yield* Ref.update(snapshots, (count) => count + 1);
@@ -162,7 +164,7 @@ it.effect(
 
       yield* Effect.gen(function* () {
         const checkpoints = yield* CheckpointService.CheckpointServiceV2;
-        // A stopped run's post-turn capture writes the next run's baseline ref while holding the lock.
+        // The baseline can reuse the stopped run’s snapshot only after its capture releases the lock.
         const postTurn = yield* checkpoints
           .capture({
             scope,
@@ -231,10 +233,11 @@ it.effect.each([
           Layer.mock(CheckpointStore.CheckpointStore)({
             isGitRepository: () => Effect.succeed(true),
             hasCheckpointRef: () => Effect.succeed(false),
-            copyCheckpointRef: () =>
-              record("copy").pipe(
-                Effect.andThen(row.copy === undefined ? Effect.never : Effect.succeed(row.copy)),
-              ),
+            copyCheckpointRefIfUnchanged: ({ fromCheckpointRef, toCheckpointRef }) => {
+              assert.isTrue(fromCheckpointRef.endsWith("/ordinal/2"));
+              assert.isTrue(toCheckpointRef.endsWith("/ordinal/5-start"));
+              return record("copy").pipe(Effect.as(row.copy));
+            },
             captureCheckpoint: () => record("snapshot").pipe(Effect.as(null)),
           }),
         ),
@@ -255,7 +258,7 @@ it.effect.each([
 );
 
 it.effect(
-  "asks Git about a tracked repository once a turn and snapshots it only when changed",
+  "rechecks each tracked repository before a turn and snapshots only the ones that change",
   () =>
     Effect.gen(function* () {
       const scope: OrchestrationV2CheckpointScope = {
@@ -387,11 +390,13 @@ it.effect(
         assert.isTrue((yield* captureAll(1)).every(Option.isNone));
         assert.isFalse((yield* Ref.get(calls)).some((call) => call.startsWith("snapshot")));
 
-        // The next turn starts from what each repository's last run ended with, so only the
-        // thread's own folder is read.
+        // A commit between turns must become the next baseline.
         yield* Ref.set(calls, []);
         yield* checkpoints.captureBaseline({ scope, ordinalWithinScope: 1, thread });
-        assert.deepEqual(yield* Ref.get(calls), ["probe /wrapper"]);
+        assert.sameMembers(
+          [...(yield* Ref.get(calls))],
+          ["probe /wrapper", ...repositories.map((cwd) => `status ${cwd}`)],
+        );
 
         // The turn commits in two repositories: each baseline is snapshotted from where it started.
         // One of them cannot list what changed, which is not the same as nothing having changed.
@@ -492,7 +497,7 @@ it.effect("copies the baseline of a repository whose uncommitted work a turn lef
       yield* Ref.set(untouched, false);
       yield* captureTurn(2);
       assert.deepEqual((yield* Ref.get(calls)).slice(1), [
-        "copy /1 to /2 without nested",
+        "copy /2-start to /2 without nested",
         "snapshot",
       ]);
     }).pipe(Effect.provide(layerTest));

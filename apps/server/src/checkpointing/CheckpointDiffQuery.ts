@@ -20,6 +20,7 @@ import * as Schema from "effect/Schema";
 import { CHECKPOINT_DIFF_MAX_OUTPUT_BYTES } from "../vcs/VcsDriver.ts";
 import {
   checkpointRefForScopeOrdinal,
+  checkpointStartRef,
   nestedScopePaths,
 } from "../orchestration-v2/CheckpointService.ts";
 import type { ProjectionCheckpointContext } from "../orchestration-v2/ProjectionStore.ts";
@@ -63,6 +64,7 @@ export class CheckpointDiffQuery extends Context.Service<
   {
     readonly getTurnDiff: (
       input: OrchestrationGetTurnDiffInput,
+      format?: "patch" | "numstat",
     ) => Effect.Effect<OrchestrationGetTurnDiffResultType, CheckpointServiceError>;
 
     readonly getFullThreadDiff: (
@@ -154,6 +156,7 @@ export const make = Effect.gen(function* () {
   const patchBetween = Effect.fn("CheckpointDiffQuery.patchBetween")(function* (
     comparison: Comparison,
     maxBytes: number,
+    format: "patch" | "numstat",
   ) {
     const retainedFiles = yield* retainedFilePaths(comparison);
     const pathBatches = retainedFiles === null ? [undefined] : batchFilePaths(retainedFiles);
@@ -163,6 +166,7 @@ export const make = Effect.gen(function* () {
       const patch = yield* checkpointStore
         .diffCheckpoints({
           ...comparison,
+          ...(format === "numstat" && { format }),
           ...(filePaths === undefined ? {} : { filePaths }),
           // One extra byte distinguishes an exact fit from a truncated patch.
           maxOutputBytes: remainingBytes + 1,
@@ -188,9 +192,26 @@ export const make = Effect.gen(function* () {
     return diff;
   });
 
+  const rangeStart = Effect.fnUntraced(function* (
+    scope: ProjectionCheckpointContext["checkpointScopes"][number],
+    previous: number,
+  ) {
+    if (previous === 0) return undefined;
+    const ref = yield* checkpointRefForScopeOrdinal({
+      scopeId: scope.id,
+      ordinalWithinScope: previous + 1,
+    }).pipe(Effect.provideService(Digest.Digest, digest));
+    const checkpointRef = checkpointStartRef(ref);
+    const exists = yield* checkpointStore
+      .hasCheckpointRef({ cwd: scope.cwd, checkpointRef })
+      .pipe(Effect.orElseSucceed(() => false));
+    return exists ? checkpointRef : undefined;
+  });
+
   // Most tracked repositories are untouched in a turn. A numstat finds the few that changed
   // before any patch is built, and those patches then share what the thread's own patch left.
   const repositoryDiffs = Effect.fn("CheckpointDiffQuery.repositoryDiffs")(function* (input: {
+    readonly format: "patch" | "numstat";
     readonly projection: ProjectionCheckpointContext;
     readonly threadCwd: string;
     readonly fromTurnCount: number;
@@ -201,22 +222,23 @@ export const make = Effect.gen(function* () {
   }) {
     const changed = yield* Effect.forEach(
       input.projection.checkpointScopes.filter((scope) => typeof scope.repositoryPath === "string"),
-      (scope) => {
+      Effect.fnUntraced(function* (scope) {
         const range = repositoryDiffRange(
           input.projection.checkpoints.filter((checkpoint) => checkpoint.scopeId === scope.id),
           input,
         );
-        if (range === undefined) return Effect.succeed([]);
+        if (range === undefined) return [];
         const excludePaths = input.nested.get(scope.id);
         const comparison: Comparison = {
           cwd: scope.cwd,
-          fromCheckpointRef: range.from.ref,
+          fromCheckpointRef:
+            (yield* rangeStart(scope, range.from.ordinalWithinScope)) ?? range.from.ref,
           toCheckpointRef: range.to.ref,
           fallbackFromToHead: false,
           ignoreWhitespace: input.ignoreWhitespace,
           ...(excludePaths === undefined ? {} : { excludePaths }),
         };
-        return checkpointStore.diffCheckpoints({ ...comparison, format: "numstat" }).pipe(
+        return yield* checkpointStore.diffCheckpoints({ ...comparison, format: "numstat" }).pipe(
           Effect.map((numstat) => (numstat === "" ? [] : [{ scope, comparison }])),
           Effect.catch((cause) =>
             Effect.logWarning("checkpoint repository diff unavailable", {
@@ -225,13 +247,13 @@ export const make = Effect.gen(function* () {
             }).pipe(Effect.as([])),
           ),
         );
-      },
+      }),
       { concurrency: REPOSITORY_DIFF_CONCURRENCY },
     );
     const repositories: Array<ThreadTurnRepositoryDiff> = [];
     let remainingBytes = input.maxBytes;
     for (const { scope, comparison } of changed.flat()) {
-      const diff = yield* patchBetween(comparison, remainingBytes).pipe(
+      const diff = yield* patchBetween(comparison, remainingBytes, input.format).pipe(
         Effect.catch((cause) =>
           Effect.logWarning("checkpoint repository diff unavailable", {
             scopeId: scope.id,
@@ -252,7 +274,7 @@ export const make = Effect.gen(function* () {
   });
 
   const getTurnDiff: CheckpointDiffQuery["Service"]["getTurnDiff"] = Effect.fn("getTurnDiff")(
-    function* (input) {
+    function* (input, format = "patch") {
       const operation = "CheckpointDiffQuery.getTurnDiff";
       const ignoreWhitespace = input.ignoreWhitespace ?? true;
       yield* Effect.annotateCurrentSpan({
@@ -369,6 +391,7 @@ export const make = Effect.gen(function* () {
             ? undefined
             : yield* repositoryDiffs({
                 projection,
+                format,
                 threadCwd: toScope.cwd,
                 fromTurnCount: input.fromTurnCount,
                 toTurnCount: input.toTurnCount,
@@ -403,7 +426,7 @@ export const make = Effect.gen(function* () {
         input.fromTurnCount === 0
           ? projection.checkpointScopes.find((scope) => scope.kind === "root_run")
           : undefined;
-      const fromCheckpointRef =
+      const fallbackRef =
         input.fromTurnCount === 0
           ? firstScope === undefined
             ? undefined
@@ -417,6 +440,7 @@ export const make = Effect.gen(function* () {
                 (checkpoint) => checkpoint.appRunOrdinal === input.fromTurnCount,
               )
             )?.ref;
+      const fromCheckpointRef = (yield* rangeStart(toScope, input.fromTurnCount)) ?? fallbackRef;
       if (fromCheckpointRef === undefined) {
         return yield* new CheckpointRefUnavailableError({
           operation,
@@ -437,6 +461,7 @@ export const make = Effect.gen(function* () {
           ...(excludePaths === undefined ? {} : { excludePaths }),
         },
         CHECKPOINT_DIFF_MAX_OUTPUT_BYTES,
+        format,
       );
       return yield* withRepositories(diff);
     },

@@ -1704,6 +1704,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         // lists where it differs from HEAD, cat-file checks its blobs survived gc, and the
         // second diff-tree checks no .gitattributes changed under it.
         const snapshot = [
+          "rev-parse", // Check for the per-turn start ref.
           "rev-parse",
           "log",
           "config",
@@ -1721,7 +1722,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           files: ["README.md"],
           commands: [...snapshot, "diff"],
         });
-        // Nothing changed, so there is nothing to diff.
+        // Nothing changed during the turn, so there is nothing to diff.
         assert.deepEqual(yield* capture(3, Effect.void), { files: [], commands: snapshot });
         // A commit moves HEAD; its paths are read without resolving the range again.
         const committed = yield* capture(
@@ -1746,6 +1747,17 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
             "log",
           ].toSorted(),
         );
+
+        yield* thread.write(`${root}/unrelated.txt`, "between turns\n");
+        const next = yield* capture(5, thread.write(`${root}/README.md`, "# five\n"));
+        assert.deepEqual(next.files, ["README.md"]);
+        yield* capture(6, Effect.void);
+        const cohort = yield* thread.diffs.getTurnDiff(
+          { threadId: thread.threadId, fromTurnCount: 4, toTurnCount: 6 },
+          "numstat",
+        );
+        assert.include(cohort.diff, "README.md");
+        assert.notInclude(cohort.diff, "unrelated.txt");
       }),
     ),
   );
@@ -1796,8 +1808,8 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         yield* thread.capture(1);
         assert.strictEqual(yield* Ref.get(thread.commits), 1);
 
-        // `docs` joins the project mid-thread and starts from this turn's baseline. `api` keeps
-        // the scope it had, and the checkpoint its first turn recorded is this turn's baseline.
+        // The next turn commits this unrelated edit along with its own work.
+        yield* thread.write(`${root}/api/unrelated.txt`, "between turns\n");
         yield* Ref.update(thread.folders, (current) => [...current, repository("docs")]);
         assert.deepEqual(
           yield* thread.turn(
@@ -1850,6 +1862,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         );
         assert.include(lastTurn.repositories?.[0]?.diff, "b/src/main.ts");
         assert.notInclude(lastTurn.repositories?.[0]?.diff, "README.md");
+        assert.notInclude(lastTurn.repositories?.[0]?.diff, "unrelated.txt");
         // The whole thread: both of `api`'s turns, and `docs` from the turn it joined.
         const wholeThread = yield* thread.diffs.getFullThreadDiff({
           threadId: thread.threadId,

@@ -1266,13 +1266,19 @@ function CanvasSurface({
       else if (!pinned) setTargetId(undefined);
       const diff =
         source?.kind === "response"
-          ? snapshot.nodes.find(
-              (node) =>
-                node.kind === "diff" && node.latestRunId && node.latestRunId === source.latestRunId,
-            )
+          ? source.latestRunId
+            ? snapshot.nodes.find(
+                (node) =>
+                  node.kind === "diff" &&
+                  node.diffVersions?.some((v) => v.runId === source.latestRunId),
+              )
+            : undefined
           : source;
       const checkpoint =
         inspected ??
+        (source?.kind === "response"
+          ? diff?.diffVersions?.find((v) => v.runId === source.latestRunId)
+          : undefined) ??
         diff?.diffVersions?.find((v) => v.version === diff.activeDiffVersion) ??
         diff?.diffVersions?.at(-1);
       const owner =

@@ -1,6 +1,5 @@
 import type {
   CanvasArrowToolSummary,
-  OrchestrationV2Checkpoint,
   OrchestrationV2DomainEvent,
   OrchestrationV2ThreadProjection,
   OrchestrationV2Run,
@@ -128,6 +127,15 @@ export function makeCanvasTurn(runId: RunId) {
         (item) => item.type === "dynamic_tool" && item.generatedImage && item.status === "running",
       );
     },
+    mayModifyFiles(earlierItems: readonly OrchestrationV2TurnItem[]) {
+      return [...tools.values(), ...earlierItems].some(
+        ({ type }) =>
+          type === "file_change" ||
+          type === "command_execution" ||
+          type === "dynamic_tool" ||
+          type === "subagent",
+      );
+    },
     get needsImageOutput() {
       return [...tools.values()].some(
         (item) =>
@@ -238,10 +246,10 @@ export function makeCanvasTurn(runId: RunId) {
     },
     summary(
       initial: CanvasArrowToolSummary,
-      checkpoint?: OrchestrationV2Checkpoint,
+      files: readonly { readonly path: string }[] = [],
     ): CanvasArrowToolSummary {
       const filesRead = new Set<string>();
-      const filesEdited = new Set(checkpoint?.files.map(({ path }) => path));
+      const filesEdited = new Set(files.map(({ path }) => path));
       const commands = new Set<string>();
       for (const item of tools.values()) {
         if (item.type === "command_execution" && item.input) {

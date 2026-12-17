@@ -568,12 +568,14 @@ export default function DiffPanel({
     : null;
   const codeViewMountKey = collapseScopeKey ?? reviewSectionId;
   const selectedCheckpointRange =
-    typeof selectedCheckpointTurnCount === "number"
-      ? {
-          fromTurnCount: Math.max(0, selectedCheckpointTurnCount - 1),
-          toTurnCount: selectedCheckpointTurnCount,
-        }
-      : null;
+    version && selectedTurn?.runId === version.runId
+      ? canvasDiffRange(version)
+      : typeof selectedCheckpointTurnCount === "number"
+        ? {
+            fromTurnCount: Math.max(0, selectedCheckpointTurnCount - 1),
+            toTurnCount: selectedCheckpointTurnCount,
+          }
+        : null;
   const checkpointDiffScopeKey =
     (isGitRepo || hasRepositoryChanges) &&
     selectedTurn !== undefined &&
