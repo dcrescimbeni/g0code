@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:sqlite reads the default ~/.t3/userdata database read-only.
+/* oxlint-disable effecttsgo/node-builtin-import -- node:sqlite reads the default ~/.t3/userdata database read-only. */
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

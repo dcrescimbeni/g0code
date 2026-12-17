@@ -1,5 +1,4 @@
 import * as ServerSettings from "../serverSettings.ts";
-// @effect-diagnostics nodeBuiltinImport:off -- node:sqlite creates a temp read-only fixture DB for localT3Thread tests.
 import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";

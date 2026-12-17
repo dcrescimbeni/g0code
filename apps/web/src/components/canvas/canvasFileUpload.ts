@@ -7,10 +7,9 @@ import {
 } from "@t3tools/client-runtime/state/attachments";
 import { ChatAttachmentId, type EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import { msg } from "gt-react";
+import { type M, msg } from "gt-react";
 
 import { composerFileAttachmentMimeType } from "~/components/chat/composerAttachmentFiles";
-import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { attachmentEnvironment } from "~/state/attachments";
 import { readPreparedConnection } from "~/state/session";
@@ -33,7 +32,9 @@ function streamFileUpload(input: {
   readonly file: File;
   readonly mimeType: string;
   readonly signal: AbortSignal;
+  readonly m: M;
 }): Promise<void> {
+  const { m } = input;
   const xhr = new XMLHttpRequest();
   return new Promise<void>((resolve, reject) => {
     xhr.open("POST", input.url, true);
@@ -74,7 +75,9 @@ export async function uploadCanvasFile(input: {
   readonly environmentId: EnvironmentId;
   readonly file: File;
   readonly maxBytes: number | null;
+  readonly m: M;
 }): Promise<CanvasFileUploadResult> {
+  const { m } = input;
   if (input.maxBytes === null) {
     return {
       ok: false,
@@ -118,6 +121,7 @@ export async function uploadCanvasFile(input: {
               file: input.file,
               mimeType,
               signal,
+              m,
             }),
           catch: attachmentUploadError,
         }),

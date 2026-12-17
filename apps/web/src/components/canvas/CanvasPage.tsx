@@ -82,7 +82,7 @@ import {
 } from "@xyflow/react";
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ImportIcon,
   ArrowRightToLineIcon,
@@ -279,6 +279,7 @@ function CanvasSurface({
   streamed: CanvasSnapshot;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
   const sidebar = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -1594,7 +1595,7 @@ function CanvasSurface({
       setUploading(true);
       const results = await Promise.all(
         files.map((file) =>
-          uploadCanvasFile({ environmentId, file, maxBytes: maxFileAttachmentBytes }),
+          uploadCanvasFile({ environmentId, file, maxBytes: maxFileAttachmentBytes, m }),
         ),
       );
       const uploaded = results.flatMap((result) => (result.ok ? [result.file] : []));
@@ -1705,7 +1706,7 @@ function CanvasSurface({
       if (canUploadFiles) {
         const results = await Promise.all(
           otherFiles.map((file) =>
-            uploadCanvasFile({ environmentId, file, maxBytes: maxFileAttachmentBytes }),
+            uploadCanvasFile({ environmentId, file, maxBytes: maxFileAttachmentBytes, m }),
           ),
         );
         const firstError = results.find((result) => !result.ok);
@@ -2715,6 +2716,7 @@ function CanvasSurface({
                 ) : (
                   <DiffPanel
                     mode="embedded"
+                    threadRef={panelRef}
                     visible
                     workspaceMutationId={null}
                     composerDraftTarget={panelRef}

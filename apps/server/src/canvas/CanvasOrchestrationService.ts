@@ -435,6 +435,9 @@ const make = Effect.gen(function* () {
       mimeType: Option.getOrElse(Mime.getType(path), () => node.imageMimeType ?? ""),
       sizeBytes: Number(info.size),
     }).pipe(
+      Effect.tapError((cause) =>
+        Effect.logDebug("canvas image validation failed", { canvasId, cause }),
+      ),
       Effect.mapError(() => new CanvasValidationError({ canvasId, reason: "invalid_selector" })),
     );
     const destination = resolveAttachmentPath({
@@ -492,6 +495,9 @@ const make = Effect.gen(function* () {
       mimeType: mimeType.toLowerCase(),
       sizeBytes: Number(info.size),
     }).pipe(
+      Effect.tapError((cause) =>
+        Effect.logDebug("canvas image validation failed", { canvasId, cause }),
+      ),
       Effect.mapError(() => new CanvasValidationError({ canvasId, reason: "invalid_selector" })),
     );
     const destination = resolveAttachmentPath({

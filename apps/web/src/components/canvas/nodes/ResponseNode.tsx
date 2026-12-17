@@ -81,7 +81,7 @@ function RunningLabel({ card, stopping }: { card: CanvasNode; stopping: boolean 
           {stopping ? <T>Stopping…</T> : <T>Running</T>}
           <span
             className="tabular-nums"
-            ref={tickTextContent(() => formatWorkingTimerNow(start, environmentId), true)}
+            ref={tickTextContent(() => formatWorkingTimerNow(start, environmentId, m), true)}
           />
         </span>
       </span>

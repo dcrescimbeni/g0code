@@ -300,7 +300,12 @@ export function CanvasPromptComposer({
             },
           ] as const)
         : ([] as const);
-      const providerCommands = getProviderSlashCommandsForSlashMenu(slashCommands, skills)
+      const providerCommands = getProviderSlashCommandsForSlashMenu(
+        slashCommands,
+        skills,
+        provider,
+        showSkillsInSlashMenu,
+      )
         .filter((command) => !THREAD_ONLY_SLASH_COMMANDS.has(command.name))
         .map((command) => ({
           id: `provider-slash-command:${provider}:${command.name}`,
