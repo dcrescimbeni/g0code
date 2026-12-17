@@ -1,3 +1,4 @@
+import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { NodeProps } from "@xyflow/react";
 import { Plural, T, Var, useGT } from "gt-react";
@@ -134,6 +135,7 @@ export const ZettelNode = memo(function ZettelNode({
           {card.zettelSummary && (
             <div className="text-sm">
               <ChatMarkdown
+                onOpenFile={canvas.openWorkspaceFile}
                 text={card.zettelSummary}
                 cwd={canvas.cwd}
                 threadRef={
@@ -149,9 +151,14 @@ export const ZettelNode = memo(function ZettelNode({
             <ul className="flex flex-wrap gap-1">
               {card.zettelReferencedFiles.map((path) => (
                 <li key={path} className="max-w-full">
-                  <Badge variant="secondary">
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    className="max-w-full"
+                    onClick={() => canvas.openWorkspaceFile(splitFilePathPosition(path))}
+                  >
                     <span className="truncate font-mono">{path}</span>
-                  </Badge>
+                  </Button>
                 </li>
               ))}
             </ul>

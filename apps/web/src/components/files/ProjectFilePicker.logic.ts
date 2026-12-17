@@ -130,6 +130,7 @@ export function getProjectFilePickerMatches(
   entries: ReadonlyArray<ProjectEntry>,
   rawQuery: string,
   limit = PROJECT_FILE_PICKER_RESULT_LIMIT,
+  requireMatch = false,
 ): ProjectFilePickerMatch[] {
   if (limit <= 0) return [];
 
@@ -151,6 +152,7 @@ export function getProjectFilePickerMatches(
     const pathMatchIndices =
       nameMatchIndices?.map((index) => index + entry.path.length - name.length) ??
       findMatchIndices(entry.path, queryChars);
+    if (requireMatch && queryChars.length > 0 && pathMatchIndices === null) continue;
     matches.push({
       name,
       nameMatchIndices: nameMatchIndices ?? [],

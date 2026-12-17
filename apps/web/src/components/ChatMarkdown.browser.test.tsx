@@ -532,6 +532,48 @@ const USER_MESSAGE = { userMessage: true };
 const pixel =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
+it("opens a range from a Canvas note without editing the note", async () => {
+  setup();
+  const environmentId = EnvironmentId.make("canvas");
+  const onEdit = vi.fn();
+  const openWorkspaceFile = vi.fn();
+  const canvas = {
+    environmentId,
+    cwd: "/work",
+    openWorkspaceFile,
+    commentsFor: () => [],
+    selectedSlices: [],
+    outgoingContextById: new Map(),
+  } as unknown as ReturnType<typeof useCanvas>;
+  const now = "2026-12-15T00:00:00.000Z";
+  await using screen = await render(
+    <CanvasContext value={canvas}>
+      <CanvasMarkdown
+        hasHeight={false}
+        onEdit={onEdit}
+        card={{
+          id: CanvasNodeId.make("note"),
+          canvasId: CanvasId.make("canvas"),
+          kind: "note",
+          position: { x: 0, y: 0 },
+          createdAt: now,
+          updatedAt: now,
+          markdown: "`src/main.ts:25-40`",
+        }}
+      />
+    </CanvasContext>,
+  );
+  await act(async () => screen.container.querySelector("a")!.click());
+  await vi.waitFor(() =>
+    expect(openWorkspaceFile).toHaveBeenCalledExactlyOnceWith({
+      path: "src/main.ts",
+      line: 25,
+      endLine: 40,
+    }),
+  );
+  expect(onEdit).not.toHaveBeenCalled();
+});
+
 it("loads a Canvas host image through the response's backing thread", async () => {
   setup();
   const environmentId = EnvironmentId.make("canvas");
@@ -846,7 +888,7 @@ describe("ChatMarkdown workspace file opens", () => {
     threadWorktrees.set(scratchThread.threadId, "/scratch/thread");
     filesystemMetadata.mockResolvedValue(AsyncResult.success({ entries: [{ kind: "file" }] }));
     using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
-    await using screen = await renderText("[State](packages/state/filesystem.ts)", {
+    await using screen = await renderText("[State](packages/state/filesystem.ts#L10-L12)", {
       cwd: "/repo-a",
       threadRef: scratchThread,
     });
@@ -860,7 +902,8 @@ describe("ChatMarkdown workspace file opens", () => {
       expect(openFile).toHaveBeenCalledExactlyOnceWith(
         scratchThread,
         "/repo-a/packages/state/filesystem.ts",
-        undefined,
+        10,
+        12,
       ),
     );
   });
@@ -887,8 +930,8 @@ describe("ChatMarkdown workspace file opens", () => {
     }
 
     expect(opened).toEqual([
-      ["/child/src/newFile.ts", 12],
-      ["/child/src/newFile.ts", undefined],
+      ["/child/src/newFile.ts", 12, undefined],
+      ["/child/src/newFile.ts", undefined, undefined],
     ]);
     expect(workspaceSearch).not.toHaveBeenCalled();
   });

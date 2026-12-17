@@ -237,7 +237,7 @@ function markdownPreview(
 function filePreview(
   relativePath: string,
   workspaceMutationId: string | null = null,
-  reveal: { line: number; requestId: number } | null = null,
+  reveal: { line: number; endLine?: number; requestId: number } | null = null,
   thread = threadRef,
 ) {
   return (
@@ -251,6 +251,7 @@ function filePreview(
       keybindings={[]}
       availableEditors={[]}
       openInShortcutEnabled={false}
+      revealEndLine={reveal?.endLine ?? null}
       revealLine={reveal?.line ?? null}
       revealRequestId={reveal?.requestId ?? 0}
       onOpenFile={vi.fn()}
@@ -466,7 +467,7 @@ describe("source file scroll", () => {
         `Line ${i + 1}. ${"Notes that wrap across the preview. ".repeat(2 + ((i * 7) % 9))}`,
     ).join("\n");
     // A file outside the workspace is read-only, which CodeView renders.
-    const hostFile = (reveal: { line: number; requestId: number } | null) => {
+    const hostFile = (reveal: { line: number; endLine?: number; requestId: number } | null) => {
       const relativePath = "/outside/notes.txt";
       state.file = { relativePath, contents, byteLength: contents.length, truncated: false };
       return (
@@ -491,15 +492,18 @@ describe("source file scroll", () => {
     // The viewer has moved its window of mounted rows to the new offset.
     await vi.waitFor(() => expect(row(1)).toBeNull());
 
-    await screen.rerender(hostFile({ line: 82, requestId: 1 }));
+    await screen.rerender(hostFile({ line: 82, endLine: 84, requestId: 1 }));
     await vi.waitFor(lineIsCentered);
 
+    for (const n of [81, 82, 83, 84, 85]) {
+      expect(row(n)?.hasAttribute("data-file-link-reveal")).toBe(n >= 82 && n <= 84);
+    }
     // Starting the worker pool unmounts the viewer and mounts a new one.
     state.diffWorkersReady = false;
-    await screen.rerender(hostFile({ line: 82, requestId: 1 }));
+    await screen.rerender(hostFile({ line: 82, endLine: 84, requestId: 1 }));
     await vi.waitFor(() => expect(scroller()).toBeNull());
     state.diffWorkersReady = true;
-    await screen.rerender(hostFile({ line: 82, requestId: 1 }));
+    await screen.rerender(hostFile({ line: 82, endLine: 84, requestId: 1 }));
     await vi.waitFor(lineIsCentered);
   });
 

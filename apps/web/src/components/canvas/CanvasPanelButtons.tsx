@@ -1,15 +1,17 @@
 import type { CanvasDiffVersionCheckpoint, CanvasNode } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { GlobeIcon, GitCompareIcon } from "lucide-react";
+import { FolderTreeIcon, GlobeIcon, GitCompareIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { useCanvas } from "./canvasContext";
 
 export function CanvasPanelButtons({
   card,
   version,
+  showFiles = false,
 }: {
   card?: CanvasNode;
   version?: CanvasDiffVersionCheckpoint | undefined;
+  showFiles?: boolean;
 }) {
   const gt = useGT();
   const canvas = useCanvas();
@@ -34,6 +36,19 @@ export function CanvasPanelButtons({
       >
         <GitCompareIcon />
       </Button>
+      {showFiles && (
+        <Button
+          size="icon-sm"
+          variant={canvas.filesPanelOpen ? "secondary" : "ghost-muted"}
+          aria-pressed={canvas.filesPanelOpen}
+          title={gt`Files`}
+          aria-label={gt`Files`}
+          disabled={!canvas.cwd}
+          onClick={canvas.toggleFilesPanel}
+        >
+          <FolderTreeIcon />
+        </Button>
+      )}
     </>
   );
 }

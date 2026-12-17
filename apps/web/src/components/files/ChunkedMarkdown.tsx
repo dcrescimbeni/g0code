@@ -1,3 +1,4 @@
+import type { FilePathPosition } from "@t3tools/shared/fileLinks";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
@@ -449,6 +450,7 @@ export function ChunkedMarkdown(props: {
   readonly loading?: boolean;
   readonly cwd: string;
   readonly relativePath: string;
+  readonly onOpenFile?: ((target: FilePathPosition) => void) | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly workspaceMutationId: string | null;
   readonly onTaskListChange?:
@@ -685,6 +687,7 @@ export function ChunkedMarkdown(props: {
                   text={item.section.text}
                   cwd={props.cwd}
                   relativePath={props.relativePath}
+                  onOpenFile={props.onOpenFile}
                   threadRef={props.threadRef}
                   workspaceMutationId={props.workspaceMutationId}
                   className="mx-auto max-w-4xl px-6"
@@ -724,6 +727,7 @@ export function ChunkedMarkdown(props: {
                 text={prepared.text}
                 cwd={props.cwd}
                 relativePath={props.relativePath}
+                onOpenFile={props.onOpenFile}
                 threadRef={props.threadRef}
                 workspaceMutationId={props.workspaceMutationId}
                 className="mx-auto max-w-4xl px-6"

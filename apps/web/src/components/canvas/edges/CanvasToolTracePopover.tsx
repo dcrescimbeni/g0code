@@ -1,3 +1,5 @@
+import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
+import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { resolveWorkEntryToolPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import { buildThreadFeed } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { CanvasArrowToolSummary } from "@t3tools/contracts";
@@ -7,7 +9,13 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { ToolActivityIconView } from "~/components/chat/TimelineToolActivityIcon";
 import { Button } from "~/components/ui/button";
-import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
+import {
+  Popover,
+  PopoverClose,
+  PopoverPopup,
+  PopoverTitle,
+  PopoverTrigger,
+} from "~/components/ui/popover";
 import { threadEnvironment, useEnvironmentThread } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -32,6 +40,7 @@ const TOOL_ICONS = {
 } as const;
 
 export function CanvasToolSummary({ summary }: { summary: CanvasArrowToolSummary }) {
+  const canvas = useCanvas();
   return (
     <dl className="space-y-1 text-xs text-muted-foreground">
       {[
@@ -43,7 +52,30 @@ export function CanvasToolSummary({ summary }: { summary: CanvasArrowToolSummary
         .map(({ label, key, entries }) => (
           <div key={key} className="flex items-baseline gap-2">
             <dt className="shrink-0 font-medium">{label}</dt>
-            <dd className="min-w-0 max-h-16 overflow-auto wrap-anywhere">{entries.join(", ")}</dd>
+            <dd
+              className={
+                key === "commands"
+                  ? "min-w-0 max-h-16 overflow-auto wrap-anywhere"
+                  : "flex min-w-0 max-h-20 flex-wrap gap-1 overflow-auto"
+              }
+            >
+              {key === "commands"
+                ? entries.join(", ")
+                : [...new Set(entries)].map((entry) => {
+                    const target = splitFilePathPosition(entry);
+                    return (
+                      <PopoverClose
+                        key={entry}
+                        render={<Button variant="ghost" size="xs" className="max-w-full" />}
+                        onClick={() => canvas.openWorkspaceFile(target)}
+                      >
+                        <span className="truncate font-mono">
+                          {workspaceRelativeFilePath(entry, canvas.cwd) ?? entry}
+                        </span>
+                      </PopoverClose>
+                    );
+                  })}
+            </dd>
           </div>
         ))}
     </dl>

@@ -12,6 +12,7 @@ import {
   ArrowRightToLineIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  FileTextIcon,
   GripVerticalIcon,
   PlusIcon,
 } from "lucide-react";
@@ -266,6 +267,7 @@ function DiffVersion({
           {showSummary && (
             <div className="pb-2 text-sm">
               <ChatMarkdown
+                onOpenFile={canvas.openWorkspaceFile}
                 text={version.summaryMarkdown}
                 cwd={canvas.cwd}
                 threadRef={threadId ? scopeThreadRef(canvas.environmentId, threadId) : undefined}
@@ -332,6 +334,19 @@ function DiffVersion({
                   <span className="text-primary">+{additions}</span>
                   <span className="text-destructive">-{deletions}</span>
                 </button>
+                <SharedTooltipTrigger
+                  label={gt`Open file`}
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={gt`Open file`}
+                      onClick={() => canvas.openWorkspaceFile({ path })}
+                    />
+                  }
+                >
+                  <FileTextIcon />
+                </SharedTooltipTrigger>
                 {canPull && (
                   <div className="opacity-0 focus-within:opacity-100 group-hover/diff-file:opacity-100">
                     <SharedTooltipTrigger

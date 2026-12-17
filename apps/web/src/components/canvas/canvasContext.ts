@@ -1,3 +1,4 @@
+import type { FilePathPosition } from "@t3tools/shared/fileLinks";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type {
   CanvasDiffVersionCheckpoint,
@@ -40,6 +41,9 @@ export const CanvasContext = createContext<{
   markCardRead: (id: CanvasNodeId) => void;
   markCardUnread: (id: CanvasNodeId) => void;
   activateCard: (id: CanvasNodeId) => void;
+  openWorkspaceFile: (target: FilePathPosition, options?: { readonly dock?: boolean }) => void;
+  toggleFilesPanel: () => void;
+  filesPanelOpen: boolean;
   openPanel: (
     kind: "browser" | "diff" | "file",
     card?: CanvasNode,

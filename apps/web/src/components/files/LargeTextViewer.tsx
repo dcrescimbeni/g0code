@@ -89,6 +89,7 @@ export default function LargeTextViewer(props: {
   readonly onRetry?: () => void;
   readonly copyContents?: RefObject<(() => Promise<string>) | null>;
   readonly delimiter: "," | "\t" | null;
+  readonly revealEndLine?: number | null | undefined;
   readonly revealLine?: number | null;
   readonly revealRequestId?: number;
   /** A preview's own wrap toggle; omitted follows the word wrap setting. */
@@ -415,6 +416,7 @@ export default function LargeTextViewer(props: {
           header={header}
           source={!props.delimiter}
           wrap={wordWrap}
+          revealEndLine={props.revealEndLine}
           revealLine={meta.complete ? (props.revealLine ?? null) : null}
           revealRequestId={props.revealRequestId ?? 0}
           getRows={(page) => pages.get(page)}

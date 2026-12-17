@@ -775,7 +775,7 @@ describe("rightPanelStore", () => {
       return surface.revealRequestId;
     };
     const first = requestId();
-    useRightPanelStore.getState().openFile(refA, "src/index.ts", 87);
+    useRightPanelStore.getState().openFile(refA, "src/index.ts", 87, 90);
     expect(requestId()).toBeGreaterThan(first);
 
     expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
@@ -787,6 +787,7 @@ describe("rightPanelStore", () => {
           kind: "file",
           relativePath: "src/index.ts",
           revealLine: 87,
+          revealEndLine: 90,
           revealRequestId: expect.any(Number),
         },
       ],

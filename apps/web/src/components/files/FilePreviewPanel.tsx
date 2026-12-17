@@ -1,3 +1,4 @@
+import type { FilePathPosition } from "@t3tools/shared/fileLinks";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
@@ -176,6 +177,8 @@ import {
 const NO_FILE_REVISION_ATOM = Atom.make(null);
 
 interface FilePreviewPanelProps {
+  readOnly?: boolean;
+  defaultExplorerOpen?: boolean;
   environmentId: EnvironmentId;
   cwd: string;
   projectName: string;
@@ -188,6 +191,8 @@ interface FilePreviewPanelProps {
   keybindings: ResolvedKeybindingsConfig;
   availableEditors: ReadonlyArray<EditorId>;
   openInShortcutEnabled: boolean;
+  onOpenMarkdownFile?: ((target: FilePathPosition) => void) | undefined;
+  revealEndLine?: number | null;
   revealLine: number | null;
   revealRequestId: number;
   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -656,19 +661,29 @@ function resolveRevealLine(contents: string | undefined, line: number | null, co
   return lineCount >= line ? Math.max(1, line) : complete ? lineCount : null;
 }
 
-function updateFileLinkReveal(fileContainer: HTMLElement, line: number | null): void {
+function updateFileLinkReveal(
+  fileContainer: HTMLElement,
+  line: number | null,
+  endLine: number | null,
+): void {
   const root = fileContainer.shadowRoot ?? fileContainer;
   for (const element of root.querySelectorAll<HTMLElement>(`[${FILE_LINK_REVEAL_ATTRIBUTE}]`)) {
     element.removeAttribute(FILE_LINK_REVEAL_ATTRIBUTE);
   }
   if (line === null) return;
 
-  root
-    .querySelector<HTMLElement>(`[data-line="${line}"]`)
-    ?.setAttribute(FILE_LINK_REVEAL_ATTRIBUTE, "");
-  root
-    .querySelector<HTMLElement>(`[data-column-number="${line}"]`)
-    ?.setAttribute(FILE_LINK_REVEAL_ATTRIBUTE, "");
+  if (endLine !== null && endLine > line) {
+    for (const element of root.querySelectorAll<HTMLElement>("[data-line], [data-column-number]")) {
+      const n = Number(element.dataset.line ?? element.dataset.columnNumber);
+      if (n >= line && n <= endLine) element.setAttribute(FILE_LINK_REVEAL_ATTRIBUTE, "");
+    }
+    return;
+  }
+  for (const element of root.querySelectorAll(
+    `[data-line="${line}"], [data-column-number="${line}"]`,
+  )) {
+    element.setAttribute(FILE_LINK_REVEAL_ATTRIBUTE, "");
+  }
 }
 
 const REVEAL_MAX_ATTEMPTS = 30;
@@ -695,6 +710,7 @@ function useFileLineReveal(
   relativePath: string | null,
   positionKey: string | null,
   revealLine: number | null,
+  revealEndLine: number | null,
   revealRequestId: number,
 ): (scroller: "virtualizer" | "codeView", complete?: boolean) => FilePostRender {
   const [revealStatesByPath] = useState(() => new Map<string, FileRevealState>());
@@ -748,7 +764,7 @@ function useFileLineReveal(
 
     const contents = instance.file?.contents;
     const targetLine = resolveRevealLine(contents, revealLine, complete);
-    updateFileLinkReveal(fileContainer, targetLine);
+    updateFileLinkReveal(fileContainer, targetLine, revealEndLine);
 
     if (!(instance instanceof VirtualizedFile)) return;
 
@@ -900,7 +916,7 @@ function useFileLineReveal(
           if (attempt < REVEAL_MAX_ATTEMPTS) scheduleReveal(attempt + 1);
           return;
         }
-        updateFileLinkReveal(fileContainer, line);
+        updateFileLinkReveal(fileContainer, line, revealEndLine);
 
         state.handledRequestId = revealRequestId;
         if (scroller === "codeView") {
@@ -1400,6 +1416,7 @@ function RenderedMarkdownSurface({
   threadRef,
   workspaceMutationId,
   readOnly,
+  onOpenMarkdownFile,
   onPendingChange,
 }: Omit<
   EditableFileSurfaceProps,
@@ -1413,6 +1430,7 @@ function RenderedMarkdownSurface({
 > & {
   threadRef: ScopedThreadRef;
   readOnly: boolean;
+  onOpenMarkdownFile?: FilePreviewPanelProps["onOpenMarkdownFile"];
   workspaceMutationId: string | null;
 }) {
   const saveTarget = { environmentId, cwd, relativePath };
@@ -1431,6 +1449,7 @@ function RenderedMarkdownSurface({
 
   return (
     <ChunkedMarkdown
+      onOpenFile={onOpenMarkdownFile}
       {...splitMarkdown(contents, undefined, { math, mathHtmlBlocks: true })}
       cwd={cwd}
       relativePath={relativePath}
@@ -1492,6 +1511,10 @@ function FilePreviewPanelContent({
   keybindings,
   availableEditors,
   openInShortcutEnabled,
+  readOnly = false,
+  defaultExplorerOpen,
+  onOpenMarkdownFile,
+  revealEndLine = null,
   revealLine,
   revealRequestId,
   onOpenFile,
@@ -1502,7 +1525,7 @@ function FilePreviewPanelContent({
   workspaceMutationId,
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
-    if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
+    if (!readOnly && pending) useRightPanelStore.getState().keepFile(threadRef, path);
     onPendingChange(path, pending);
   });
   const relativePath =
@@ -1591,7 +1614,9 @@ function FilePreviewPanelContent({
   });
   // Everything preview-related keys off previewPath; a folder has no preview.
   const previewPath = isFolder ? null : relativePath;
-  const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
+  const [explorerOpen, setExplorerOpen] = useState(
+    () => defaultExplorerOpen ?? initialExplorerOpen(),
+  );
   const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
   const showExplorer = shouldShowFileExplorer({
     relativePath: previewPath,
@@ -1664,6 +1689,7 @@ function FilePreviewPanelContent({
     !renderBrowserFile &&
     !isDocument;
   const mayOpenEditor =
+    !readOnly &&
     previewPath !== null &&
     !isHostFile &&
     canWriteFiles &&
@@ -1791,7 +1817,13 @@ function FilePreviewPanelContent({
       ? () => downloadFile(cwd, absolutePath)
       : null;
   const positionKey = useContext(PreviewPositionKey);
-  const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
+  const fileLineReveal = useFileLineReveal(
+    relativePath,
+    positionKey,
+    revealLine,
+    revealEndLine,
+    revealRequestId,
+  );
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
   useAtomMount(
     canReadFiles &&
@@ -1841,6 +1873,7 @@ function FilePreviewPanelContent({
   const toggleExplorer = () => {
     setExplorerOpen((current) => {
       const next = !current;
+      if (defaultExplorerOpen !== undefined) return next;
       try {
         setLocalStorageItem(FILE_EXPLORER_STORAGE_KEY, next, Schema.Boolean);
       } catch (error) {
@@ -2120,10 +2153,15 @@ function FilePreviewPanelContent({
               onPostRender={(complete) => fileLineReveal("codeView", complete)}
               workspaceMutationId={workspaceMutationId}
               refreshRevision={fileRefreshRevision}
+              onOpenMarkdownFile={onOpenMarkdownFile}
+              revealEndLine={revealEndLine}
               revealLine={revealLine}
               revealRequestId={revealRequestId}
               wordWrap={wordWrap}
-              onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+              {...(!readOnly && {
+                onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                  quoteReadOnlySelection(relativePath, selection),
+              })}
             />
           ) : relativePath &&
             absolutePath &&
@@ -2186,6 +2224,7 @@ function FilePreviewPanelContent({
               </Suspense>
             ) : isMarkdown && renderMarkdown ? (
               <RenderedMarkdownSurface
+                onOpenMarkdownFile={onOpenMarkdownFile}
                 key={relativePath}
                 environmentId={environmentId}
                 cwd={cwd}
@@ -2195,7 +2234,11 @@ function FilePreviewPanelContent({
                 // A refresh re-mints embedded images too; their cached URLs keep the old bytes.
                 workspaceMutationId={withRefreshRevision(workspaceMutationId, fileRefreshRevision)}
                 readOnly={
-                  file.data.truncated || file.data.readOnly === true || isHostFile || !canWriteFiles
+                  readOnly ||
+                  file.data.truncated ||
+                  file.data.readOnly === true ||
+                  isHostFile ||
+                  !canWriteFiles
                 }
                 onPendingChange={handlePendingChange}
               />
@@ -2207,7 +2250,8 @@ function FilePreviewPanelContent({
                 truncated={file.data.truncated}
                 delimiter={tableDelimiter}
               />
-            ) : file.data.truncated ||
+            ) : readOnly ||
+              file.data.truncated ||
               file.data.readOnly === true ||
               isHostFile ||
               !canWriteFiles ? (
@@ -2218,7 +2262,10 @@ function FilePreviewPanelContent({
                 text={file.data.contents}
                 onPostRender={fileLineReveal("codeView")}
                 wordWrap={wordWrap}
-                onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+                {...(!readOnly && {
+                  onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                    quoteReadOnlySelection(relativePath, selection),
+                })}
               />
             ) : (
               <DiffWorkerPoolProvider>
@@ -2401,6 +2448,8 @@ export function WorkspaceLargeTextPreview(props: {
   onPostRender?: ComponentProps<typeof LargeFilePreview>["onPostRender"];
   workspaceMutationId: string | null;
   refreshRevision?: number;
+  onOpenMarkdownFile?: ((target: FilePathPosition) => void) | undefined;
+  revealEndLine?: number | null;
   revealLine: number | null;
   revealRequestId: number;
   wordWrap: boolean;
@@ -2465,6 +2514,8 @@ export function WorkspaceLargeTextPreview(props: {
       copyContents={props.copyContents}
       onRetry={retry}
       onPostRender={props.onPostRender}
+      onOpenFile={props.onOpenMarkdownFile}
+      revealEndLine={props.revealEndLine}
       revealLine={props.revealLine}
       revealRequestId={props.revealRequestId}
       wordWrap={props.wordWrap}

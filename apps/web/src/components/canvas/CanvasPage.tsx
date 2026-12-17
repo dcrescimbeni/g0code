@@ -1,3 +1,18 @@
+import { MarkdownFileRequestContext } from "../ChatMarkdown";
+import {
+  fileBasename,
+  resolveWorkspaceFilePath,
+  workspaceRelativeFilePath,
+} from "@t3tools/shared/path";
+import { extractInlineCodeSpans, inlineCodeFilePathCandidate } from "@t3tools/shared/markdownLinks";
+import { DraftId } from "~/composerDraftStore";
+import {
+  clearActiveProjectTargetOverride,
+  setActiveProjectTargetOverride,
+  type ActiveProjectTarget,
+} from "~/hooks/useActiveProjectTarget";
+import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { type FilePathPosition, splitFilePathPosition } from "@t3tools/shared/fileLinks";
 import { useDiffPanelStore } from "~/diffPanelStore";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { ReviewCommentTarget } from "../diffs/AnnotatableCodeView";
@@ -19,6 +34,7 @@ import { CameraCaptureDialog } from "./CameraCaptureDialog";
 import { tidyCanvas } from "./canvasTidy";
 import { useUiStateStore } from "~/uiStateStore";
 import {
+  canTrackCanvasNodeUnread,
   canvasBoardKey,
   canvasNodeKey,
   isCanvasNodeUnread,
@@ -99,8 +115,10 @@ import {
   LayersIcon,
   LayoutGridIcon,
   ImagePlusIcon,
+  Maximize2Icon,
   MaximizeIcon,
   MousePointer2Icon,
+  PanelRightIcon,
   PaperclipIcon,
   PlusIcon,
   StickyNoteIcon,
@@ -174,6 +192,58 @@ import { ZettelNode } from "./nodes/ZettelNode";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 import "./canvas.css";
 
+type WorkspaceFile = Omit<FilePathPosition, "path"> & {
+  kind: "workspaceFile";
+  path: string | null;
+  explorerOpen?: boolean;
+  revealRequestId: number;
+  folderTrail?: string;
+};
+
+function collectCanvasReferencedPaths(
+  snapshot: CanvasSnapshot,
+  workspaceRoot: string,
+): ReadonlySet<string> {
+  const paths = new Set<string>();
+  const add = (raw: string, requireSlash = false) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const { path } = splitFilePathPosition(trimmed);
+    const relative = workspaceRelativeFilePath(
+      resolveWorkspaceFilePath(path, workspaceRoot),
+      workspaceRoot,
+    );
+    if (!relative || relative === "." || relative.startsWith("../")) return;
+    if (requireSlash && !relative.includes("/")) return;
+    paths.add(relative);
+  };
+  for (const node of snapshot.nodes) {
+    if (!isCanvasNodeVisible(node)) continue;
+    for (const file of node.zettelReferencedFiles ?? []) add(file);
+    for (const version of node.diffVersions ?? []) {
+      for (const file of version.filesChanged) add(file.path);
+    }
+    for (const block of node.parsedBlocks ?? []) {
+      for (const file of block.referencedFiles ?? []) add(file);
+      for (const span of extractInlineCodeSpans(block.markdown)) {
+        const candidate = inlineCodeFilePathCandidate(span);
+        if (candidate) add(candidate, true);
+      }
+    }
+    if (!node.parsedBlocks && node.markdown) {
+      for (const span of extractInlineCodeSpans(node.markdown)) {
+        const candidate = inlineCodeFilePathCandidate(span);
+        if (candidate) add(candidate, true);
+      }
+    }
+  }
+  for (const edge of snapshot.edges) {
+    for (const file of edge.toolSummary?.filesRead ?? []) add(file);
+    for (const file of edge.toolSummary?.filesEdited ?? []) add(file);
+  }
+  return paths;
+}
+const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
 const DiffPanel = lazy(() => import("../DiffPanel"));
 const PreviewPanel = lazy(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,
@@ -248,13 +318,20 @@ export function CanvasPage({
   environmentId: EnvironmentId;
   canvasId: CanvasId;
 }) {
+  const fileRequestIdRef = useRef(0);
   const board = useAtomValue(canvasEnvironment.board({ environmentId, input: { canvasId } }));
   const event = AsyncResult.getOrElse(board, () => null);
   return (
     <SidebarInset className="h-dvh min-w-0 overflow-hidden">
       {event?.type === "snapshot" ? (
         <ReactFlowProvider key={JSON.stringify([environmentId, canvasId])}>
-          <CanvasSurface environmentId={environmentId} streamed={event.snapshot} />
+          <MarkdownFileRequestContext value={fileRequestIdRef}>
+            <CanvasSurface
+              environmentId={environmentId}
+              streamed={event.snapshot}
+              fileRequestIdRef={fileRequestIdRef}
+            />
+          </MarkdownFileRequestContext>
         </ReactFlowProvider>
       ) : (
         <>
@@ -282,7 +359,9 @@ export function CanvasPage({
 function CanvasSurface({
   environmentId,
   streamed,
+  fileRequestIdRef,
 }: {
+  fileRequestIdRef: React.RefObject<number>;
   environmentId: EnvironmentId;
   streamed: CanvasSnapshot;
 }) {
@@ -372,7 +451,7 @@ function CanvasSurface({
   const unreadNodeIds = new Set<CanvasNodeId>();
   const unreadFailedNodeIds = new Set<CanvasNodeId>();
   for (const node of snapshot.nodes) {
-    if (!node.runCompletedAt) continue;
+    if (!canTrackCanvasNodeUnread(node)) continue;
     const seenAt = seenNodes[nodeKey(node.id)];
     if (isCanvasNodeUnread(node, seenAt)) unreadNodeIds.add(node.id);
     if (isCanvasNodeUnreadFailure(node, seenAt)) unreadFailedNodeIds.add(node.id);
@@ -909,13 +988,96 @@ function CanvasSurface({
     return flushLayout();
   });
 
-  const [panel, setPanel] = useState<{
-    kind: "browser" | "diff" | "file";
-    version?: CanvasDiffVersionCheckpoint;
-    sourceNodeId?: CanvasNodeId;
-    fileNodeId?: CanvasNodeId;
-  }>();
+  const [panel, setPanel] = useState<
+    | WorkspaceFile
+    | {
+        kind: "browser" | "diff" | "file";
+        version?: CanvasDiffVersionCheckpoint;
+        sourceNodeId?: CanvasNodeId;
+        fileNodeId?: CanvasNodeId;
+      }
+  >();
+  const [popup, setPopup] = useState<WorkspaceFile>();
+  const lastWorkspaceFilePathRef = useRef<string | null>(null);
+  const popupOpen = popup !== undefined;
+  const filesPanelOpen = panel?.kind === "workspaceFile";
+  const openWorkspaceFile = useStableCallback(
+    (
+      target: FilePathPosition,
+      options?: { readonly dock?: boolean; readonly folderTrail?: string },
+    ) => {
+      if (!project?.workspaceRoot) return;
+      const normalizedPath =
+        target.path === ""
+          ? ""
+          : (workspaceRelativeFilePath(target.path, project.workspaceRoot) ?? target.path);
+      if (normalizedPath && normalizedPath !== ".") {
+        lastWorkspaceFilePathRef.current = normalizedPath;
+      }
+      const dock = options?.dock ?? panel?.kind === "workspaceFile";
+      const file: WorkspaceFile = {
+        ...target,
+        kind: "workspaceFile",
+        path: normalizedPath === "" ? null : normalizedPath,
+        revealRequestId: ++fileRequestIdRef.current,
+        ...(dock && panel?.kind === "workspaceFile" && panel.explorerOpen !== undefined
+          ? { explorerOpen: panel.explorerOpen }
+          : {}),
+        ...(options?.folderTrail !== undefined && { folderTrail: options.folderTrail }),
+      };
+      if (dock) {
+        if (sidebar.isMobile) setMobileSidebarOpen(false);
+        setPopup(undefined);
+        setPanel(file);
+      } else {
+        setSpaceHeld(false);
+        setPopup(file);
+      }
+    },
+  );
+  const toggleFilesPanel = useStableCallback(() => {
+    if (!project?.workspaceRoot) return;
+    if (panel?.kind === "workspaceFile") {
+      ++fileRequestIdRef.current;
+      setPanel(undefined);
+      return;
+    }
+    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    setPopup(undefined);
+    setPanel({
+      kind: "workspaceFile",
+      path: lastWorkspaceFilePathRef.current,
+      explorerOpen: true,
+      revealRequestId: ++fileRequestIdRef.current,
+    });
+  });
   const panelRef = scopeThreadRef(environmentId, ThreadId.make(board.id));
+  const referencedPaths = project?.workspaceRoot
+    ? collectCanvasReferencedPaths(snapshot, project.workspaceRoot)
+    : undefined;
+  const referencedPathsKey = referencedPaths ? [...referencedPaths].toSorted().join("\0") : "";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this mounted canvas board as the active project target for global Cmd+P and Cmd+Shift+F overlays
+  useEffect(() => {
+    if (!project?.workspaceRoot) return;
+    const paths = referencedPathsKey ? new Set(referencedPathsKey.split("\0")) : undefined;
+    const target: ActiveProjectTarget = {
+      environmentId,
+      cwd: project.workspaceRoot,
+      projectName: project.title,
+      threadRef: scopeThreadRef(environmentId, ThreadId.make(board.id)),
+      openFile: (fileTarget, options) => openWorkspaceFile(fileTarget, options),
+      ...(paths ? { referencedPaths: paths } : {}),
+    };
+    setActiveProjectTargetOverride(target);
+    return () => clearActiveProjectTargetOverride(target);
+  }, [
+    board.id,
+    environmentId,
+    openWorkspaceFile,
+    project?.title,
+    project?.workspaceRoot,
+    referencedPathsKey,
+  ]);
   const active = targetId && visibleIds.has(targetId) ? nodesById.get(targetId) : undefined;
   const pinned = active?.kind === "prompt" && !outputsBySource.has(active.id) ? active : undefined;
   if (targetId && !active) setTargetId(undefined);
@@ -935,8 +1097,9 @@ function CanvasSurface({
     if (at && unreadNodeIds.has(id)) useUiStateStore.getState().markCanvasNodeSeen(nodeKey(id), at);
   });
   const markCardUnread = useStableCallback((id: CanvasNodeId) => {
-    const at = nodesById.get(id)?.runCompletedAt;
-    if (!at) return;
+    const node = nodesById.get(id);
+    if (!node || !canTrackCanvasNodeUnread(node)) return;
+    const at = node.runCompletedAt!;
     const store = useUiStateStore.getState();
     const boardAt = completedAt ?? at;
     observed.current = { key: boardKey, at: boardAt };
@@ -1810,6 +1973,7 @@ function CanvasSurface({
     const owner = surface.current?.ownerDocument;
     const view = owner?.defaultView;
     if (!owner || !view) return;
+    if (popupOpen) return;
     const keyDown = (event: KeyboardEvent) => {
       altHeld.current = event.altKey;
       if (event.altKey) setGuides(null);
@@ -1868,7 +2032,7 @@ function CanvasSurface({
       view.removeEventListener("pointercancel", endDrag);
       view.removeEventListener("blur", release);
     };
-  }, [endDrag, mode, undoTidy]);
+  }, [endDrag, mode, undoTidy, popupOpen]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receive board paste events unless an editor or dialog owns the paste
   useEffect(() => {
@@ -1992,6 +2156,7 @@ function CanvasSurface({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown and Electron menu listener for canvas sidebar toggle shortcut
   useEffect(() => {
+    if (popupOpen) return;
     const toggle = () => setSidebarOpen(!sidebarOpen);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -2021,7 +2186,7 @@ function CanvasSurface({
       window.removeEventListener("keydown", onKeyDown, true);
       unsubscribe?.();
     };
-  }, [keybindings, setSidebarOpen, sidebarOpen]);
+  }, [keybindings, setSidebarOpen, sidebarOpen, popupOpen]);
 
   const { threads, looseCards, threadIdByNodeId } = deriveCanvasThreads(
     snapshot.nodes,
@@ -2143,6 +2308,37 @@ function CanvasSurface({
     </Button>
   );
 
+  const file = popup ?? (panel?.kind === "workspaceFile" ? panel : undefined);
+  const viewerDefaultExplorerOpen =
+    !popup && panel?.kind === "workspaceFile" ? (panel.explorerOpen ?? false) : false;
+  const viewer = file && project?.workspaceRoot && (
+    <FilePreviewPanel
+      key={popup ? "popup" : viewerDefaultExplorerOpen ? "dock-explorer" : "dock"}
+      environmentId={environmentId}
+      cwd={project.workspaceRoot}
+      projectName={project.title}
+      projectId={board.projectId}
+      relativePath={file.path}
+      threadRef={panelRef}
+      composerDraftTarget={DraftId.make(board.id)}
+      keybindings={keybindings}
+      availableEditors={serverConfig?.availableEditors ?? []}
+      openInShortcutEnabled={false}
+      revealLine={file.line ?? null}
+      revealEndLine={file.endLine ?? null}
+      revealRequestId={file.revealRequestId}
+      readOnly
+      defaultExplorerOpen={viewerDefaultExplorerOpen}
+      onOpenFile={(path) => openWorkspaceFile({ path })}
+      onNavigateFolder={(path, trail) => openWorkspaceFile({ path }, { folderTrail: trail })}
+      folderTrail={file.folderTrail}
+      onOpenMarkdownFile={(target) => openWorkspaceFile(target)}
+      onPendingChange={() => {}}
+      selectedFilePending={false}
+      workspaceMutationId={null}
+    />
+  );
+
   return (
     <CanvasContext
       value={{
@@ -2152,6 +2348,9 @@ function CanvasSurface({
         markCardRead,
         markCardUnread,
         openPanel,
+        openWorkspaceFile,
+        toggleFilesPanel,
+        filesPanelOpen,
         comment,
         removeComment,
         commentsFor,
@@ -2203,7 +2402,10 @@ function CanvasSurface({
         runPrompt,
         cancelRun,
         briefCount,
-        panelTargetId: panel && panel.kind !== "file" ? panelDraft?.id : undefined,
+        panelTargetId:
+          panel && panel.kind !== "file" && panel.kind !== "workspaceFile"
+            ? panelDraft?.id
+            : undefined,
         onNodeResizeStart,
         onNodeResize,
         onNodeResizeEnd,
@@ -2434,7 +2636,7 @@ function CanvasSurface({
             }}
             onDrop={onDrop}
             defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
-            deleteKeyCode={canEdit ? DELETE_KEYS : null}
+            deleteKeyCode={canEdit && !popupOpen ? DELETE_KEYS : null}
             nodesConnectable={canEdit}
             edgesReconnectable={canEdit}
             reconnectRadius={12}
@@ -2550,7 +2752,7 @@ function CanvasSurface({
             )}
           >
             {collapseButton}
-            <CanvasPanelButtons />
+            <CanvasPanelButtons showFiles />
             <Button
               size="sm"
               variant="ghost-muted"
@@ -2714,10 +2916,75 @@ function CanvasSurface({
             </div>
           </div>
         </div>
+        {popup && (
+          <Dialog
+            open
+            onOpenChange={(open) => {
+              if (!open) {
+                ++fileRequestIdRef.current;
+                setPopup(undefined);
+              }
+            }}
+          >
+            <DialogPopup
+              bottomStickOnMobile={false}
+              className="h-[85dvh] w-[85vw] max-w-6xl overflow-hidden"
+            >
+              <div className="flex shrink-0 items-center gap-2 border-b py-2 ps-4 pe-12">
+                <DialogTitle className="min-w-0" title={popup.path ?? project?.title ?? gt`Files`}>
+                  <span className="block truncate">
+                    {popup.path
+                      ? fileBasename(popup.path) || popup.path
+                      : (project?.title ?? gt`Files`)}
+                  </span>
+                </DialogTitle>
+                {popup.line != null && (
+                  <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                    {"L" + popup.line}
+                    {popup.endLine && popup.endLine > popup.line ? "–" + popup.endLine : ""}
+                  </span>
+                )}
+                <div className="ms-auto shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setPanel(popup);
+                      setPopup(undefined);
+                    }}
+                  >
+                    <PanelRightIcon />
+                    {gt`Dock to side`}
+                  </Button>
+                </div>
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col">
+                <Suspense>{viewer}</Suspense>
+              </div>
+            </DialogPopup>
+          </Dialog>
+        )}
         {panel && (
           <PreviewPanelShell mode="inline" widthStorageKey="canvas-panel-width">
             <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
-              {panel.kind === "file" ? (
+              {panel.kind === "workspaceFile" ? (
+                <>
+                  <span className="text-xs font-medium">{gt`File`}</span>
+                  {panel.path !== null && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => {
+                        setPopup(panel);
+                        setPanel(undefined);
+                      }}
+                    >
+                      <Maximize2Icon />
+                      {gt`Open in popup`}
+                    </Button>
+                  )}
+                </>
+              ) : panel.kind === "file" ? (
                 <span className="min-w-0 truncate text-xs font-medium">{gt`File`}</span>
               ) : (
                 <>
@@ -2755,7 +3022,10 @@ function CanvasSurface({
                   size="icon-sm"
                   variant="ghost-muted"
                   aria-label={gt`Close`}
-                  onClick={() => setPanel(undefined)}
+                  onClick={() => {
+                    if (panel.kind === "workspaceFile") ++fileRequestIdRef.current;
+                    setPanel(undefined);
+                  }}
                 >
                   <XIcon />
                 </Button>
@@ -2763,7 +3033,9 @@ function CanvasSurface({
             </div>
             <div className="flex min-h-0 flex-1 flex-col">
               <Suspense>
-                {panel.kind === "file" && panelFileCard?.fileAttachmentId ? (
+                {panel.kind === "workspaceFile" ? (
+                  viewer
+                ) : panel.kind === "file" && panelFileCard?.fileAttachmentId ? (
                   <AttachmentFilePreview
                     name={panelFileCard.fileName ?? gt`File`}
                     mimeType={panelFileCard.fileMimeType ?? "application/octet-stream"}

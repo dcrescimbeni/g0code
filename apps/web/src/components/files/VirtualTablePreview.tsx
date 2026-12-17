@@ -25,6 +25,7 @@ export default function VirtualTablePreview(props: {
   readonly columnIndexes?: readonly number[] | undefined;
   readonly source?: boolean;
   readonly wrap?: boolean;
+  readonly revealEndLine?: number | null | undefined;
   readonly revealLine?: number | null;
   readonly revealRequestId?: number;
 }) {
@@ -238,6 +239,12 @@ function RowPage(
       {Array.from({ length: count }, (_, local) => {
         const row = rows?.[local];
         const index = start + local;
+        const first =
+          props.revealLine == null ? null : Math.min(props.count, Math.max(1, props.revealLine));
+        const highlighted =
+          first !== null &&
+          index + 1 >= first &&
+          index + 1 <= Math.max(first, props.revealEndLine ?? first);
         if (props.header && index === 0) return null;
         const rowMinHeight = !props.source && row ? props.rowHeights?.get(index) : undefined;
         return (
@@ -248,16 +255,11 @@ function RowPage(
             aria-rowindex={props.source ? undefined : index + 1}
             className={
               props.source
-                ? `flex min-h-[29px] font-mono ${props.revealLine != null && Math.min(props.count, Math.max(1, props.revealLine)) === index + 1 ? "bg-primary/10" : ""}`
+                ? `flex min-h-[29px] font-mono ${highlighted ? "bg-primary/10" : ""}`
                 : `flex min-h-[29px] border-b border-border/60 ${(index - (props.header ? 1 : 0)) % 2 ? "bg-muted/30" : ""}`
             }
             style={rowMinHeight ? { minHeight: rowMinHeight } : undefined}
-            data-preview-reveal={
-              props.revealLine != null &&
-              Math.min(props.count, Math.max(1, props.revealLine)) === index + 1
-                ? "true"
-                : undefined
-            }
+            data-preview-reveal={highlighted ? "true" : undefined}
           >
             <div
               role={props.source ? undefined : "rowheader"}

@@ -207,6 +207,7 @@ export function CanvasMarkdown({
                 data-canvas-passage-index={canSelect ? index : undefined}
               >
                 <ChatMarkdown
+                  onOpenFile={canvas.openWorkspaceFile}
                   text={block.markdown}
                   cwd={canvas.cwd}
                   threadRef={

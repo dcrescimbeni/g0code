@@ -332,6 +332,7 @@ export function RightPanelSurfaceContent(props: {
             openInShortcutEnabled={visible}
             relativePath={surface.kind === "file" ? surface.relativePath : null}
             {...(attachment ? { attachment } : {})}
+            revealEndLine={surface.kind === "file" ? (surface.revealEndLine ?? null) : null}
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}
             revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
             onOpenFile={files.onOpenFile}

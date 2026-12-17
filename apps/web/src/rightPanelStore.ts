@@ -71,6 +71,7 @@ export type RightPanelSurface =
       kind: "file";
       relativePath: string;
       revealLine: number | null;
+      revealEndLine?: number | null;
       revealRequestId: number;
       tabMode?: "preview";
       attachment?: ChatFileAttachment;
@@ -233,7 +234,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     relativePath: string,
     line?: number,
-    tabMode?: FileTabMode,
+    endLineOrTabMode?: number | FileTabMode,
   ) => void;
   keepFile: (ref: ScopedThreadRef, relativePath: string) => void;
   /** Moves in place; "" opens the root explorer. folderTrail keeps the return path; keepSource opens beside the source. */
@@ -391,11 +392,13 @@ const fileSurface = (
   revealLine: number | null,
   revealRequestId: number,
   tabMode?: FileTabMode,
+  revealEndLine?: number | null,
 ): FileSurface => ({
   id: `file:${relativePath}`,
   kind: "file",
   relativePath,
   revealLine,
+  ...(revealEndLine ? { revealEndLine } : {}),
   revealRequestId,
   ...(tabMode === "preview" ? { tabMode: "preview" } : {}),
 });
@@ -1313,7 +1316,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             ),
           }));
         }),
-      openFile: (ref, requestedPath, line, tabMode = "kept") =>
+      openFile: (ref, requestedPath, line, endLineOrTabMode) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
             if (requestedPath === ".") {
@@ -1328,12 +1331,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               (surface): surface is FileSurface =>
                 surface.id === surfaceId && surface.kind === "file",
             );
-            const preview = tabMode === "preview" && (!existing || isPreviewFileSurface(existing));
+            const preview =
+              endLineOrTabMode === "preview" && (!existing || isPreviewFileSurface(existing));
             const surface = fileSurface(
               relativePath,
               normalizeRevealLine(line),
               ++lastFileRevealRequestId,
               preview ? "preview" : "kept",
+              typeof endLineOrTabMode === "number" ? normalizeRevealLine(endLineOrTabMode) : null,
             );
             const previewIndex = preview
               ? withoutStandaloneExplorer.findIndex(isPreviewFileSurface)

@@ -1,3 +1,4 @@
+import type { FilePathPosition } from "@t3tools/shared/fileLinks";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { DEFAULT_TOKENIZE_MAX_LENGTH } from "@pierre/diffs";
 import type { FileOptions } from "@pierre/diffs/react";
@@ -26,6 +27,7 @@ export default function LargeFilePreview(props: {
   readonly delimiter: "," | "\t" | null;
   /** Renders the file as Markdown resolving links against this workspace; null shows source. */
   readonly markdownCwd: string | null;
+  readonly onOpenFile?: ((target: FilePathPosition) => void) | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly workspaceMutationId: string | null;
   readonly copyContents: RefObject<(() => Promise<string>) | null>;
@@ -33,6 +35,7 @@ export default function LargeFilePreview(props: {
   readonly onPostRender?:
     | ((complete: boolean) => FileOptions<unknown, undefined>["onPostRender"])
     | undefined;
+  readonly revealEndLine?: number | null | undefined;
   readonly revealLine: number | null;
   readonly revealRequestId: number;
   readonly wordWrap: boolean;
@@ -87,6 +90,7 @@ function MarkdownText(
       loading={!props.file.done}
       cwd={props.markdownCwd}
       relativePath={props.name}
+      onOpenFile={props.onOpenFile}
       threadRef={props.threadRef}
       workspaceMutationId={props.workspaceMutationId}
     />
@@ -121,6 +125,7 @@ function PlainViewer(props: Parameters<typeof LargeFilePreview>[0]) {
         copyContents={props.copyContents}
         onRetry={props.onRetry}
         delimiter={props.delimiter}
+        revealEndLine={props.revealEndLine}
         revealLine={props.revealLine}
         revealRequestId={props.revealRequestId}
         wordWrap={props.wordWrap}
