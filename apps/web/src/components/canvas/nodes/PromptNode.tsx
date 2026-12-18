@@ -191,11 +191,7 @@ export const PromptNode = memo(function PromptNode({
   const showEditor = !isSent || editing;
   const change = canvas.changesBySource
     .get(card.id)
-    ?.findLast(
-      (edge) =>
-        edge.toolSummary?.status === "completed" &&
-        !canvas.nodesById.get(edge.targetNodeId)?.collapsed,
-    );
+    ?.findLast((edge) => edge.toolSummary?.status === "completed");
   const ready = !running && canvas.canRun && !!selection && !!prompt.trim();
 
   const commitModel = (next: ModelSelection) => {

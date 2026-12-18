@@ -50,8 +50,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.canvasCancelRun]: "canvas",
   [WS_METHODS.canvasSteerRun]: "canvas",
   [WS_METHODS.canvasRollbackDiff]: "canvas",
-  [WS_METHODS.canvasCollapseToZettel]: "canvas",
-  [WS_METHODS.canvasExpandZettel]: "canvas",
   [WS_METHODS.serverProbe]: "server",
   [WS_METHODS.serverGetConfig]: "server",
   [WS_METHODS.serverGetNpmRelease]: "server",

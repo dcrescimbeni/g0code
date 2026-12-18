@@ -8,7 +8,7 @@ import type {
 } from "@t3tools/contracts";
 
 export function isCanvasNodeVisible(node: CanvasNode) {
-  return !node.collapsed && !node.tuckedIntoNodeId && !node.settledAt;
+  return !node.tuckedIntoNodeId && !node.settledAt;
 }
 
 export function canvasComponents(

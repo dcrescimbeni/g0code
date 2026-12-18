@@ -20,10 +20,6 @@ export function diffSelectionEdges(snapshot: CanvasSnapshot, id: CanvasNodeId) {
     .map((edge) => edge.id);
 }
 
-export function isGroupWire(edge: CanvasEdge) {
-  return edge.edgeKind === "context" && edge.id.startsWith(edge.sourceNodeId + ":context:");
-}
-
 function editNode(
   node: CanvasNode,
   edit: CanvasNodeEdit,
@@ -54,10 +50,8 @@ function editNode(
     }
     case "renameThread":
       return { ...node, title: edit.title };
-    case "renameZettel":
-      return node.kind === "zettel" ? { ...node, title: edit.title } : undefined;
     case "tuckPrompt": {
-      if (node.kind !== "prompt" || node.collapsed) return;
+      if (node.kind !== "prompt") return;
       const { tuckedIntoNodeId: _, ...prompt } = node;
       if (edit.target === null) return prompt;
       const target = nodes.get(edit.target);
@@ -112,9 +106,7 @@ export function settlementMembers(
   if (!requested.size) return;
   const candidates = new Map(
     snapshot.nodes
-      .filter(
-        (node) => Boolean(node.settledAt) !== settled && !node.collapsed && !node.tuckedIntoNodeId,
-      )
+      .filter((node) => Boolean(node.settledAt) !== settled && !node.tuckedIntoNodeId)
       .map((node) => [node.id, node]),
   );
   const ids = new Set<CanvasNodeId>();
@@ -122,7 +114,6 @@ export function settlementMembers(
     if (!component.some((node) => requested.has(node.id))) continue;
     for (const node of component) {
       ids.add(node.id);
-      for (const child of node.zettelChildNodeIds ?? []) ids.add(child);
     }
   }
   for (const node of snapshot.nodes) {
@@ -150,8 +141,7 @@ export function resolveCanvasChanges(
       removed.has(node.id) ||
       (node.imageSketch &&
         (node.kind !== "image" || !node.imageAttachmentId || !node.imageSketch.blankCanvas)) ||
-      node.kind === "diff" ||
-      node.kind === "zettel"
+      node.kind === "diff"
     )
       return;
     nodes.set(node.id, node);
@@ -167,7 +157,7 @@ export function resolveCanvasChanges(
     snapshot.nodes.some(
       (node) =>
         (node.tuckedIntoNodeId && removed.has(node.tuckedIntoNodeId) && !removed.has(node.id)) ||
-        (removed.has(node.id) && (node.collapsed || node.settledAt)),
+        (removed.has(node.id) && node.settledAt),
     )
   )
     return;
@@ -210,12 +200,6 @@ export function resolveCanvasChanges(
     const existing = existingEdges.get(edge.id);
     if (edge.edgeKind === "context") {
       if (existing && existing.edgeKind !== "context") return;
-      if (
-        existing &&
-        isGroupWire(existing) &&
-        (existing.sourceNodeId !== edge.sourceNodeId || existing.targetNodeId !== edge.targetNodeId)
-      )
-        return;
       upsertEdges.push(edge);
       continue;
     }
@@ -239,25 +223,9 @@ export function resolveCanvasChanges(
   const obsolete = ({ sourceNodeId, selector }: CanvasEdge) =>
     sourceNodeId === changedNote && selector?.kind === "markdown_blocks";
   const deleteEdgeIds = new Set(input.deleteEdgeIds);
-  if (deleteEdgeIds.size || changedNote) {
-    // One visible group wire represents all member inputs to that prompt.
-    const disconnected = snapshot.edges.filter(
-      (edge) => deleteEdgeIds.has(edge.id) && isGroupWire(edge),
-    );
+  if (changedNote) {
     for (const edge of snapshot.edges) {
-      const group = isGroupWire(edge)
-        ? edge.sourceNodeId
-        : nodes.get(edge.sourceNodeId)?.tuckedIntoNodeId;
-      if (
-        obsolete(edge) ||
-        (group &&
-          edge.edgeKind === "context" &&
-          disconnected.some(
-            (wire) => wire.sourceNodeId === group && wire.targetNodeId === edge.targetNodeId,
-          ))
-      ) {
-        deleteEdgeIds.add(edge.id);
-      }
+      if (obsolete(edge)) deleteEdgeIds.add(edge.id);
     }
   }
   return {

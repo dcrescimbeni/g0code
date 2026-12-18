@@ -111,7 +111,6 @@ import {
   ArrowRightToLineIcon,
   CameraIcon,
   HandIcon,
-  LayersIcon,
   LayoutGridIcon,
   ImagePlusIcon,
   Maximize2Icon,
@@ -188,7 +187,6 @@ import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
 import { PromptNode } from "./nodes/PromptNode";
 import { ResponseNode } from "./nodes/ResponseNode";
-import { ZettelNode } from "./nodes/ZettelNode";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 import "./canvas.css";
 
@@ -219,7 +217,6 @@ function collectCanvasReferencedPaths(
   };
   for (const node of snapshot.nodes) {
     if (!isCanvasNodeVisible(node)) continue;
-    for (const file of node.zettelReferencedFiles ?? []) add(file);
     for (const version of node.diffVersions ?? []) {
       for (const file of version.filesChanged) add(file.path);
     }
@@ -256,7 +253,6 @@ const NODE_TYPES = {
   file: FileNode,
   response: ResponseNode,
   diff: DiffNode,
-  zettel: ZettelNode,
 } satisfies NodeTypes;
 const EDGE_TYPES = { canvasArrow: CanvasArrowEdge } satisfies EdgeTypes;
 const DELETE_KEYS = ["Backspace", "Delete"];
@@ -437,7 +433,6 @@ function CanvasSurface({
   const [annotating, setAnnotating] = useState<{ card: CanvasNode; pinId?: string | undefined }>();
   const [camera, setCamera] = useState<{ target?: CanvasNode } | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [collapsing, setCollapsing] = useState(false);
   const [cancellingRunIds, setCancellingRunIds] = useState<ReadonlySet<RunId>>(() => new Set());
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
   const { board } = snapshot;
@@ -543,15 +538,7 @@ function CanvasSurface({
   );
   const canUploadFiles = canMintFileUpload && maxFileAttachmentBytes !== null;
   const canRollback = useAtomValue(canvasEnvironment.rollbackDiff.permissionAtom(environmentId));
-  const canCollapse = useAtomValue(
-    canvasEnvironment.collapseToZettel.permissionAtom(environmentId),
-  );
-  const canExpandZettel = useAtomValue(
-    canvasEnvironment.expandZettel.permissionAtom(environmentId),
-  );
   const rollbackDiffCommand = useAtomCommand(canvasEnvironment.rollbackDiff);
-  const collapseZettelCommand = useAtomCommand(canvasEnvironment.collapseToZettel);
-  const expandZettelCommand = useAtomCommand(canvasEnvironment.expandZettel);
   const saveGraph = useAtomCommand(canvasEnvironment.saveGraph);
   const dispatch = useAtomCommand(canvasEnvironment.runPrompt);
   const cancelRunCommand = useAtomCommand(canvasEnvironment.cancelRun);
@@ -633,14 +620,7 @@ function CanvasSurface({
     visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
   );
   const tidyLabel = tidySelection.size >= 2 ? gt`Tidy selection` : gt`Tidy`;
-  const selectedCards = visibleCards.filter(
-    ({ id, kind }) => kind !== "zettel" && nodeViews.get(id)?.selected,
-  );
-  const selectedNodeIds = selectedCards.map(({ id }) => id);
-  const showCollapse = canEdit && canCollapse && selectedNodeIds.length >= 2;
-  const canCollapseSelection = selectedCards.every(
-    ({ id, runStatus }) => runStatus !== "running" && !runningNodes.has(id),
-  );
+  const selectedCards = visibleCards.filter(({ id }) => nodeViews.get(id)?.selected);
 
   const nodes: FlowCanvasNode[] = visibleCards.map((card) => ({
     id: card.id,
@@ -808,41 +788,9 @@ function CanvasSurface({
     },
   );
 
-  const collapseSelection = useStableCallback(async () => {
-    if (!showCollapse || !canCollapseSelection || collapsing) return;
-    setCollapsing(true);
-    await flushLayout();
-    const result = await collapseZettelCommand({
-      environmentId,
-      input: { canvasId: board.id, nodeIds: selectedNodeIds },
-    });
-    setCollapsing(false);
-    if (!acceptCanvasUpdate(result)) return;
-    const ids = new Set(selectedNodeIds);
-    setSlices((current) => current.filter(({ nodeId }) => !ids.has(nodeId)));
-  });
-
-  const expandZettel = useStableCallback(async (zettelNodeId: CanvasNodeId) => {
-    if (!canExpandZettel) return false;
-    await flushLayout();
-    const result = await expandZettelCommand({
-      environmentId,
-      input: { canvasId: board.id, zettelNodeId },
-    });
-    return acceptCanvasUpdate(result);
-  });
-
   const togglePin = useStableCallback((nodeId: CanvasNodeId, pinned: boolean) =>
     canEdit ? save({ edit: { type: "setPinned", id: nodeId, pinned } }) : Promise.resolve(false),
   );
-
-  const renameZettel = useStableCallback((id: CanvasNodeId, title: string) => {
-    const node = nodesById.get(id);
-    if (node?.kind !== "zettel" || !title.trim()) return Promise.resolve(false);
-    return save({
-      edit: { type: "renameZettel", id, title: title.trim() },
-    });
-  });
 
   const tuckPrompt = useStableCallback(async (edge: CanvasEdge) => {
     const prompt = nodesById.get(edge.sourceNodeId);
@@ -1141,14 +1089,7 @@ function CanvasSurface({
     markCardRead(id);
     const card = nodesById.get(id);
     if (card?.kind === "prompt" && !outputsBySource.has(id)) setTargetId(id);
-    else if (
-      !pinned &&
-      card &&
-      card.kind !== "image" &&
-      card.kind !== "file" &&
-      card.kind !== "zettel"
-    )
-      setTargetId(id);
+    else if (!pinned && card && card.kind !== "image" && card.kind !== "file") setTargetId(id);
   });
 
   const [guides, setGuides] = useState<SnapGuide[] | null>(null);
@@ -1380,12 +1321,7 @@ function CanvasSurface({
 
   const canDeleteNode = (id: CanvasNodeId) => {
     const node = nodesById.get(id);
-    return (
-      node &&
-      !runningNodes.has(id) &&
-      !node.zettelChildNodeIds?.length &&
-      !tuckedPromptsById.has(id)
-    );
+    return node && !runningNodes.has(id) && !tuckedPromptsById.has(id);
   };
 
   const deleteNode = useStableCallback((id: CanvasNodeId) => {
@@ -2147,8 +2083,6 @@ function CanvasSurface({
         return sameEndpoints && reconnecting.toolSummary?.status !== "running";
       }
       if (reconnecting.edgeKind !== "context") return false;
-      const isGroup = reconnecting.id.startsWith(reconnecting.sourceNodeId + ":context:");
-      if (isGroup && !sameEndpoints) return false;
       const selectorKind = reconnecting.selector?.kind ?? "whole_card";
       if (selectorKind !== "whole_card" && source.id !== reconnecting.sourceNodeId) return false;
       if (
@@ -2374,18 +2308,6 @@ function CanvasSurface({
     void addPrompt(position);
   });
 
-  const collapseButton = showCollapse && (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={!canCollapseSelection || collapsing}
-      onClick={() => void collapseSelection()}
-    >
-      <LayersIcon />
-      <T>Collapse to Zettel</T>
-    </Button>
-  );
-
   const file = popup ?? (panel?.kind === "workspaceFile" ? panel : undefined);
   const viewerDefaultExplorerOpen =
     !popup && panel?.kind === "workspaceFile" ? (panel.explorerOpen ?? false) : false;
@@ -2462,11 +2384,8 @@ function CanvasSurface({
         changesBySource,
         tuckedPromptsById,
         canRollback,
-        canExpandZettel,
         rollbackDiff,
-        expandZettel,
         togglePin,
-        renameZettel,
         tuckPrompt,
         untuckPrompt,
         runningNodes,
@@ -2827,7 +2746,6 @@ function CanvasSurface({
               isElectron ? "top-[var(--workspace-topbar-height)]" : "top-3",
             )}
           >
-            {collapseButton}
             <CanvasPanelButtons showFiles />
             <Button
               size="sm"
@@ -2873,52 +2791,47 @@ function CanvasSurface({
               sidebarOpen && !sidebar.isMobile && "md:pl-82",
             )}
           >
-            {(selectedSlices.length > 0 || showCollapse) && (
+            {selectedSlices.length > 0 && (
               <div
                 role="region"
                 aria-label={gt`Canvas selection`}
                 className="pointer-events-auto flex max-w-3/4 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg"
               >
-                {collapseButton}
                 <CanvasPanelButtons />
-                {selectedSlices.length > 0 && (
-                  <>
-                    <ul className="flex max-w-80 flex-wrap gap-1">
-                      {selectedSlices.map((slice) => (
-                        <li
-                          key={canvasSliceKey(slice)}
-                          className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
-                        >
-                          {slice.label}
-                        </li>
-                      ))}
-                    </ul>
-                    <Button
-                      size="sm"
-                      disabled={!canEdit}
-                      onClick={() => void pullSlices(selectedSlices)}
+                <ul className="flex max-w-80 flex-wrap gap-1">
+                  {selectedSlices.map((slice) => (
+                    <li
+                      key={canvasSliceKey(slice)}
+                      className="max-w-48 truncate rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
                     >
-                      <ArrowRightToLineIcon />
-                      {selectedSlices.length === 1
-                        ? gt`Pull 1 slice into Prompt`
-                        : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
-                      <span aria-hidden>]→</span>
-                    </Button>
-                    {canRun && canEdit && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void pullSlices(selectedSlices, "image")}
-                      >
-                        <ImagePlusIcon />
-                        <T>Generate image</T>
-                      </Button>
-                    )}
-                    <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
-                      <T>Clear</T>
-                    </Button>
-                  </>
+                      {slice.label}
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  size="sm"
+                  disabled={!canEdit}
+                  onClick={() => void pullSlices(selectedSlices)}
+                >
+                  <ArrowRightToLineIcon />
+                  {selectedSlices.length === 1
+                    ? gt`Pull 1 slice into Prompt`
+                    : gt`Pull ${{ count: selectedSlices.length }} slices into Prompt`}
+                  <span aria-hidden>]→</span>
+                </Button>
+                {canRun && canEdit && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void pullSlices(selectedSlices, "image")}
+                  >
+                    <ImagePlusIcon />
+                    <T>Generate image</T>
+                  </Button>
                 )}
+                <Button size="sm" variant="ghost-muted" onClick={() => setSlices([])}>
+                  <T>Clear</T>
+                </Button>
               </div>
             )}
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">

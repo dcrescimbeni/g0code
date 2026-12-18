@@ -994,64 +994,58 @@ const seedSession = Effect.fn("test.seedSession")(function* (threadId: ThreadId)
 });
 
 describe("CanvasOrchestrationService", () => {
-  it.effect(
-    "settles connected cards and restores their geometry, including zettel contents",
-    () => {
-      const fixture = makeFixture();
-      return Effect.gen(function* () {
-        const service = yield* Canvas.CanvasOrchestrationService;
-        const canvasId = (yield* service.create({ projectId })).board.id;
-        const root = card(canvasId, "root", "Root", 800);
-        const child = card(canvasId, "child", "Child");
-        const tucked = card(canvasId, "tucked", "Tucked");
-        yield* service.saveGraph({
-          canvasId,
-          createNodes: [root, child, tucked],
-          upsertEdges: [pull(canvasId, child.id, root.id)],
+  it.effect("settles connected cards and restores their geometry", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const canvasId = (yield* service.create({ projectId })).board.id;
+      const root = card(canvasId, "root", "Root", 800);
+      const child = card(canvasId, "child", "Child");
+      const tucked = card(canvasId, "tucked", "Tucked");
+      yield* service.saveGraph({
+        canvasId,
+        createNodes: [root, child, tucked],
+        upsertEdges: [pull(canvasId, child.id, root.id)],
+      });
+      fixture.replies.push({ markdown: "Finished" });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+      yield* settle(service, run);
+      yield* service.saveGraph({
+        canvasId,
+        edit: { type: "tuckPrompt", id: tucked.id, target: run.targetNodeId },
+      });
+      const change = (settled: boolean) =>
+        service.saveGraph({ canvasId, settle: { nodeIds: [root.id], settled } });
+      const before = yield* service.get({ canvasId });
+      expect(before.board.lastRunCompletedAt).toBeDefined();
+      const hidden = yield* change(true);
+      expect(hidden.board.nodeCount).toBe(0);
+      expect(hidden.board.lastRunCompletedAt).toBeUndefined();
+      expect(hidden.upsertNodes).toHaveLength(4);
+      for (const node of hidden.upsertNodes) expect(node.settledAt).toBe(node.updatedAt);
+      expect((yield* service.get({ canvasId })).nodes.filter(isCanvasNodeVisible)).toEqual([]);
+      const restored = yield* change(false);
+      for (const node of restored.upsertNodes) {
+        expect(node.settledAt).toBeUndefined();
+        expect(node.position).toEqual(before.nodes.find((n) => n.id === node.id)!.position);
+      }
+      yield* change(true);
+      yield* service.saveGraph({
+        canvasId,
+        createNodes: [{ ...card(canvasId, "obstacle", "Other"), width: 800 }],
+      });
+      const shifted = yield* change(false);
+      const moved = shifted.upsertNodes.find((n) => n.id === child.id)!;
+      expect(moved.position.x).toBe(896);
+      for (const node of shifted.upsertNodes) {
+        const old = before.nodes.find((n) => n.id === node.id)!.position;
+        expect(node.position).toEqual({
+          x: old.x + moved.position.x,
+          y: old.y + moved.position.y,
         });
-        const collapsed = yield* service.collapseToZettel({ canvasId, nodeIds: [child.id] });
-        const zettel = collapsed.upsertNodes.find((n) => n.kind === "zettel")!;
-        fixture.replies.push({ markdown: "Finished" });
-        const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
-        yield* settle(service, run);
-        yield* service.saveGraph({
-          canvasId,
-          edit: { type: "tuckPrompt", id: tucked.id, target: run.targetNodeId },
-        });
-        const change = (settled: boolean) =>
-          service.saveGraph({ canvasId, settle: { nodeIds: [root.id], settled } });
-        const before = yield* service.get({ canvasId });
-        expect(before.board.lastRunCompletedAt).toBeDefined();
-        const hidden = yield* change(true);
-        expect(hidden.board.nodeCount).toBe(0);
-        expect(hidden.board.lastRunCompletedAt).toBeUndefined();
-        expect(hidden.upsertNodes).toHaveLength(5);
-        for (const node of hidden.upsertNodes) expect(node.settledAt).toBe(node.updatedAt);
-        expect((yield* service.get({ canvasId })).nodes.filter(isCanvasNodeVisible)).toEqual([]);
-        const restored = yield* change(false);
-        for (const node of restored.upsertNodes) {
-          expect(node.settledAt).toBeUndefined();
-          expect(node.position).toEqual(before.nodes.find((n) => n.id === node.id)!.position);
-        }
-        yield* change(true);
-        yield* service.saveGraph({
-          canvasId,
-          createNodes: [{ ...card(canvasId, "obstacle", "Other"), width: 800 }],
-        });
-        const shifted = yield* change(false);
-        const moved = shifted.upsertNodes.find((n) => n.id === zettel.id)!;
-        expect(moved.position.x).toBe(896);
-        expect(moved.zettelOriginalPositions?.[child.id]).toEqual(moved.position);
-        for (const node of shifted.upsertNodes) {
-          const old = before.nodes.find((n) => n.id === node.id)!.position;
-          expect(node.position).toEqual({
-            x: old.x + moved.position.x,
-            y: old.y + moved.position.y,
-          });
-        }
-      }).pipe(Effect.provide(fixture.layer));
-    },
-  );
+      }
+    }).pipe(Effect.provide(fixture.layer));
+  });
 
   it.effect("rejects settling a running component from its prompt", () => {
     const fixture = makeFixture();
@@ -2434,71 +2428,6 @@ describe("CanvasOrchestrationService", () => {
       }).pipe(Effect.provide(fixture.layer));
     },
   );
-
-  it.effect("collapses and expands a Zettel while preserving the original graph", () => {
-    const fixture = makeFixture();
-    return Effect.gen(function* () {
-      const service = yield* Canvas.CanvasOrchestrationService;
-      const { board } = yield* service.create({ projectId });
-      const canvasId = board.id;
-      const root = card(canvasId, "root", "Investigate rendering", 0);
-      const output = {
-        ...card(canvasId, "output", "", 420),
-        kind: "response",
-        markdown: "## Streaming\n\n[Renderer](./src/render.ts:10)",
-      } satisfies CanvasNode;
-      const next = card(canvasId, "next", "Build on this", 840);
-      const original = pull(canvasId, output.id, next.id, { kind: "whole_card" });
-      yield* service.saveGraph({
-        canvasId,
-        createNodes: [root, output, next, card(canvasId, "other", "Separate question")],
-        upsertEdges: [
-          original,
-          pull(canvasId, output.id, CanvasNodeId.make("other")),
-          pull(canvasId, root.id, CanvasNodeId.make("other")),
-        ],
-      });
-      const collapsed = yield* service.collapseToZettel({
-        canvasId,
-        nodeIds: [root.id, output.id],
-      });
-      const zettel = collapsed.upsertNodes.find(({ kind }) => kind === "zettel");
-      expect(zettel).toMatchObject({
-        position: { x: 210, y: 0 },
-        zettelChildNodeIds: [root.id, output.id],
-        zettelReferencedFiles: ["./src/render.ts"],
-      });
-      if (!zettel) throw new Error("Expected a Zettel");
-      expect(collapsed.upsertNodes.find(({ id }) => id === output.id)).toMatchObject({
-        collapsed: true,
-        tuckedIntoNodeId: zettel.id,
-      });
-      expect(collapsed.upsertEdges).toContainEqual(
-        expect.objectContaining({ sourceNodeId: zettel.id, targetNodeId: next.id }),
-      );
-      const other = CanvasNodeId.make("other");
-      const proxies = collapsed.upsertEdges.filter(
-        (edge) => edge.sourceNodeId === zettel.id && edge.targetNodeId === other,
-      );
-      expect(proxies).toHaveLength(1);
-      const proxy = proxies[0];
-      if (!proxy) throw new Error("Expected group wire");
-      yield* service.saveGraph({ canvasId, deleteEdgeIds: [proxy.id] });
-      yield* settle(
-        service,
-        yield* service.runPrompt({ canvasId, promptNodeId: other, modelSelection }),
-      );
-      expect(fixture.launches[0]?.initialMessage?.text).not.toContain("Streaming");
-      yield* service.expandZettel({ canvasId, zettelNodeId: zettel.id });
-      const expanded = yield* service.get({ canvasId });
-      expect(expanded.nodes.find(({ id }) => id === output.id)).toMatchObject({
-        collapsed: false,
-        position: output.position,
-      });
-      expect(expanded.nodes.some(({ id }) => id === zettel.id)).toBe(false);
-      expect(expanded.edges.filter((edge) => edge.edgeKind === "context")).toEqual([original]);
-    }).pipe(Effect.provide(fixture.layer));
-  });
 
   it.effect("scopes note slices until the body changes and keeps whole-note wires current", () => {
     const fixture = makeFixture();

@@ -78,14 +78,6 @@ function promptBreadcrumbTrail(
       return;
     }
 
-    if (node.kind === "zettel") {
-      for (const childId of node.zettelChildNodeIds ?? []) {
-        const child = nodes.get(childId);
-        if (child) visit(child);
-      }
-      return;
-    }
-
     if (node.kind === "diff" && node.diffVersions?.length) {
       // A new edit after restore branches from the restored version.
       const lineage = [];
@@ -165,11 +157,7 @@ export function contextSlices(
         )?.toolSummary ??
         (parent ? producer(snapshot, parent, activeVersion.runId)?.toolSummary : undefined))
       : producer(snapshot, parent ?? source, source.latestRunId)?.toolSummary;
-  const fallbackFiles = [
-    ...(footprint?.filesRead ?? []),
-    ...(footprint?.filesEdited ?? []),
-    ...(source.zettelReferencedFiles ?? []),
-  ];
+  const fallbackFiles = [...(footprint?.filesRead ?? []), ...(footprint?.filesEdited ?? [])];
   const slice = (scope: string, content: string, trail: ReadonlyArray<string> = []) => ({
     sourceCardId: source.id,
     scope,
@@ -223,8 +211,6 @@ export function contextSlices(
             activeVersion?.filesChanged.map(({ path }) => path),
           ),
         ];
-      case "zettel":
-        return [slice("zettel", source.zettelSummary ?? "", [source.title ?? "Zettel"])];
     }
   }
   if (source.kind !== "response" && source.kind !== "note") return [];

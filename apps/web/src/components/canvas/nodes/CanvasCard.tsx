@@ -101,8 +101,7 @@ export function CanvasCard({
     if (event.target instanceof Element && event.target.closest("[data-canvas-skip-read]")) return;
     activateCard(nodeId);
   };
-  const hasHiddenCards =
-    nodesById.get(nodeId)?.zettelChildNodeIds?.length || tuckedPromptsById.has(nodeId);
+  const hasHiddenCards = tuckedPromptsById.has(nodeId);
   const limits = CARD_SIZE_LIMITS[kind];
   const targetInteractive = kind === "prompt";
   const sourceConnectable = canEdit && (contextSource || kind === "prompt");

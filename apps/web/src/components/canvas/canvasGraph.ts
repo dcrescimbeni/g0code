@@ -50,7 +50,6 @@ export const CARD_SIZE_LIMITS: Record<
   diff: { minWidth: 300, minHeight: 180 },
   image: { minWidth: 220, minHeight: 160 },
   file: { minWidth: 260, minHeight: 160 },
-  zettel: { minWidth: 280, minHeight: 160 },
 };
 export const CANVAS_SLICE_DRAG_TYPE = "application/x-t3-canvas-slice";
 
@@ -169,7 +168,7 @@ export function annotationDraft(
   outputs: ReadonlyMap<CanvasNodeId, readonly CanvasEdge[]>,
 ) {
   const draft = (node: CanvasNode | undefined) =>
-    node?.kind === "prompt" && !node.collapsed && !node.tuckedIntoNodeId && !outputs.has(node.id);
+    node?.kind === "prompt" && !node.tuckedIntoNodeId && !outputs.has(node.id);
   if (!source || draft(source)) return source;
   const children = new Set((outgoing.get(source.id) ?? []).map((edge) => edge.targetNodeId));
   const candidates = Array.from(children, (id) => nodes.get(id)).filter(draft);

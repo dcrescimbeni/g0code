@@ -1,10 +1,8 @@
 import {
   CanvasBoard,
-  CanvasCollapseToZettelInput,
   CanvasCreateInput,
   CanvasDeleteInput,
   CanvasDeleteResult,
-  CanvasExpandZettelInput,
   CanvasGetInput,
   CanvasListSessionsInput,
   CanvasListSessionsResult,
@@ -740,8 +738,6 @@ export const WS_METHODS = {
   canvasCancelRun: "canvas.v2.cancelRun",
   canvasSteerRun: "canvas.v2.steerRun",
   canvasRollbackDiff: "canvas.v2.rollbackDiff",
-  canvasCollapseToZettel: "canvas.v2.collapseToZettel",
-  canvasExpandZettel: "canvas.v2.expandZettel",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2878,18 +2874,6 @@ const WsCanvasRollbackDiffRpc = Rpc.make(WS_METHODS.canvasRollbackDiff, {
   error: CanvasRpcError,
 });
 
-const WsCanvasCollapseToZettelRpc = Rpc.make(WS_METHODS.canvasCollapseToZettel, {
-  payload: CanvasCollapseToZettelInput,
-  success: CanvasDelta,
-  error: CanvasRpcError,
-});
-
-const WsCanvasExpandZettelRpc = Rpc.make(WS_METHODS.canvasExpandZettel, {
-  payload: CanvasExpandZettelInput,
-  success: CanvasDelta,
-  error: CanvasRpcError,
-});
-
 export const WsRpcGroup = RpcGroup.make(
   WsCanvasListSessionsRpc,
   WsCanvasImportSessionRpc,
@@ -2905,8 +2889,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsCanvasCancelRunRpc,
   WsCanvasSteerRunRpc,
   WsCanvasRollbackDiffRpc,
-  WsCanvasCollapseToZettelRpc,
-  WsCanvasExpandZettelRpc,
   WsIssuesListRpc,
   WsIssuesSummariesRpc,
   WsIssuesDetailRpc,

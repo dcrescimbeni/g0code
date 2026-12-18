@@ -172,13 +172,5 @@ export function createCanvasEnvironmentAtoms<R, E>(
       label: "environment-data:canvas:rollback-diff",
       tag: WS_METHODS.canvasRollbackDiff,
     }),
-    collapseToZettel: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:canvas:collapse-to-zettel",
-      tag: WS_METHODS.canvasCollapseToZettel,
-    }),
-    expandZettel: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:canvas:expand-zettel",
-      tag: WS_METHODS.canvasExpandZettel,
-    }),
   };
 }

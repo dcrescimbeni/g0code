@@ -3756,7 +3756,6 @@
   ],
   "2b25e9b0219727b7": "Växel",
   "2b2b26d531b9208f": [["count"], " parallellt"],
-  "2b326d3a4550bf72": "Zettel",
   "2b3277dfb1df94a4": "Appen eller inspelningsbackenden tillhandahöll ingen verifierad tillgänglighetsdata.",
   "2b332e4dfe7a1c02": "Kunde inte läsa in filvisaren. Stäng den och försök igen.",
   "2b33fbdee40824e8": "Behöver dig",
@@ -6864,7 +6863,6 @@
   "49bebc42afdc9546": "Mappnamnet slutar med ett blanktecken som inte kan bevaras i en projektsökväg. Byt namn på mappen och välj den igen.",
   "49c4cd88ca4d260a": "Ingen aktivitet i det här fönstret.",
   "49c58ff64bf64d07": "Fler personer har åtkomst till det här repot än som listas här. Sök för att hitta dem.",
-  "49c8236b70cf4314": "Titel på Zettel",
   "49c842ce00271970": "Sökväg till Kiro CLI-binären.",
   "49c88c3463114ac9": "Expo-åtkomsttoken",
   "49d1fea9aeb4b81f": "Lokal mapp",
@@ -14567,7 +14565,6 @@
   "9cf3a541a162820a": "Öppna igen direkt",
   "9cfd588a0efbbefe": "Åtgärden är inte tillgänglig",
   "9d058a18b3bf4322": "Växla terminallådan",
-  "9d09a11ff4697af5": "Fäll ut",
   "9d117591693a81e1": "Arbetsytans minikarta",
   "9d12409279d83ea5": ["Det gick inte att köra skriptet ”", ["name"], "”."],
   "9d13b8d79d337e93": ["Uppgifter ", ["done"], "/", ["total"], " · ", ["current"]],
@@ -18108,33 +18105,6 @@
     " körs först i en ny terminal. Ta bort den för att använda T3 Codes."
   ],
   "c197c95f5ed66584": "Bara den här datorn kan anropa den här adressen. Länka T3 Connect för en publik URL.",
-  "c198a13406c84374": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " kort"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " kort"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "c19d0973a245b148": "Spara skärmbild",
   "c19f375703739cc3": "Kontrollera att dess miljö är ansluten och uppdaterad och försök sedan igen.",
   "c1a07f59c7c5db2e": "Försök igen eller ta bort misslyckade uppladdningar innan du sparar.",
@@ -23573,7 +23543,6 @@
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "fba00de8e861f8c1": "T3 Connect-inställningar",
   "fba4061567111460": "T3 Code startar om den lokala backenden med Tailscale Serve aktiverat och ber Tailscale att vidarebefordra HTTPS-trafik till den här backenden.",
-  "fbd362b129de011f": "Samla i ett Zettel",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
   "fbd974b36e2fc16e": "Mörkt",
   "fbda18083a6279a9": "Blandat. Ange instruktioner som ska gälla för alla valda mål.",

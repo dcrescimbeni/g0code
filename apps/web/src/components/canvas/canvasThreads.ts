@@ -93,8 +93,6 @@ export function canvasNodeLabel(node: CanvasNode): string {
       return firstCleanLine(node.title) || firstCleanLine(node.imageName);
     case "file":
       return firstCleanLine(node.title) || firstCleanLine(node.fileName);
-    case "zettel":
-      return firstCleanLine(node.title) || firstCleanLine(node.zettelSummary);
   }
 }
 
@@ -170,7 +168,7 @@ export function deriveCanvasThreads(
   );
   const settled = buildThreads(
     nodes,
-    nodes.filter((node) => node.settledAt && !node.collapsed && !node.tuckedIntoNodeId),
+    nodes.filter((node) => node.settledAt && !node.tuckedIntoNodeId),
     edges,
     new Set(),
     new Set(),

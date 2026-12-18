@@ -27,7 +27,6 @@ const CanvasPosition = Schema.Struct({
   y: Schema.Number,
 });
 
-const CanvasPositionRecord = Schema.Record(Schema.String, CanvasPosition);
 const CanvasChangedFiles = Schema.Array(
   Schema.Struct({ path: Schema.String, additions: Schema.Int, deletions: Schema.Int }),
 );
@@ -39,7 +38,6 @@ export const CanvasNodeKind = Schema.Literals([
   "file",
   "response",
   "diff",
-  "zettel",
 ]);
 export type CanvasNodeKind = typeof CanvasNodeKind.Type;
 
@@ -193,7 +191,6 @@ export const CanvasNode = Schema.Struct({
   width: Schema.optionalKey(Schema.Number),
   height: Schema.optionalKey(Schema.Number),
   settledAt: Schema.optionalKey(Schema.String),
-  collapsed: Schema.optionalKey(Schema.Boolean),
   tuckedIntoNodeId: Schema.optionalKey(CanvasNodeId),
   title: Schema.optionalKey(Schema.String),
   backingThreadId: Schema.optionalKey(ThreadId),
@@ -229,10 +226,6 @@ export const CanvasNode = Schema.Struct({
   parsedBlocks: Schema.optionalKey(Schema.Array(CanvasAstBlockNode)),
   diffVersions: Schema.optionalKey(Schema.Array(CanvasDiffVersionCheckpoint)),
   activeDiffVersion: Schema.optionalKey(Schema.Int),
-  zettelChildNodeIds: Schema.optionalKey(Schema.Array(CanvasNodeId)),
-  zettelSummary: Schema.optionalKey(Schema.String),
-  zettelReferencedFiles: Schema.optionalKey(Schema.Array(Schema.String)),
-  zettelOriginalPositions: Schema.optionalKey(CanvasPositionRecord),
   createdAt: Schema.String,
   pinnedAt: Schema.optionalKey(Schema.String),
   updatedAt: Schema.String,
@@ -364,7 +357,6 @@ export class CanvasValidationError extends Schema.TaggedError<
     "invalid_selector",
     "run_in_progress",
     "invalid_version",
-    "invalid_zettel",
   ]),
 }) {
   override get message(): string {
@@ -383,8 +375,6 @@ export class CanvasValidationError extends Schema.TaggedError<
         return "This canvas prompt or artifact already has a turn in progress.";
       case "invalid_version":
         return "The selected artifact version is unavailable.";
-      case "invalid_zettel":
-        return "Select completed cards on this canvas to group or expand.";
     }
   }
 }
@@ -506,11 +496,6 @@ const CanvasNodeEdit = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("renameThread"),
-    id: CanvasNodeId,
-    title: TrimmedNonEmptyString,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("renameZettel"),
     id: CanvasNodeId,
     title: TrimmedNonEmptyString,
   }),
@@ -641,16 +626,3 @@ export const CanvasRollbackDiffInput = Schema.Struct({
   codeBlockId: Schema.optionalKey(Schema.String),
 });
 export type CanvasRollbackDiffInput = typeof CanvasRollbackDiffInput.Type;
-
-export const CanvasCollapseToZettelInput = Schema.Struct({
-  canvasId: CanvasId,
-  nodeIds: Schema.Array(CanvasNodeId),
-  title: Schema.optionalKey(Schema.String),
-});
-export type CanvasCollapseToZettelInput = typeof CanvasCollapseToZettelInput.Type;
-
-export const CanvasExpandZettelInput = Schema.Struct({
-  canvasId: CanvasId,
-  zettelNodeId: CanvasNodeId,
-});
-export type CanvasExpandZettelInput = typeof CanvasExpandZettelInput.Type;

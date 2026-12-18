@@ -45,12 +45,10 @@ import {
   type CanvasBoard,
   type CanvasBoardListEvent,
   type CanvasDelta,
-  type CanvasCollapseToZettelInput,
   type CanvasCreateInput,
   type CanvasDeleteInput,
   type CanvasDiffVersionCheckpoint,
   type CanvasEdge,
-  type CanvasExpandZettelInput,
   type CanvasGetInput,
   type CanvasListSessionsInput,
   type CanvasListSessionsResult,
@@ -117,12 +115,7 @@ import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
-import {
-  diffSelectionEdges,
-  isGroupWire,
-  resolveCanvasChanges,
-  settlementMembers,
-} from "./canvasChanges.ts";
+import { diffSelectionEdges, resolveCanvasChanges, settlementMembers } from "./canvasChanges.ts";
 import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
 import {
   canvasDelegation,
@@ -168,12 +161,6 @@ export class CanvasOrchestrationService extends Context.Service<
     readonly rollbackDiff: (
       input: CanvasRollbackDiffInput,
     ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
-    readonly collapseToZettel: (
-      input: CanvasCollapseToZettelInput,
-    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
-    readonly expandZettel: (
-      input: CanvasExpandZettelInput,
-    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
   }
 >()("t3/canvas/CanvasOrchestrationService") {}
 
@@ -211,7 +198,6 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
       return 408;
     case "file":
       return 488;
-    case "zettel":
     case "note":
       return 220;
     case "prompt":
@@ -233,7 +219,7 @@ function restoreThread(
   updatedAt: string,
 ) {
   const occupied = snapshot.nodes.filter(isCanvasNodeVisible).map(cardBox);
-  const cards = members.filter((node) => !node.collapsed && !node.tuckedIntoNodeId).map(cardBox);
+  const cards = members.filter((node) => !node.tuckedIntoNodeId).map(cardBox);
   const overlaps = cards.some((a) =>
     occupied.some(
       (b) =>
@@ -254,11 +240,6 @@ function restoreThread(
     ...node,
     updatedAt,
     position: move(node.position),
-    ...(node.zettelOriginalPositions && {
-      zettelOriginalPositions: Object.fromEntries(
-        Object.entries(node.zettelOriginalPositions).map(([id, position]) => [id, move(position)]),
-      ),
-    }),
   }));
 }
 
@@ -2384,147 +2365,6 @@ const make = Effect.gen(function* () {
         }
       }
       return yield* new CanvasValidationError({ canvasId, reason: "invalid_version" });
-    }, locked),
-    collapseToZettel: Effect.fn("CanvasOrchestrationService.collapseToZettel")(function* ({
-      canvasId,
-      nodeIds,
-      title,
-    }) {
-      const snapshot = yield* get({ canvasId });
-      const ids = new Set(nodeIds);
-      const members = snapshot.nodes.filter((node) => ids.has(node.id));
-      if (
-        members.length === 0 ||
-        members.length !== ids.size ||
-        members.some(
-          (node) =>
-            node.collapsed ||
-            node.settledAt ||
-            node.kind === "zettel" ||
-            node.runStatus === "running" ||
-            activeArtifacts.has(node.id),
-        )
-      ) {
-        return yield* new CanvasValidationError({ canvasId, reason: "invalid_zettel" });
-      }
-      const time = yield* nowIso;
-      const zettelId = CanvasNodeId.make(yield* randomUuidV4);
-      const label =
-        title?.trim() ||
-        members
-          .find(({ kind }) => kind === "prompt")
-          ?.promptText?.trim()
-          .slice(0, 70) ||
-        "Zettel";
-      const summaries: string[] = [];
-      const files = new Set<string>();
-      for (const member of members) {
-        const blocks = member.parsedBlocks ?? parsePerforatedMarkdown(member.markdown ?? "");
-        const diff = member.diffVersions?.find(
-          ({ version }) => version === member.activeDiffVersion,
-        );
-        const headings = blocks
-          .filter(({ type }) => type === "heading")
-          .map(({ markdown }) => markdown)
-          .join("\n");
-        const summary =
-          member.promptText ||
-          diff?.summaryMarkdown ||
-          headings ||
-          blocks.find(({ type }) => type === "paragraph")?.markdown ||
-          "";
-        if (summary.trim()) summaries.push(summary.trim().slice(0, 350));
-        for (const block of blocks) for (const path of block.referencedFiles) files.add(path);
-        for (const { path } of diff?.filesChanged ?? []) files.add(path);
-      }
-      const zettel: CanvasNode = {
-        id: zettelId,
-        canvasId,
-        kind: "zettel",
-        title: label,
-        position: {
-          x: members.reduce((sum, node) => sum + node.position.x, 0) / members.length,
-          y: members.reduce((sum, node) => sum + node.position.y, 0) / members.length,
-        },
-        zettelChildNodeIds: [...ids],
-        zettelSummary: summaries.join("\n\n").slice(0, 2400),
-        zettelReferencedFiles: [...files],
-        zettelOriginalPositions: Object.fromEntries(
-          members.map(({ id, position }) => [id, position]),
-        ),
-        createdAt: time,
-        updatedAt: time,
-      };
-      const targets = new Set(
-        snapshot.edges.flatMap((edge) =>
-          edge.edgeKind === "context" && ids.has(edge.sourceNodeId) && !ids.has(edge.targetNodeId)
-            ? [edge.targetNodeId]
-            : [],
-        ),
-      );
-      const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
-      const boundary = [...targets].map((targetNodeId): CanvasEdge => {
-        const target = nodesById.get(targetNodeId);
-        return {
-          id: CanvasEdgeId.make(zettelId + ":context:" + targetNodeId),
-          canvasId,
-          sourceNodeId: zettelId,
-          targetNodeId,
-          ...(target && bestCanvasHandles(cardBox(zettel), cardBox(target))),
-          edgeKind: "context",
-          selector: { kind: "whole_card" },
-        };
-      });
-      return yield* save({
-        canvasId,
-        upsertNodes: [
-          zettel,
-          ...members.map((node) => ({
-            ...node,
-            collapsed: true,
-            tuckedIntoNodeId: zettelId,
-            updatedAt: time,
-          })),
-        ],
-        upsertEdges: boundary,
-      });
-    }, locked),
-    expandZettel: Effect.fn("CanvasOrchestrationService.expandZettel")(function* ({
-      canvasId,
-      zettelNodeId,
-    }) {
-      const snapshot = yield* get({ canvasId });
-      const zettel = snapshot.nodes.find(
-        ({ id, kind }) => id === zettelNodeId && kind === "zettel",
-      );
-      if (!zettel || zettel.settledAt)
-        return yield* new CanvasValidationError({ canvasId, reason: "invalid_zettel" });
-      const time = yield* nowIso;
-      const children = snapshot.nodes.filter(({ id }) => zettel.zettelChildNodeIds?.includes(id));
-      const restored = children.map(({ tuckedIntoNodeId: _, ...node }) => ({
-        ...node,
-        collapsed: false,
-        position: zettel.zettelOriginalPositions?.[node.id] ?? node.position,
-        updatedAt: time,
-      }));
-      const representative =
-        children.findLast(({ kind }) => kind === "response" || kind === "diff") ?? children.at(-1);
-      const forwarded = representative
-        ? snapshot.edges.flatMap((edge) =>
-            edge.edgeKind === "context" &&
-            edge.sourceNodeId === zettel.id &&
-            !isGroupWire(edge) &&
-            edge.targetNodeId !== representative.id
-              ? [{ ...edge, sourceNodeId: representative.id }]
-              : [],
-          )
-        : [];
-      return yield* save({
-        canvasId,
-        deleteNodeIds: [zettel.id],
-        upsertNodes: restored,
-        upsertEdges: forwarded,
-      });
     }, locked),
   });
 });

@@ -3763,7 +3763,6 @@
   ],
   "2b25e9b0219727b7": "Schalter",
   "2b2b26d531b9208f": [["count"], " parallel"],
-  "2b326d3a4550bf72": "Zettel",
   "2b3277dfb1df94a4": "Die App oder das Aufnahme-Backend hat keine verifizierten Barrierefreiheitsdaten geliefert.",
   "2b332e4dfe7a1c02": "Der Dateibetrachter konnte nicht geladen werden. Schließe ihn und versuche es erneut.",
   "2b33fbdee40824e8": "Braucht dich",
@@ -6931,7 +6930,6 @@
   "49bebc42afdc9546": "Der Ordnername endet mit einem Leerzeichen oder einem anderen Leerraumzeichen. Projektpfade können diese Zeichen am Ende nicht beibehalten. Benenne den Ordner um und wähle ihn erneut aus.",
   "49c4cd88ca4d260a": "Keine Aktivität in diesem Zeitraum.",
   "49c58ff64bf64d07": "Dieses Repository hat mehr Personen mit Zugriff, als hier aufgelistet sind. Suche, um sie zu finden.",
-  "49c8236b70cf4314": "Titel des Zettels",
   "49c842ce00271970": "Pfad zur Kiro-CLI-Binärdatei.",
   "49c88c3463114ac9": "Expo-Zugriffstoken",
   "49d1fea9aeb4b81f": "Lokaler Ordner",
@@ -14685,7 +14683,6 @@
   "9cf3a541a162820a": "Sofort wieder öffnen",
   "9cfd588a0efbbefe": "Aktion nicht verfügbar",
   "9d058a18b3bf4322": "Terminalbereich umschalten",
-  "9d09a11ff4697af5": "Ausklappen",
   "9d117591693a81e1": "Leinwandübersicht",
   "9d12409279d83ea5": ["Skript „", ["name"], "“ konnte nicht ausgeführt werden."],
   "9d13b8d79d337e93": ["Aufgaben ", ["done"], "/", ["total"], " · ", ["current"]],
@@ -18279,33 +18276,6 @@
     " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von T3 Code zu verwenden."
   ],
   "c197c95f5ed66584": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe T3 Connect für eine öffentliche URL.",
-  "c198a13406c84374": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " Karte"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " Karten"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "c19d0973a245b148": "Screenshot speichern",
   "c19f375703739cc3": "Prüfe, ob seine Umgebung verbunden und aktuell ist, und versuche es dann erneut.",
   "c1a07f59c7c5db2e": "Wiederhole oder entferne fehlgeschlagene Uploads vor dem Speichern.",
@@ -23794,7 +23764,6 @@
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "fba00de8e861f8c1": "T3-Connect-Einstellungen",
   "fba4061567111460": "T3 Code startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
-  "fbd362b129de011f": "Zu Zettel zusammenfassen",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
   "fbd974b36e2fc16e": "Dunkel",
   "fbda18083a6279a9": "Gemischt. Gib Anweisungen ein, die für alle ausgewählten Ziele gelten.",

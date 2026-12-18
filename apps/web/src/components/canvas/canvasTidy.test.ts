@@ -190,7 +190,7 @@ describe("tidyCanvas", () => {
   it("ignores hidden cards when determining both selection and board bounds", () => {
     const a = card("note", 10, 30);
     const b = card("prompt", 30, 15);
-    const hidden = { ...card("note", -300), collapsed: true };
+    const hidden = { ...card("note", -300), settledAt: "2026-01-01T00:00:00Z" };
     const tucked = { ...card("prompt", -100), tuckedIntoNodeId: b.id };
     const plan = tidyCanvas(
       [a, b, hidden, tucked],

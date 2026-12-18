@@ -3994,7 +3994,6 @@
   ],
   "2b25e9b0219727b7": "Przełącznik",
   "2b2b26d531b9208f": [["count"], " równolegle"],
-  "2b326d3a4550bf72": "Zettel",
   "2b3277dfb1df94a4": "Aplikacja lub backend przechwytywania nie udostępnił zweryfikowanych danych dostępności.",
   "2b332e4dfe7a1c02": "Nie udało się wczytać przeglądarki plików. Zamknij ją i spróbuj ponownie.",
   "2b33fbdee40824e8": "Czeka na ciebie",
@@ -7342,7 +7341,6 @@
   "49bebc42afdc9546": "Nazwa tego folderu kończy się białym znakiem, którego nie można zachować w ścieżce projektu. Zmień nazwę folderu i wybierz go ponownie.",
   "49c4cd88ca4d260a": "Brak aktywności w tym oknie.",
   "49c58ff64bf64d07": "To repozytorium ma więcej osób z dostępem niż wymieniono tutaj. Wyszukaj, aby je znaleźć.",
-  "49c8236b70cf4314": "Tytuł Zettela",
   "49c842ce00271970": "Ścieżka do pliku binarnego Kiro CLI.",
   "49c88c3463114ac9": "Token dostępu Expo",
   "49d1fea9aeb4b81f": "Folder lokalny",
@@ -15611,7 +15609,6 @@
   "9cf3a541a162820a": "Otwórz ponownie natychmiast",
   "9cfd588a0efbbefe": "Akcja niedostępna",
   "9d058a18b3bf4322": "Przełącz panel terminala",
-  "9d09a11ff4697af5": "Rozwiń",
   "9d117591693a81e1": "Minimapa tablicy",
   "9d12409279d83ea5": ["Nie udało się uruchomić skryptu \\\"", ["name"], "\\\"."],
   "9d13b8d79d337e93": ["Zadania ", ["done"], "/", ["total"], " · ", ["current"]],
@@ -19522,40 +19519,6 @@
     " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji T3 Code."
   ],
   "c197c95f5ed66584": "Tylko ten komputer może wywołać ten adres. Powiąż środowisko z T3 Connect, aby uzyskać publiczny adres URL.",
-  "c198a13406c84374": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " karta"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " kart"
-        ],
-        "few": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " karty"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "c19d0973a245b148": "Zapisz zrzut ekranu",
   "c19f375703739cc3": "Sprawdź, czy jego środowisko jest połączone i aktualne, a następnie spróbuj ponownie.",
   "c1a07f59c7c5db2e": "Ponów albo usuń nieudane przesyłania przed zapisaniem.",
@@ -25395,7 +25358,6 @@
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "fba00de8e861f8c1": "Ustawienia T3 Connect",
   "fba4061567111460": "T3 Code uruchomi ponownie lokalny backend z włączonym Tailscale Serve i poprosi Tailscale o proxyfikację ruchu HTTPS do tego backendu.",
-  "fbd362b129de011f": "Zwiń do Zettela",
   "fbd8f6c6e68baa18": "Środowisko zostało usunięte.",
   "fbd974b36e2fc16e": "Ciemny",
   "fbda18083a6279a9": "Mieszane. Wprowadź instrukcje, które mają obowiązywać dla wszystkich wybranych celów.",

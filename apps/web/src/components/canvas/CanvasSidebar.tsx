@@ -19,7 +19,6 @@ import {
   FileDiffIcon,
   FileIcon,
   ImageIcon,
-  LayersIcon,
   LayoutGridIcon,
   MessageSquareIcon,
   PanelLeftCloseIcon,
@@ -78,8 +77,6 @@ function CardKindIcon({ kind }: { kind: CanvasNode["kind"] }) {
       return <FileIcon className={className} aria-hidden />;
     case "note":
       return <StickyNoteIcon className={className} aria-hidden />;
-    case "zettel":
-      return <LayersIcon className={className} aria-hidden />;
   }
 }
 
@@ -97,8 +94,6 @@ function cardFallbackLabel(kind: CanvasNode["kind"], gt: ReturnType<typeof useGT
       return gt`File`;
     case "note":
       return gt`Note`;
-    case "zettel":
-      return gt`Zettel`;
   }
 }
 
@@ -382,9 +377,7 @@ export function CanvasSidebar({
     threadsByAnchor.get(card.id)?.status === "running";
   const isUnread = (card: CanvasNode) =>
     unreadNodeIds.has(card.id) || !!threadsByAnchor.get(card.id)?.unreadCount;
-  const pinnedCards = snapshot.nodes.filter(
-    (card) => card.pinnedAt && !card.collapsed && !card.settledAt,
-  );
+  const pinnedCards = snapshot.nodes.filter((card) => card.pinnedAt && !card.settledAt);
   const pinnedIds = new Set(pinnedCards.map((card) => card.id));
   const visiblePins = pinnedCards
     .filter(

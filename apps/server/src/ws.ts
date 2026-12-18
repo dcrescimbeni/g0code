@@ -3631,8 +3631,6 @@ const layerWsRpc = (
           [WS_METHODS.canvasCancelRun]: canvas.cancelRun,
           [WS_METHODS.canvasSteerRun]: canvas.steerRun,
           [WS_METHODS.canvasRollbackDiff]: canvas.rollbackDiff,
-          [WS_METHODS.canvasCollapseToZettel]: canvas.collapseToZettel,
-          [WS_METHODS.canvasExpandZettel]: canvas.expandZettel,
           [WS_METHODS.issuesList]: (input) => issues.list(input),
           [WS_METHODS.issuesSummaries]: (input) => issues.summaries(input),
           [WS_METHODS.issuesDetail]: (input) => issues.detail(input),

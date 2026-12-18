@@ -26,7 +26,7 @@ describe("canvas unread watermarks", () => {
     expect(isCanvasNodeUnread(failed)).toBe(true);
     expect(isCanvasNodeUnreadFailure(failed)).toBe(true);
     expect(isCanvasNodeUnreadFailure(failed, at)).toBe(false);
-    for (const kind of ["image", "diff", "note", "file", "prompt", "zettel"] as const) {
+    for (const kind of ["image", "diff", "note", "file", "prompt"] as const) {
       expect(canTrackCanvasNodeUnread({ ...done, kind })).toBe(false);
       expect(isCanvasNodeUnread({ ...done, kind })).toBe(false);
       expect(isCanvasNodeUnread({ ...failed, kind })).toBe(false);

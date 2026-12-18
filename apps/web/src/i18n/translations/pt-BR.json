@@ -3775,7 +3775,6 @@
   ],
   "2b25e9b0219727b7": "Alternância",
   "2b2b26d531b9208f": [["count"], " em paralelo"],
-  "2b326d3a4550bf72": "Zettel",
   "2b3277dfb1df94a4": "O app ou o backend de captura não forneceu dados de acessibilidade verificados.",
   "2b332e4dfe7a1c02": "Não foi possível carregar o visualizador de arquivos. Feche-o e tente novamente.",
   "2b33fbdee40824e8": "Precisa de você",
@@ -6896,7 +6895,6 @@
   "49bebc42afdc9546": "O nome desta pasta termina com um caractere em branco que os caminhos de projeto não podem manter. Renomeie a pasta e selecione-a novamente.",
   "49c4cd88ca4d260a": "Nenhuma atividade nesta janela.",
   "49c58ff64bf64d07": "Este repositório tem mais pessoas com acesso do que as listadas aqui. Pesquise para encontrá-las.",
-  "49c8236b70cf4314": "Título do Zettel",
   "49c842ce00271970": "Caminho do binário da CLI do Kiro.",
   "49c88c3463114ac9": "Token de acesso do Expo",
   "49d1fea9aeb4b81f": "Pasta local",
@@ -14671,7 +14669,6 @@
   "9cf3a541a162820a": "Reabrir imediatamente",
   "9cfd588a0efbbefe": "Ação indisponível",
   "9d058a18b3bf4322": "Alternar gaveta do terminal",
-  "9d09a11ff4697af5": "Expandir",
   "9d117591693a81e1": "Minimapa da tela",
   "9d12409279d83ea5": ["Falha ao executar o script \"", ["name"], "\"."],
   "9d13b8d79d337e93": ["Tarefas ", ["done"], "/", ["total"], " · ", ["current"]],
@@ -18239,33 +18236,6 @@
     " roda primeiro em um novo terminal. Remova-o para usar o do T3 Code."
   ],
   "c197c95f5ed66584": "Só este computador pode acessar este endereço. Vincule o T3 Connect para ter uma URL pública.",
-  "c198a13406c84374": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " cartão"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " cartões"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "c19d0973a245b148": "Salvar captura de tela",
   "c19f375703739cc3": "Verifique se o ambiente dela está conectado e atualizado e tente novamente.",
   "c1a07f59c7c5db2e": "Tente novamente ou remova os uploads com falha antes de salvar.",
@@ -23746,7 +23716,6 @@
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "fba00de8e861f8c1": "Configurações do T3 Connect",
   "fba4061567111460": "O T3 Code vai reiniciar o backend local com o Tailscale Serve ativado e pedir ao Tailscale para encaminhar o tráfego HTTPS para este backend.",
-  "fbd362b129de011f": "Agrupar em Zettel",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
   "fbd974b36e2fc16e": "Escuro",
   "fbda18083a6279a9": "Misto. Digite instruções para aplicar a todos os destinos selecionados.",
