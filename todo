@@ -1,34 +1,26 @@
 ## ongoing
 
-[ ] track running vs. done/unread cards: need a way to see which cards are currently running and which finished and still need to be read (like normal chat threads when multiple things are going on).
-
 ---
 
 ## to do
-
-[ ] implement steering.
-
-[ ] settle threads / reduce clutter: after several rounds on a canvas there are lots of cards and it gets cluttered — figure out how to organize them (e.g. tucking them away, dimming, etc.).
 
 [ ] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
 
 [ ] re-think how zettels work... idk if it's intuitive right now
 
-[ ] diff doesn't work reliably... really just outputs whatever
-
-[ ] how do we solve approvals and inputs?
-
-[ ] cross-canvas live awareness: track running/finished threads across canvases (live running pills on Hub cards + unread/running dot on the top-left Hub button inside a canvas).
-
-[ ] extra canvas sidebar rail sections: add Assets (all Diffs/Images/Files/Zettels) and/or Running tabs to the floating left rail.
-
-[ ] clicking on a file should open a pop-up for that file? if it has references of the line, should go to that line too
-
 [ ] would be nice if we could have cards from the actual code, so I can pull them as refrences and check the code, and write alongside it... thoughts?
 
 [ ] the canvas UI should be navigable and parseable by agents... controlled by a prompt card? or agent sidebar?
 
-[ ] tidy doesn't look good
+[ ] When citing parts or dragging a block, I usually lose the context. There's a pill that shows what text was dragged, but after an answer, it's lost. The same happens with the comments: I lose the reference to what the comment is pointing to, and I need that. I need to know which text block I pulled from, or at least I need to know the text. For comments, I need to know which text it was commented on, and also the actual comment I made, because right now it just says "address current comments" or something like that. 
+
+[ ] delete brief
+
+[ ] implement scratch pad
+
+[ ] rename the project
+
+[ ] hide the threads
 
 ---
 
@@ -63,3 +55,21 @@
 [x] snapping on some placements for the cards (aligned)
 
 [x] pinning (pin any card or thread head from card header or sidebar; shows Pinned shortcuts at top of sidebar)
+
+[x] extra canvas sidebar rail sections: Running/Unread filter pills in Threads (skipping Assets tab)
+
+[x] diff doesn't work reliably... really just outputs whatever
+
+[x] track running vs. done/unread cards: need a way to see which cards are currently running and which finished and still need to be read (like normal chat threads when multiple things are going on).
+
+[x] cross-canvas live awareness: track running/finished threads across canvases (live running pills on Hub cards + unread/running dot on the top-left Hub button inside a canvas).
+
+[x] clicking on a file should open a pop-up for that file? if it has references of the line, should go to that line too
+
+[x] implement steering.
+
+[x] settle threads / reduce clutter: after several rounds on a canvas there are lots of cards and it gets cluttered — figure out how to organize them (e.g. tucking them away, dimming, etc.).
+
+[x] how do we solve approvals and inputs?
+
+[x] tidy doesn't look good
