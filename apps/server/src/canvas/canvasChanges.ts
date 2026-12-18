@@ -10,11 +10,15 @@ import { canvasComponents, isCanvasHandleSide } from "@t3tools/shared/canvasGrap
 import { parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 
 export function diffSelectionEdges(snapshot: CanvasSnapshot, id: CanvasNodeId) {
+  const sent = new Set(
+    snapshot.edges.filter((edge) => edge.edgeKind !== "context").map((edge) => edge.sourceNodeId),
+  );
   return snapshot.edges
     .filter(
       (edge) =>
         edge.sourceNodeId === id &&
         edge.edgeKind === "context" &&
+        !sent.has(edge.targetNodeId) &&
         (edge.selector?.kind === "diff_files" || edge.selector?.kind === "diff_lines"),
     )
     .map((edge) => edge.id);

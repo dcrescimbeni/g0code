@@ -60,6 +60,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as Canvas from "./CanvasOrchestrationService.ts";
+import { contextSlices } from "./canvasContext.ts";
 import { makeCanvasTurn } from "./canvasTurn.ts";
 import { setLocalT3SessionsDbPathOverride } from "./localT3Sessions.ts";
 
@@ -1960,17 +1961,19 @@ describe("CanvasOrchestrationService", () => {
           targetHandle: "artifact-in",
           producedDiffVersion: 1,
         });
+        const draft = card(canvasId, "draft", "Later");
+        const lines = pull(canvasId, diff.id, refine.id, {
+          kind: "diff_lines",
+          filePath: "src/main.ts",
+          startLine: 4,
+          endLine: 6,
+          patchExcerpt: "+ changed",
+        });
+        const draftLines = pull(canvasId, diff.id, draft.id, lines.selector);
         yield* service.saveGraph({
           canvasId,
-          upsertEdges: [
-            pull(canvasId, diff.id, refine.id, {
-              kind: "diff_lines",
-              filePath: "src/main.ts",
-              startLine: 4,
-              endLine: 6,
-              patchExcerpt: "+ changed",
-            }),
-          ],
+          createNodes: [draft],
+          upsertEdges: [lines, draftLines],
         });
         const second = yield* service.runPrompt({
           canvasId,
@@ -1982,7 +1985,8 @@ describe("CanvasOrchestrationService", () => {
           "Focus on src/main.ts:4-6:\n+ changed\n\nRefine the change",
         );
         const v2 = yield* settle(service, second);
-        expect(v2.edges.some((edge) => edge.selector?.kind === "diff_lines")).toBe(false);
+        expect(v2.edges).toContainEqual(lines);
+        expect(v2.edges.some((edge) => edge.id === draftLines.id)).toBe(false);
         expect(v2.edges.find(({ id }) => id === second.edgeId)).toMatchObject({
           targetNodeId: diff.id,
           edgeKind: "changes",
@@ -2012,16 +2016,15 @@ describe("CanvasOrchestrationService", () => {
         expect(answered.nodes.find((n) => n.id === answer.targetNodeId)?.kind).toBe("response");
         expect(answered.nodes.find((n) => n.id === diff.id)?.diffVersions).toHaveLength(2);
         const compare = card(canvasId, "compare", "Compare");
+        const files = pull(canvasId, diff.id, compare.id, {
+          kind: "diff_files",
+          filePaths: ["src/main.ts"],
+        });
+        const draftFiles = pull(canvasId, diff.id, draft.id, files.selector);
         yield* service.saveGraph({
           canvasId,
           createNodes: [compare],
-          upsertEdges: [
-            pull(canvasId, diff.id, compare.id, {
-              kind: "diff_files",
-              filePaths: ["src/main.ts"],
-            }),
-            pull(canvasId, root.id, compare.id),
-          ],
+          upsertEdges: [files, draftFiles, pull(canvasId, root.id, compare.id)],
         });
         const fresh = yield* service.runPrompt({
           canvasId,
@@ -2044,6 +2047,9 @@ describe("CanvasOrchestrationService", () => {
           version: 1,
         });
         expect(rolledBack.upsertNodes.find(({ id }) => id === diff.id)?.activeDiffVersion).toBe(1);
+        const restored = yield* service.get({ canvasId });
+        expect(restored.edges).toEqual(expect.arrayContaining([lines, files]));
+        expect(restored.edges.some((edge) => edge.id === draftFiles.id)).toBe(false);
         expect(fixture.rollbacks[0]).toMatchObject({
           type: "checkpoint.rollback",
           threadId: first.threadId,
@@ -2928,7 +2934,7 @@ describe("CanvasOrchestrationService", () => {
         markdown: "Keep the **green** header.",
       } satisfies CanvasNode;
       const first = card(canvasId, "first", "Compare the mockup", 420);
-      const second = card(canvasId, "second", "Describe the mockup", 420);
+      const second = card(canvasId, "second", "", 420);
       const saved = yield* service.saveGraph({
         canvasId,
         createNodes: [image, note, first, second],
@@ -3058,9 +3064,18 @@ describe("CanvasOrchestrationService", () => {
       expect(message?.text).toContain("+2 to +3");
       expect(message?.text).toContain("Match the mockup");
       expect(message?.text).toContain("+const color = 'green'");
-      expect(
-        (yield* service.get({ canvasId })).nodes.find((n) => n.id === second.id)?.annotations,
-      ).toEqual([]);
+      expect(message?.text).toContain("Address the attached comments.");
+      expect(fixture.launches[1]?.title).toBe("Change this header");
+      expect(fixture.titleRequests).toContain("Change this header");
+      const snapshot = yield* service.get({ canvasId });
+      const sent = snapshot.nodes.find((node) => node.id === second.id);
+      if (!sent) throw new Error("Missing annotated prompt");
+      expect(sent.promptText).toBe("");
+      expect(sent.annotations).toEqual(annotated.upsertNodes[0]?.annotations);
+      expect(contextSlices(snapshot, sent, pull(canvasId, sent.id, first.id))[0]).toMatchObject({
+        breadcrumb: 'Root Prompt: "Change this header Match the mockup"',
+        content: "Change this header\nMatch the mockup",
+      });
     }).pipe(Effect.provide(fixture.layer));
   });
 

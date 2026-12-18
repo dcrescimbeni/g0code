@@ -1,4 +1,4 @@
-import type { CanvasNodeId } from "@t3tools/contracts";
+import type { CanvasNodeId, CanvasAnnotation } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { Undo2Icon } from "lucide-react";
 import { useState } from "react";
@@ -8,6 +8,14 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "~/component
 
 import { useCanvas } from "../canvasContext";
 import { CanvasToolSummary, CanvasToolTracePopover } from "../edges/CanvasToolTracePopover";
+
+import { CanvasContextPills } from "./CanvasContextPills";
+import { CanvasPromptAnnotations, useAnnotationRecords } from "./CanvasPromptAnnotations";
+
+function TuckedAnnotations({ annotations }: { annotations: readonly CanvasAnnotation[] }) {
+  const records = useAnnotationRecords(annotations);
+  return <CanvasPromptAnnotations records={records} />;
+}
 
 export function TuckedPromptChips({ nodeId }: { nodeId: CanvasNodeId }) {
   const canvas = useCanvas();
@@ -49,9 +57,15 @@ export function TuckedPromptChips({ nodeId }: { nodeId: CanvasNodeId }) {
                   <PopoverTitle>
                     {prompt.imageAspectRatio ? <T>Image prompt</T> : <T>Refinement prompt</T>}
                   </PopoverTitle>
-                  <p className="max-h-48 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere">
-                    {prompt.promptText}
-                  </p>
+                  <CanvasContextPills edges={canvas.incomingById.get(prompt.id) ?? []} />
+                  {!!prompt.annotations?.length && (
+                    <TuckedAnnotations annotations={prompt.annotations} />
+                  )}
+                  {prompt.promptText?.trim() && (
+                    <p className="max-h-48 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere">
+                      {prompt.promptText}
+                    </p>
+                  )}
                   {prompt.imageAspectRatio && (
                     <p className="text-xs text-muted-foreground">
                       {prompt.modelSelection?.model}

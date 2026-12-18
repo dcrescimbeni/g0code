@@ -159,6 +159,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import {
   CanvasContext,
   canvasSliceKey,
+  type HighlightedBlocks,
   type CanvasPromptMode,
   type CanvasResizeDirection,
   type FlowCanvasEdge,
@@ -419,6 +420,7 @@ function CanvasSurface({
     if (sidebar.isMobile) setMobileSidebarOpen(next);
     else setDesktopSidebarOpen(next);
   });
+  const [highlightedBlocks, setHighlightedBlocks] = useState<HighlightedBlocks | null>(null);
   const [hoveredThreadId, setHoveredThreadId] = useState<CanvasNodeId>();
   const [selectedThreadId, setSelectedThreadId] = useState<CanvasNodeId>();
   const [mode, setMode] = useState<"select" | "pan">(() =>
@@ -2414,6 +2416,8 @@ function CanvasSurface({
         untuckPrompt,
         runningNodes,
         cancellingNodes,
+        highlightedBlocks,
+        setHighlightedBlocks,
         selectedSlices,
         selectSlice,
         pullSlices,

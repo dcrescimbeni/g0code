@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 
-import { canvasSliceKey, useCanvas } from "../canvasContext";
+import { canvasBlockSnippet, canvasSliceKey, useCanvas } from "../canvasContext";
 import { CANVAS_SLICE_DRAG_TYPE, type CanvasSlice } from "../canvasGraph";
 
 export function CanvasMarkdown({
@@ -97,7 +97,7 @@ export function CanvasMarkdown({
         const sectionIds = section ? expandSectionBlockIds(blocks, block.blockId) : [];
         const label = section
           ? block.markdown.replace(/^#+\s+/, "").trim()
-          : gt`Block ${{ number: index + 1 }}`;
+          : canvasBlockSnippet(block, 1, gt`Image`) || gt`Block ${{ number: index + 1 }}`;
         const slice: CanvasSlice = {
           nodeId: card.id,
           selector: { kind: "markdown_blocks", blockIds: [block.blockId] },
@@ -124,7 +124,13 @@ export function CanvasMarkdown({
         return (
           <div
             key={block.blockId}
-            data-highlighted={covered || hovered.includes(block.blockId) || undefined}
+            data-highlighted={
+              covered ||
+              hovered.includes(block.blockId) ||
+              (canvas.highlightedBlocks?.nodeId === card.id &&
+                canvas.highlightedBlocks.blockIds.has(block.blockId)) ||
+              undefined
+            }
             className={cn(
               "group/canvas-block flex items-start gap-1.5 rounded-lg py-1 pr-1.5 pl-1 transition-colors hover:bg-accent/35 data-highlighted:bg-accent/65",
               section && index > 0 && "mt-2",

@@ -10,7 +10,8 @@ import { memo } from "react";
 
 import { Button } from "~/components/ui/button";
 
-import { useCanvas, useCanvasSelectorLabel, type FlowCanvasEdge } from "../canvasContext";
+import { useCanvas, type FlowCanvasEdge } from "../canvasContext";
+import { CanvasSelectorPreview } from "../nodes/CanvasContextPills";
 import { CanvasToolTracePopover } from "./CanvasToolTracePopover";
 
 function sameSideBezierPath({
@@ -72,7 +73,7 @@ function sameSideBezierPath({
 export const CanvasArrowEdge = memo(function CanvasArrowEdge(props: EdgeProps<FlowCanvasEdge>) {
   const canvas = useCanvas();
   const gt = useGT();
-  const label = useCanvasSelectorLabel();
+
   const edge = props.data?.edge;
   const changes = edge?.edgeKind === "changes";
   const [normalPath, normalX, normalY] =
@@ -125,8 +126,8 @@ export const CanvasArrowEdge = memo(function CanvasArrowEdge(props: EdgeProps<Fl
               </span>
             )}
             {showSelector && (
-              <span className="rounded-full border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground shadow-sm">
-                {label(edge.selector, canvas.nodesById.get(edge.sourceNodeId))}
+              <span className="max-w-52 truncate rounded-full border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground shadow-sm">
+                <CanvasSelectorPreview edge={edge} />
               </span>
             )}
             {changes &&

@@ -1,6 +1,7 @@
 import type { FilePathPosition } from "@t3tools/shared/fileLinks";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type {
+  CanvasAstBlockNode,
   CanvasDiffVersionCheckpoint,
   CanvasEdge,
   CanvasNode,
@@ -34,7 +35,14 @@ export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
 
 export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 
+export type HighlightedBlocks = {
+  readonly nodeId: CanvasNodeId;
+  readonly blockIds: ReadonlySet<string>;
+};
+
 export const CanvasContext = createContext<{
+  highlightedBlocks: HighlightedBlocks | null;
+  setHighlightedBlocks: (target: HighlightedBlocks | null) => void;
   panelTargetId: CanvasNodeId | undefined;
   unreadNodeIds: ReadonlySet<CanvasNodeId>;
   markCardRead: (id: CanvasNodeId) => void;
@@ -139,35 +147,78 @@ export function useCanvas() {
   return context;
 }
 
+export function resolveCanvasBlocks(
+  selector: Extract<CanvasSliceSelector, { kind: "markdown_blocks" }>,
+  source: CanvasNode | undefined,
+) {
+  const all = source?.parsedBlocks ?? parsePerforatedMarkdown(source?.markdown ?? "");
+  const blockIds = new Set(selector.blockIds);
+  let sectionSize = 0;
+  for (const block of all) {
+    if (block.type !== "heading" || !selector.blockIds.includes(block.blockId)) continue;
+    const ids = expandSectionBlockIds(all, block.blockId);
+    if (!sectionSize) sectionSize = ids.length;
+    for (const id of ids) blockIds.add(id);
+  }
+  const blocks = all.filter((block) => blockIds.has(block.blockId));
+  return {
+    blocks,
+    blockIds,
+    index: all.findIndex((block) => block === blocks[0]),
+    section: sectionSize > 0 && sectionSize === blockIds.size,
+    markdown: blocks.map((block) => block.markdown).join("\n\n"),
+  };
+}
+
+export function canvasBlockSnippet(block: CanvasAstBlockNode, count: number, imageLabel: string) {
+  let text = block.markdown;
+  if (block.type === "image") {
+    text = block.imageAlt?.trim() || imageLabel;
+  } else if (block.type === "code") {
+    const line = text
+      .split(/\r?\n/)
+      .find((value) => value.trim() && !/^\s*(?:`{3,}|~{3,})/.test(value));
+    text = line && block.language ? `${block.language}: ${line.trim()}` : (line ?? "");
+  } else {
+    text = text.replaceAll(/^\s*(?:>\s*|#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)+/gm, "");
+  }
+  text = text.replaceAll(/\s+/g, " ").trim();
+  if (!text) return "";
+  const snippet = text.length > 44 ? text.slice(0, 43).trimEnd() + "…" : text;
+  return count > 1 ? `${snippet} (+${count - 1})` : snippet;
+}
+
+export function blockHighlightHandlers(
+  setHighlightedBlocks: (target: HighlightedBlocks | null) => void,
+  target: HighlightedBlocks | null,
+) {
+  if (!target) return {};
+  const highlight = () => setHighlightedBlocks(target);
+  const clear = () => setHighlightedBlocks(null);
+  return { onMouseEnter: highlight, onFocus: highlight, onMouseLeave: clear, onBlur: clear };
+}
+
 export function useCanvasSelectorLabel() {
   const gt = useGT();
-  return (selector: CanvasSliceSelector | undefined, source: CanvasNode | undefined) => {
+  return (
+    selector: CanvasSliceSelector | undefined,
+    source: CanvasNode | undefined,
+    resolved?: ReturnType<typeof resolveCanvasBlocks>,
+  ) => {
     switch (selector?.kind) {
       case "markdown_blocks": {
-        const blocks = source?.parsedBlocks ?? parsePerforatedMarkdown(source?.markdown ?? "");
-        const expanded = new Set(
-          selector.blockIds.flatMap((id) => {
-            const ids = expandSectionBlockIds(blocks, id);
-            return ids.length ? ids : [id];
-          }),
-        );
-        const index = blocks.findIndex((block) => block.blockId === selector.blockIds[0]);
-        const first = blocks[index];
-        const sectionIds =
-          first?.type === "heading" ? expandSectionBlockIds(blocks, first.blockId) : [];
-        if (
-          first &&
-          sectionIds.length > 0 &&
-          sectionIds.length === expanded.size &&
-          sectionIds.every((id) => expanded.has(id))
-        ) {
+        const { blocks, blockIds, section, index } =
+          resolved ?? resolveCanvasBlocks(selector, source);
+        const first = blocks[0];
+        const count = blockIds.size;
+        if (first && section) {
           const heading = first.markdown.replace(/^#+\s+/, "").trim();
-          const count = sectionIds.length;
           return count === 1 ? `§ ${heading}` : gt`§ ${{ heading }} (${{ count }} blocks)`;
         }
-        const count = expanded.size || selector.blockIds.length;
-        if (source?.kind === "note" && count === 1 && first) {
-          return gt`Block ${{ number: index + 1 }}`;
+        if (first) {
+          const snippet = canvasBlockSnippet(first, count, gt`Image`);
+          if (snippet) return snippet;
+          if (count === 1) return gt`Block ${{ number: index + 1 }}`;
         }
         return count === 1 ? gt`1 block` : gt`${{ count }} blocks`;
       }

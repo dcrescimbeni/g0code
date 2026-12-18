@@ -77,8 +77,15 @@ function firstCleanLine(text: string | undefined): string {
 
 export function canvasNodeLabel(node: CanvasNode): string {
   switch (node.kind) {
-    case "prompt":
-      return firstCleanLine(node.promptText) || firstCleanLine(node.title);
+    case "prompt": {
+      const record = node.annotations?.[0]?.record;
+      return (
+        firstCleanLine(node.promptText) ||
+        firstCleanLine(record?.kind === "review-comment" ? record.text : record?.comment) ||
+        firstCleanLine(record?.label) ||
+        firstCleanLine(node.title)
+      );
+    }
     case "response":
       return firstCleanLine(node.title) || firstCleanLine(node.markdown);
     case "note":

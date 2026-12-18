@@ -117,7 +117,13 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import { diffSelectionEdges, resolveCanvasChanges, settlementMembers } from "./canvasChanges.ts";
-import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
+import {
+  annotationTexts,
+  contextSlices,
+  focusedDiff,
+  incomingContext,
+  withImageParents,
+} from "./canvasContext.ts";
 import {
   canvasDelegation,
   artifactChildThreadIds,
@@ -2079,26 +2085,28 @@ const make = Effect.gen(function* () {
           ({ id, kind }) => id === promptNodeId && kind === "prompt",
         );
         const annotations = promptNode?.annotations ?? [];
-        const text = input.promptText ?? promptNode?.promptText;
-        const promptText =
-          text?.trim() || !annotations.length ? text : "Address the attached comments.";
+        const rawText = input.promptText ?? promptNode?.promptText ?? "";
         if (
           !promptNode ||
           promptNode.settledAt ||
-          !promptText?.trim() ||
-          isProviderSignOutPrompt({ text: promptText, attachments: [] })
+          (!rawText.trim() && !annotations.length) ||
+          isProviderSignOutPrompt({ text: rawText, attachments: [] })
         ) {
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         }
+        const providerPromptText = rawText.trim() ? rawText : "Address the attached comments.";
+        const titleText = rawText.trim()
+          ? rawText
+          : annotationTexts(annotations)[0] || providerPromptText;
         const records = annotations.map(({ record }) => record);
         const expandedPrompt = records.length
-          ? promptText +
+          ? providerPromptText +
             "\n\n" +
             projectComposerContextForProvider({
               text: records.map((record) => formatComposerContextReference(record)).join(" "),
               records,
             })
-          : promptText;
+          : providerPromptText;
         const context = incomingContext(snapshot, promptNode);
         const aspectRatio = promptNode.imageAspectRatio;
         const codeTarget = aspectRatio ? undefined : targetCodeBlock(input, context);
@@ -2279,7 +2287,7 @@ const make = Effect.gen(function* () {
               projectId,
               commandId,
               threadId,
-              title: promptText.replace(/\s+/g, " ").trim().slice(0, 100),
+              title: titleText.replace(/\s+/g, " ").trim().slice(0, 100),
               modelSelection: input.modelSelection,
               runtimeMode: input.runtimeMode ?? DEFAULT_RUNTIME_MODE,
               interactionMode: input.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -2348,8 +2356,7 @@ const make = Effect.gen(function* () {
           upsertNodes: [
             {
               ...promptNode,
-              ...(annotations.length && { annotations: [] }),
-              promptText,
+              promptText: rawText,
               modelSelection: input.modelSelection,
               updatedAt,
             },
@@ -2367,7 +2374,7 @@ const make = Effect.gen(function* () {
           isThreadRoot(snapshot, promptNode)
         ) {
           generatingTitles.add(promptNodeId);
-          yield* generateTitle(canvasId, projectId, promptNodeId, promptText, attachments).pipe(
+          yield* generateTitle(canvasId, projectId, promptNodeId, titleText, attachments).pipe(
             Effect.catchCause((cause) =>
               Cause.hasInterruptsOnly(cause)
                 ? Effect.interrupt

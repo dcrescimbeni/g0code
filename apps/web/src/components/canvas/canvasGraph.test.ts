@@ -30,12 +30,56 @@ import {
   filterAndSortCanvasHubEntries,
   type CanvasHubEntry,
 } from "./canvasHub";
-import { deriveCanvasThreads } from "./canvasThreads";
+import { canvasBlockSnippet, resolveCanvasBlocks } from "./canvasContext";
+import { canvasReviewAnnotation } from "./canvasAnnotations";
+import { canvasNodeLabel, deriveCanvasThreads } from "./canvasThreads";
 
 const canvasId = CanvasId.make("test-canvas");
 const position = { x: 0, y: 0 };
 
 describe("canvas context", () => {
+  it("previews expanded sections and disjoint pulls in source order", () => {
+    const source = {
+      ...makeCanvasNode(canvasId, "response", position),
+      markdown:
+        "# Start\n\n> Hello   there\n\n```ts\n\nconst value = 1;\n```\n\n# Next\n\n![Chart](chart.png)",
+    };
+    const section = resolveCanvasBlocks({ kind: "markdown_blocks", blockIds: ["h1-0"] }, source);
+    expect(section.section).toBe(true);
+    expect([...section.blockIds]).toEqual(["h1-0", "quote-1", "code-2"]);
+    expect(section.markdown).toBe(source.markdown.split("\n\n# Next")[0]);
+    const pulled = resolveCanvasBlocks(
+      { kind: "markdown_blocks", blockIds: ["img-4", "quote-1"] },
+      source,
+    );
+    expect(pulled.markdown).toBe("> Hello   there\n\n![Chart](chart.png)");
+    expect(canvasBlockSnippet(pulled.blocks[0]!, 2, "Image")).toBe("Hello there (+1)");
+    expect(canvasBlockSnippet(pulled.blocks[1]!, 1, "Image")).toBe("Chart");
+    expect(canvasBlockSnippet(section.blocks[2]!, 1, "Image")).toBe("ts: const value = 1;");
+  });
+
+  it("uses the comment as the title of a comment-only prompt", () => {
+    const annotation = canvasReviewAnnotation({
+      id: "a",
+      sectionId: "passage:card:p-0",
+      sectionTitle: "Response",
+      filePath: "Response",
+      rangeLabel: "§ 1",
+      startIndex: 0,
+      endIndex: 0,
+      text: "Why this option?",
+      diff: "Example",
+    });
+    const prompt = {
+      ...makeCanvasNode(canvasId, "prompt", position),
+      title: "Prompt",
+      promptText: "",
+      annotations: [annotation],
+    };
+    expect(canvasNodeLabel(prompt)).toBe("Why this option?");
+    expect(canvasNodeLabel({ ...prompt, promptText: "Explain" })).toBe("Explain");
+  });
+
   it("routes comments only to a unique unsent child even with multiple wires", () => {
     const source = makeCanvasNode(canvasId, "response", position);
     const a = makeCanvasNode(canvasId, "prompt", position);

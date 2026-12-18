@@ -1,6 +1,3 @@
-import { useAssetUrls } from "~/assets/assetUrls";
-import { canvasReviewComments } from "../canvasAnnotations";
-import { previewAnnotationFromRecord } from "~/lib/composerContextRecords";
 import {
   collectInlineContextIds,
   ensureInlineContextReferences,
@@ -21,10 +18,16 @@ import {
 import { createModelSelection } from "@t3tools/shared/model";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowUpIcon, PencilIcon, ImagePlusIcon, SquareIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PencilIcon, ImagePlusIcon, SquareIcon } from "lucide-react";
 import { memo, useState } from "react";
 
-import { composerContextRecordsFromDraft } from "~/components/composerContextPresentation";
+import { CanvasContextPills } from "./CanvasContextPills";
+import {
+  CanvasPromptAnnotations,
+  useAnnotationRecords,
+  annotationText,
+  AnnotationEditor,
+} from "./CanvasPromptAnnotations";
 import { CollapsedComposerPromptPreview } from "~/components/chat/CollapsedComposerPromptPreview";
 import {
   ComposerEffortColumn,
@@ -52,7 +55,7 @@ import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
 import { useEnvironmentThread } from "~/state/threads";
 
-import { useCanvas, useCanvasSelectorLabel, type FlowCanvasNode } from "../canvasContext";
+import { useCanvas, type FlowCanvasNode } from "../canvasContext";
 import { canResumeCanvasThread, hotResumeSource } from "@t3tools/shared/canvasGraph";
 import { CanvasCard } from "./CanvasCard";
 import { CanvasPromptComposer } from "./CanvasPromptComposer";
@@ -111,7 +114,7 @@ export const PromptNode = memo(function PromptNode({
   const messages = useMessages();
   const { resolvedTheme } = useTheme();
   const canvas = useCanvas();
-  const selectorLabel = useCanvasSelectorLabel();
+
   const [draft, setDraft] = useState<string>();
   const [model, setModel] = useState<ModelSelection>();
   const [editing, setEditing] = useState(false);
@@ -120,23 +123,7 @@ export const PromptNode = memo(function PromptNode({
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const annotations = (card.annotations ?? []).filter((a) => !removed.has(a.record.contextId));
-  const screenshots = annotations.flatMap(({ record, screenshot }) =>
-    record.kind === "preview-annotation" && screenshot
-      ? [{ id: record.annotationId, attachmentId: screenshot.id }]
-      : [],
-  );
-  const urls = useAssetUrls(
-    canvas.environmentId,
-    screenshots.map(({ attachmentId }) => ({ _tag: "attachment", attachmentId })),
-  );
-  const contextRecords = composerContextRecordsFromDraft({
-    screenshotUrls: new Map(screenshots.flatMap(({ id }, i) => (urls[i] ? [[id, urls[i]]] : []))),
-    terminalContexts: [],
-    reviewComments: canvasReviewComments({ ...card, annotations }),
-    previewAnnotations: annotations.flatMap(({ record }) =>
-      record.kind === "preview-annotation" ? [previewAnnotationFromRecord(record)] : [],
-    ),
-  });
+  const contextRecords = useAnnotationRecords(annotations);
   const raw = draft ?? card.promptText ?? "";
   const current = collectInlineContextIds(raw).reduce(
     (text, id) => (contextRecords.has(id) ? text : removeInlineContextReference(text, id).prompt),
@@ -192,7 +179,11 @@ export const PromptNode = memo(function PromptNode({
   const change = canvas.changesBySource
     .get(card.id)
     ?.findLast((edge) => edge.toolSummary?.status === "completed");
-  const ready = !running && canvas.canRun && !!selection && !!prompt.trim();
+  const ready =
+    !running &&
+    canvas.canRun &&
+    !!selection &&
+    (!!plainText(prompt).trim() || annotations.length > 0);
 
   const commitModel = (next: ModelSelection) => {
     setModel(next);
@@ -256,7 +247,9 @@ export const PromptNode = memo(function PromptNode({
   const isPanelTarget = !isSent && canvas.panelTargetId === card.id;
   return (
     <CanvasCard
-      copyText={plainText(prompt)}
+      copyText={[plainText(prompt), ...annotations.map(annotationText)]
+        .filter(Boolean)
+        .join("\n\n")}
       label={
         <Badge variant={isPanelTarget ? "default" : "outline"}>
           {imagePrompt ? <T>Image prompt</T> : <T>Prompt</T>}
@@ -314,103 +307,80 @@ export const PromptNode = memo(function PromptNode({
           hasHeight && "flex min-h-0 flex-1 flex-col",
         )}
       >
-        {incoming.length > 0 && (
-          <ul className="flex shrink-0 flex-wrap gap-1">
-            {incoming.map((edge) => {
-              const source = canvas.nodesById.get(edge.sourceNodeId);
-              const slicedNote =
-                source?.kind === "note" && edge.selector?.kind === "markdown_blocks";
-              return (
-                <li
-                  key={edge.id}
-                  className="flex max-w-full items-center gap-1 rounded-md bg-muted px-2 text-xs"
-                >
-                  <span className="truncate">{selectorLabel(edge.selector, source)}</span>
-                  {slicedNote && (
-                    <span className="max-w-1/2 truncate border-l border-border pl-1 text-muted-foreground">
-                      {source.title || gt`Untitled note`}
-                    </span>
-                  )}
-                  {canvas.canEdit && (
-                    <Button
-                      size="icon-xs"
-                      variant="ghost-muted"
-                      aria-label={gt`Remove context wire`}
-                      onClick={() => canvas.deleteEdge(edge)}
-                    >
-                      <XIcon />
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <CanvasContextPills edges={incoming} editable={showEditor} />
         {showEditor ? (
-          <CanvasPromptComposer
-            nodeId={card.id}
-            environmentId={canvas.environmentId}
-            cwd={canvas.cwd}
-            provider={activeEntry?.driverKind ?? null}
-            skills={skills}
-            slashCommands={slashCommands}
-            value={prompt}
-            disabled={running}
-            readOnly={!canvas.canEdit}
-            explicitHeight={hasHeight}
-            imagePrompt={imagePrompt}
-            autoFocus={editing || !!autoEdit}
-            sendShortcut={canvas.sendShortcut}
-            richTextEnabled={canvas.richTextEnabled}
-            showSkillsInSlashMenu={canvas.showSkillsInSlashMenu}
-            resolvedTheme={resolvedTheme}
-            contextRecords={contextRecords}
-            onChange={(nextValue) => {
-              setDraft(nextValue);
-              if (!annotations.length) return;
-              const ids = new Set(collectInlineContextIds(nextValue));
-              const remaining = annotations.filter((a) => ids.has(a.record.contextId));
-              if (remaining.length === annotations.length) return;
-              const deleted: string[] = annotations
-                .filter((a) => !ids.has(a.record.contextId))
-                .map((a) => a.record.contextId);
-              setRemoved(new Set([...removed, ...deleted]));
-              void canvas.savePrompt(card.id, { annotations: remaining }).then(() => {
-                setRemoved(
-                  (current) => new Set([...current].filter((id) => !deleted.includes(id))),
-                );
-              });
-            }}
-            onBlurSave={(currentValue) => {
-              if (running || draft === undefined) return;
-              if (plainText(currentValue) === (card.promptText ?? "")) {
-                setDraft(undefined);
-                return;
-              }
-              void canvas
-                .savePrompt(card.id, { promptText: plainText(currentValue) })
-                .then((saved) => {
-                  if (saved)
-                    setDraft((current) => (current === currentValue ? undefined : current));
+          <>
+            {canvas.canEdit && !running && annotations.length > 0 && (
+              <AnnotationEditor annotations={annotations} nodeId={card.id} />
+            )}
+            <CanvasPromptComposer
+              nodeId={card.id}
+              environmentId={canvas.environmentId}
+              cwd={canvas.cwd}
+              provider={activeEntry?.driverKind ?? null}
+              skills={skills}
+              slashCommands={slashCommands}
+              value={prompt}
+              disabled={running}
+              readOnly={!canvas.canEdit}
+              explicitHeight={hasHeight}
+              imagePrompt={imagePrompt}
+              autoFocus={editing || !!autoEdit}
+              sendShortcut={canvas.sendShortcut}
+              richTextEnabled={canvas.richTextEnabled}
+              showSkillsInSlashMenu={canvas.showSkillsInSlashMenu}
+              resolvedTheme={resolvedTheme}
+              contextRecords={contextRecords}
+              onChange={(nextValue) => {
+                setDraft(nextValue);
+                if (!annotations.length) return;
+                const ids = new Set(collectInlineContextIds(nextValue));
+                const remaining = annotations.filter((a) => ids.has(a.record.contextId));
+                if (remaining.length === annotations.length) return;
+                const deleted: string[] = annotations
+                  .filter((a) => !ids.has(a.record.contextId))
+                  .map((a) => a.record.contextId);
+                setRemoved(new Set([...removed, ...deleted]));
+                void canvas.savePrompt(card.id, { annotations: remaining }).then(() => {
+                  setRemoved(
+                    (current) => new Set([...current].filter((id) => !deleted.includes(id))),
+                  );
                 });
-            }}
-            onSubmit={() => void run()}
-            {...(isSent ? { onCancel: cancelEdit } : {})}
-            onOpenModelPicker={() => setModelPickerOpen(true)}
-          />
+              }}
+              onBlurSave={(currentValue) => {
+                if (running || draft === undefined) return;
+                if (plainText(currentValue) === (card.promptText ?? "")) {
+                  setDraft(undefined);
+                  return;
+                }
+                void canvas
+                  .savePrompt(card.id, { promptText: plainText(currentValue) })
+                  .then((saved) => {
+                    if (saved)
+                      setDraft((current) => (current === currentValue ? undefined : current));
+                  });
+              }}
+              onSubmit={() => void run()}
+              {...(isSent ? { onCancel: cancelEdit } : {})}
+              onOpenModelPicker={() => setModelPickerOpen(true)}
+            />
+          </>
         ) : (
           <div
             className={cn(
-              "select-text overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground",
+              "select-text space-y-2 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground",
               hasHeight ? "min-h-0 flex-1" : "max-h-64",
             )}
           >
-            <CollapsedComposerPromptPreview
-              prompt={prompt}
-              skills={skills}
-              contextRecords={contextRecords}
-              theme={resolvedTheme}
-            />
+            {annotations.length > 0 && <CanvasPromptAnnotations records={contextRecords} />}
+            {card.promptText?.trim() && (
+              <CollapsedComposerPromptPreview
+                prompt={card.promptText}
+                skills={skills}
+                contextRecords={contextRecords}
+                theme={resolvedTheme}
+              />
+            )}
           </div>
         )}
         <footer className="flex shrink-0 items-center justify-between gap-2">

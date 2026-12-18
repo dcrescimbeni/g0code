@@ -473,7 +473,7 @@ function previewAnnotationTooltip(
 
 const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWhitespace: true };
 
-function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
+export function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const messages = useMessages();
   const sectionTitle = resolveReviewCommentSectionTitle(comment);
   const previewName =
@@ -530,7 +530,7 @@ function PreviewAnnotationContextChip(props: {
   );
 }
 
-function ComposerPreviewAnnotationDetails({
+export function ComposerPreviewAnnotationDetails({
   annotation,
   screenshot,
 }: {

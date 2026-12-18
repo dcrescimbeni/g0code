@@ -58,13 +58,24 @@ export function withImageParents(
   });
 }
 
+export function annotationTexts(annotations: CanvasNode["annotations"]) {
+  return (annotations ?? []).map(
+    ({ record }) =>
+      (record.kind === "review-comment" ? record.text : record.comment).trim() || record.label,
+  );
+}
+
+function promptContent(node: CanvasNode) {
+  return node.promptText?.trim() ? node.promptText : annotationTexts(node.annotations).join("\n");
+}
+
 function promptBreadcrumbTrail(
   snapshot: CanvasSnapshot,
   source: CanvasNode,
 ): ReadonlyArray<string> {
   const nodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
   const visited = new Set<string>();
-  const prompts: CanvasNode[] = [];
+  const prompts: string[] = [];
 
   const visit = (node: CanvasNode) => {
     if (visited.has(node.id)) return;
@@ -74,7 +85,8 @@ function promptBreadcrumbTrail(
       for (const { source: upstream } of incomingContext(snapshot, node)) {
         if (upstream.kind !== "image" && upstream.kind !== "file") visit(upstream);
       }
-      if (node.promptText?.trim()) prompts.push(node);
+      const content = promptContent(node);
+      if (content) prompts.push(content);
       return;
     }
 
@@ -111,7 +123,7 @@ function promptBreadcrumbTrail(
 
   return prompts.map((prompt, index) => {
     const label = index === 0 ? "Root Prompt" : `Prompt ${index + 1}`;
-    const normalized = (prompt.promptText ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+    const normalized = prompt.replace(/\s+/g, " ").trim().slice(0, 240);
     return `${label}: "${normalized}"`;
   });
 }
@@ -180,7 +192,7 @@ export function contextSlices(
   if (selector.kind === "whole_card") {
     switch (source.kind) {
       case "prompt":
-        return [slice("whole_card", source.promptText ?? "")];
+        return [slice("whole_card", promptContent(source))];
       case "image": {
         const name = source.imageName ?? "Image";
         const comments = source.imageSketch?.comments
