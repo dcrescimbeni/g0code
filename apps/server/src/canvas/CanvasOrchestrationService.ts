@@ -81,10 +81,12 @@ import {
   parsePerforatedMarkdown,
   replaceCodeBlockInMarkdown,
 } from "@t3tools/shared/canvasMarkdown";
+import { htmlRenderFileName, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { removeGeneratedImageEmbeds } from "@t3tools/shared/generatedImageMarkdown";
 import { imageMimeTypeFromBytes, isSvgAttachment } from "@t3tools/shared/image";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -124,7 +126,7 @@ import {
 import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
 import {
   canvasDelegation,
-  imageChildThreadIds,
+  artifactChildThreadIds,
   makeCanvasTurn,
   type CanvasGeneratedImage,
 } from "./canvasTurn.ts";
@@ -206,8 +208,9 @@ function estimatedNodeHeight(kind: CanvasNode["kind"]) {
     case "diff":
       return 460;
     case "image":
-    case "file":
       return 408;
+    case "file":
+      return 488;
     case "zettel":
     case "note":
       return 220;
@@ -354,6 +357,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const diffs = yield* CheckpointDiffQuery.CheckpointDiffQuery;
   const fs = yield* FileSystem.FileSystem;
+  const digest = yield* Digest.Digest;
   const config = yield* ServerConfig.ServerConfig;
   const scope = yield* Scope.Scope;
   const events = yield* PubSub.unbounded<CanvasStreamEvent>();
@@ -673,6 +677,48 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const storeHtmlRender = Effect.fn("CanvasOrchestrationService.storeHtmlRender")(function* (
+    canvasId: CanvasId,
+    runId: RunId,
+    owner: ThreadId,
+    { attachmentId, title, height }: HtmlRenderReference,
+    hashes: Set<string> | undefined,
+  ) {
+    if (parseThreadSegmentFromAttachmentId(attachmentId) !== toSafeThreadAttachmentSegment(owner))
+      return;
+    // A delegate and its parent can publish identical HTML under different attachment ids.
+    let hash;
+    if (hashes) {
+      const path = resolveAttachmentPathById({
+        attachmentsDir: config.attachmentsDir,
+        attachmentId,
+      });
+      if (!path) return;
+      hash = yield* digest.digestHex(Digest.sha256, yield* fs.readFile(path));
+      if (hashes.has(hash)) return;
+    }
+    const file = yield* copyFile(
+      {
+        canvasId,
+        fileAttachmentId: ChatAttachmentId.make(attachmentId),
+        fileName: htmlRenderFileName(title),
+        fileMimeType: "text/html",
+      },
+      canvasId,
+      runId,
+    );
+    if (hash) hashes?.add(hash);
+    return {
+      kind: "file" as const,
+      title,
+      htmlRenderHeight: height,
+      fileAttachmentId: file.id,
+      fileName: file.name,
+      fileMimeType: file.mimeType,
+      fileSizeBytes: file.sizeBytes,
+    };
+  });
+
   type Observation = {
     canvasId: CanvasId;
     node: CanvasNode;
@@ -898,8 +944,8 @@ const make = Effect.gen(function* () {
         queue.push(childThreadId);
       }
     };
-    enqueue(imageChildThreadIds(earlierItems));
-    enqueue(turn.imageChildThreads());
+    enqueue(artifactChildThreadIds(earlierItems));
+    enqueue(turn.artifactChildThreads());
     const childItems: OrchestrationV2TurnItem[] = [];
     while (queue.length) {
       const batch = queue.splice(0);
@@ -915,15 +961,34 @@ const make = Effect.gen(function* () {
       );
       for (const items of results) {
         childItems.push(...items);
-        enqueue(imageChildThreadIds(items));
+        enqueue(artifactChildThreadIds(items));
       }
     }
-    const generated = turn.generatedImages([...earlierItems, ...childItems]);
+    const { images: generated, pages } = turn.generatedArtifacts([...earlierItems, ...childItems]);
     const images = (yield* Effect.forEach(generated, (source, index) =>
       storeGeneratedImage(canvasId, runId, source, index).pipe(
         Effect.orElseSucceed(() => undefined),
       ),
     )).filter((image) => image !== undefined);
+    const pageHashes = pages.length > 1 ? new Set<string>() : undefined;
+    const filesFromRenders = yield* Effect.forEach(pages, ({ threadId: owner, render }) =>
+      storeHtmlRender(canvasId, runId, owner, render, pageHashes).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not add HTML render to canvas", { canvasId, runId, cause }).pipe(
+            Effect.as(undefined),
+          ),
+        ),
+      ),
+    );
+    const artifacts = [
+      ...images.map(({ attachment }) => ({
+        kind: "image" as const,
+        imageAttachmentId: attachment.id,
+        imageName: attachment.name,
+        imageMimeType: attachment.mimeType,
+      })),
+      ...filesFromRenders.filter((page) => page !== undefined),
+    ];
     const markdown = removeGeneratedImageEmbeds(
       turn.markdown(),
       images.flatMap(({ source }) => ("path" in source ? [source.path] : [])),
@@ -972,7 +1037,7 @@ const make = Effect.gen(function* () {
         if (
           status === "interrupted" &&
           !markdown.trim() &&
-          images.length === 0 &&
+          artifacts.length === 0 &&
           diffOrdinal === null &&
           toolSummary.totalCalls === 0
         ) {
@@ -983,11 +1048,15 @@ const make = Effect.gen(function* () {
           });
           return;
         }
-        const imageOnly =
-          images.length > 0 && !markdown.trim() && diffOrdinal === null && status === "completed";
+        const artifactsOnly =
+          artifacts.length > 0 &&
+          !markdown.trim() &&
+          diffOrdinal === null &&
+          status === "completed";
         const tuck =
-          imageOnly &&
-          images.length === 1 &&
+          artifactsOnly &&
+          artifacts.length === 1 &&
+          artifacts[0]?.kind === "image" &&
           prompt?.imageAspectRatio &&
           !snapshot.edges.some(
             (other) =>
@@ -999,40 +1068,38 @@ const make = Effect.gen(function* () {
           snapshot.nodes
             .filter((entry) => entry.id !== live.id && isCanvasNodeVisible(entry))
             .map(cardBox);
-        const buildImages = Effect.fnUntraced(function* (
+        const buildArtifacts = Effect.fnUntraced(function* (
           parent?: CanvasNode,
-          occupied = images.length ? visibleBoxes() : [],
+          occupied = artifacts.length ? visibleBoxes() : [],
         ) {
-          const imageNodes: CanvasNode[] = [];
-          const imageEdges: CanvasEdge[] = [];
-          for (const { attachment } of images) {
-            const reuse = imageOnly && imageNodes.length === 0;
+          const artifactNodes: CanvasNode[] = [];
+          const artifactEdges: CanvasEdge[] = [];
+          for (const artifact of artifacts) {
+            const reuse = artifactsOnly && artifactNodes.length === 0;
             const id = reuse ? live.id : CanvasNodeId.make(yield* randomUuidV4);
-            const image: CanvasNode = {
+            const height = estimatedNodeHeight(artifact.kind);
+            const card: CanvasNode = {
               id,
               canvasId,
-              kind: "image",
+              ...artifact,
               position:
                 tuck && !moved
                   ? prompt.position
                   : reuse
                     ? live.position
                     : parent
-                      ? placeCanvasArtifact(cardBox(parent), occupied, estimatedNodeHeight("image"))
-                      : placeCanvasCard(live.position, occupied, estimatedNodeHeight("image")),
+                      ? placeCanvasArtifact(cardBox(parent), occupied, height)
+                      : placeCanvasCard(live.position, occupied, height),
               ...(reuse && live.width !== undefined && { width: live.width }),
               ...(reuse && live.height !== undefined && { height: live.height }),
-              imageAttachmentId: attachment.id,
-              imageName: attachment.name,
-              imageMimeType: attachment.mimeType,
               latestRunId: runId,
               backingThreadId: threadId,
               createdAt: updatedAt,
               updatedAt,
             };
-            occupied.push(cardBox(image));
-            imageNodes.push(image);
-            imageEdges.push(
+            occupied.push(cardBox(card));
+            artifactNodes.push(card);
+            artifactEdges.push(
               reuse
                 ? finishedEdge
                 : parent
@@ -1052,16 +1119,16 @@ const make = Effect.gen(function* () {
                     },
             );
           }
-          return { imageNodes, imageEdges, occupied };
+          return { artifactNodes, artifactEdges };
         });
-        if (imageOnly) {
-          const { imageNodes, imageEdges } = yield* buildImages();
+        if (artifactsOnly) {
+          const { artifactNodes, artifactEdges } = yield* buildArtifacts();
           yield* save({
             canvasId,
             upsertNodes: tuck
-              ? [...imageNodes, { ...prompt, tuckedIntoNodeId: live.id, updatedAt }]
-              : imageNodes,
-            upsertEdges: imageEdges,
+              ? [...artifactNodes, { ...prompt, tuckedIntoNodeId: live.id, updatedAt }]
+              : artifactNodes,
+            upsertEdges: artifactEdges,
           });
           return;
         }
@@ -1101,7 +1168,7 @@ const make = Effect.gen(function* () {
               parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
             };
             const occupied = visibleBoxes();
-            const { imageNodes, imageEdges } = yield* buildImages(responseNode, occupied);
+            const { artifactNodes, artifactEdges } = yield* buildArtifacts(responseNode, occupied);
             const diffId = CanvasNodeId.make(yield* randomUuidV4);
             const diff: CanvasNode = {
               id: diffId,
@@ -1135,8 +1202,8 @@ const make = Effect.gen(function* () {
             };
             yield* save({
               canvasId,
-              upsertNodes: [responseNode, ...imageNodes, diff],
-              upsertEdges: [finishedEdge, ...imageEdges, diffEdge],
+              upsertNodes: [responseNode, ...artifactNodes, diff],
+              upsertEdges: [finishedEdge, ...artifactEdges, diffEdge],
             });
             return;
           }
@@ -1154,12 +1221,12 @@ const make = Effect.gen(function* () {
             activeDiffVersion: version,
             updatedAt,
           };
-          const { imageNodes, imageEdges } = yield* buildImages(diff);
+          const { artifactNodes, artifactEdges } = yield* buildArtifacts(diff);
           yield* save({
             canvasId,
-            upsertNodes: [diff, ...imageNodes],
+            upsertNodes: [diff, ...artifactNodes],
             upsertEdges: [
-              ...imageEdges,
+              ...artifactEdges,
               {
                 ...finishedEdge,
                 targetNodeId: diff.id,
@@ -1215,7 +1282,7 @@ const make = Effect.gen(function* () {
             activeCodeVersion: version,
           });
           if (updated) {
-            const { imageNodes, imageEdges } = yield* buildImages(updated);
+            const { artifactNodes, artifactEdges } = yield* buildArtifacts(updated);
             yield* save({
               canvasId,
               upsertNodes: [
@@ -1226,12 +1293,12 @@ const make = Effect.gen(function* () {
                   nativeRefConsumed: true,
                   updatedAt,
                 },
-                ...imageNodes,
+                ...artifactNodes,
               ],
               deleteNodeIds: [live.id],
               deleteEdgeIds: [edge.id],
               upsertEdges: [
-                ...imageEdges,
+                ...artifactEdges,
                 {
                   ...finishedEdge,
                   targetNodeId: source.id,
@@ -1244,18 +1311,18 @@ const make = Effect.gen(function* () {
             return;
           }
         }
-        const { imageNodes, imageEdges } = yield* buildImages(outcome);
+        const { artifactNodes, artifactEdges } = yield* buildArtifacts(outcome);
         yield* save({
           canvasId,
           upsertNodes: [
-            ...imageNodes,
+            ...artifactNodes,
             {
               ...outcome,
               markdown,
               parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
             },
           ],
-          upsertEdges: [finishedEdge, ...imageEdges],
+          upsertEdges: [finishedEdge, ...artifactEdges],
         });
       }),
       { canvasId },

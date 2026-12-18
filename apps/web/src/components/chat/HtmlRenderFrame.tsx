@@ -9,6 +9,7 @@ import {
 import { T, useGT, Var } from "gt-react";
 import { Maximize2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
@@ -39,6 +40,8 @@ export function HtmlRenderFrame(props: {
   readonly environmentId: EnvironmentId;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef: ScopedThreadRef | undefined;
+  /** A resizable card owns the frame size and hosts the action outside the page. */
+  readonly actionsTarget?: HTMLElement | null;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
 }) {
   const gt = useGT();
@@ -84,8 +87,48 @@ export function HtmlRenderFrame(props: {
     return () => onFullscreenChange?.(false);
   }, [expanded, onFullscreenChange]);
 
+  const embedded = props.actionsTarget !== undefined;
+  const expandButton = src !== null && (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          aria-label={gt`Open full screen`}
+          size="icon-xs"
+          variant={embedded ? "ghost-muted" : "glass"}
+          onClick={async () => {
+            const url =
+              loaded !== null && loaded.expiresAt - Date.now() > MIN_URL_LIFE_MS
+                ? src
+                : await refresh().catch(() => null);
+            if (url !== null) {
+              const fullscreenUrl = new URL(url, window.location.href);
+              fullscreenUrl.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
+              setExpandedSrc(fullscreenUrl.href);
+            } else
+              toastManager.add({
+                type: "error",
+                title: gt`Page unavailable`,
+                description: gt`Reconnect to the environment and try again.`,
+              });
+          }}
+        />
+      }
+      label={
+        <>
+          <T>Open full screen</T>
+        </>
+      }
+      side="left"
+    >
+      <Maximize2Icon className="size-3.5" />
+    </SharedTooltipTrigger>
+  );
   return (
-    <div ref={observeBox} className="group/html-render relative" style={{ height }}>
+    <div
+      ref={embedded ? undefined : observeBox}
+      className="group/html-render relative"
+      style={{ height: embedded ? "100%" : height }}
+    >
       {src !== null ? (
         <>
           <HtmlRenderDocument
@@ -95,46 +138,19 @@ export function HtmlRenderFrame(props: {
             className="block size-full"
             containScroll
             onContentHeight={(height) => {
+              if (embedded) return;
               rememberContentHeight(attachmentId, height);
               setContentHeight(height);
             }}
             onFullscreenChange={onFullscreenChange}
           />
-          <div className="absolute end-2 top-2 flex gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/html-render:opacity-100 pointer-coarse:opacity-100">
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  aria-label={gt`Open full screen`}
-                  size="icon-xs"
-                  variant="glass"
-                  onClick={async () => {
-                    const url =
-                      loaded !== null && loaded.expiresAt - Date.now() > MIN_URL_LIFE_MS
-                        ? src
-                        : await refresh().catch(() => null);
-                    if (url !== null) {
-                      const fullscreenUrl = new URL(url, window.location.href);
-                      fullscreenUrl.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
-                      setExpandedSrc(fullscreenUrl.href);
-                    } else
-                      toastManager.add({
-                        type: "error",
-                        title: gt`Page unavailable`,
-                        description: gt`Reconnect to the environment and try again.`,
-                      });
-                  }}
-                />
-              }
-              label={
-                <>
-                  <T>Open full screen</T>
-                </>
-              }
-              side="left"
-            >
-              <Maximize2Icon className="size-3.5" />
-            </SharedTooltipTrigger>
-          </div>
+          {embedded ? (
+            props.actionsTarget && createPortal(expandButton, props.actionsTarget)
+          ) : (
+            <div className="absolute end-2 top-2 flex gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/html-render:opacity-100 pointer-coarse:opacity-100">
+              {expandButton}
+            </div>
+          )}
           {expandedSrc !== null ? (
             <HtmlRenderDialog
               src={expandedSrc}

@@ -3116,6 +3116,10 @@ function CanvasSurface({
                     name={panelFileCard.fileName ?? gt`File`}
                     mimeType={panelFileCard.fileMimeType ?? "application/octet-stream"}
                     sizeBytes={panelFileCard.fileSizeBytes ?? 0}
+                    htmlRender={panelFileCard.htmlRenderHeight !== undefined}
+                    {...(panelFileCard.backingThreadId && {
+                      threadRef: { environmentId, threadId: panelFileCard.backingThreadId },
+                    })}
                     asset={{
                       environmentId,
                       attachmentId: panelFileCard.fileAttachmentId,

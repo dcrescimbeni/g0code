@@ -6,6 +6,7 @@ import { DownloadIcon, PanelRightOpenIcon, UploadIcon } from "lucide-react";
 import { memo, useRef, useState } from "react";
 
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
+import { HtmlRenderFrame } from "~/components/chat/HtmlRenderFrame";
 import { AttachmentFilePreview } from "~/components/files/AttachmentFilePreview";
 import { downloadMedia } from "~/components/media/mediaContent";
 import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
@@ -132,7 +133,7 @@ export const FileNode = memo(function FileNode({
 
   return (
     <CanvasCard
-      label={cardLabelForKind(previewKind)}
+      label={card.htmlRenderHeight ? card.title : cardLabelForKind(previewKind)}
       nodeId={card.id}
       kind="file"
       selected={selected || sliceSelected}
@@ -211,7 +212,26 @@ export const FileNode = memo(function FileNode({
               dragging && "pointer-events-none",
             )}
           >
-            {mountedPreview ? (
+            {!mountedPreview ? (
+              <div className="flex flex-1 items-center justify-center bg-muted/30 p-4 text-sm text-muted-foreground">
+                <T>Loading preview…</T>
+              </div>
+            ) : card.htmlRenderHeight ? (
+              <HtmlRenderFrame
+                actionsTarget={actionsSlot}
+                environmentId={canvas.environmentId}
+                threadRef={
+                  card.backingThreadId
+                    ? { environmentId: canvas.environmentId, threadId: card.backingThreadId }
+                    : undefined
+                }
+                htmlRender={{
+                  attachmentId: card.fileAttachmentId,
+                  title: card.title ?? name,
+                  height: card.htmlRenderHeight,
+                }}
+              />
+            ) : (
               <AttachmentFilePreview
                 name={name}
                 mimeType={mimeType}
@@ -222,10 +242,6 @@ export const FileNode = memo(function FileNode({
                 }}
                 actionsTarget={actionsSlot}
               />
-            ) : (
-              <div className="flex flex-1 items-center justify-center bg-muted/30 p-4 text-sm text-muted-foreground">
-                <T>Loading preview…</T>
-              </div>
             )}
           </div>
         )}

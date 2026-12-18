@@ -224,6 +224,7 @@ export const CanvasNode = Schema.Struct({
   fileName: Schema.optionalKey(Schema.String),
   fileMimeType: Schema.optionalKey(Schema.String),
   fileSizeBytes: Schema.optionalKey(Schema.Int),
+  htmlRenderHeight: Schema.optionalKey(Schema.Number),
   markdown: Schema.optionalKey(Schema.String),
   parsedBlocks: Schema.optionalKey(Schema.Array(CanvasAstBlockNode)),
   diffVersions: Schema.optionalKey(Schema.Array(CanvasDiffVersionCheckpoint)),

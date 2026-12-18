@@ -11,7 +11,8 @@ import type {
 import { subagentHoldsCompletion } from "@t3tools/provider-core/server/subagentProjection";
 import { isActiveRun } from "../orchestration-v2/CommandPolicy.ts";
 import { delegatedTaskResultRun } from "../orchestration-v2/RestartBackgroundNote.ts";
-import { toolOutputImages } from "@t3tools/shared/toolOutput";
+import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import { htmlRenderFromToolItem, toolOutputImages } from "@t3tools/shared/toolOutput";
 
 export type CanvasGeneratedImage = { path: string } | { data: string };
 
@@ -86,7 +87,7 @@ export function canvasDelegation(
   return { current, pending, stopped, otherActive, runIds };
 }
 
-export function imageChildThreadIds(
+export function artifactChildThreadIds(
   items: readonly OrchestrationV2TurnItem[],
 ): ReadonlyArray<ThreadId> {
   return items.flatMap((item) =>
@@ -152,15 +153,20 @@ export function makeCanvasTurn(runId: RunId) {
           item.type === "dynamic_tool" && item.generatedImage === "output" && item.outputOmitted,
       );
     },
-    imageChildThreads() {
-      return imageChildThreadIds([...tools.values()]);
+    artifactChildThreads() {
+      return artifactChildThreadIds([...tools.values()]);
     },
-    generatedImages(children: readonly OrchestrationV2TurnItem[]) {
+    generatedArtifacts(children: readonly OrchestrationV2TurnItem[]) {
       const images: CanvasGeneratedImage[] = [];
+      const pages: Array<{ threadId: ThreadId; render: HtmlRenderReference }> = [];
       const paths = new Set<string>();
       for (const item of [...tools.values(), ...children]) {
-        if (item.type !== "dynamic_tool" || item.status !== "completed" || !item.generatedImage)
+        if (item.type !== "dynamic_tool" || item.status !== "completed") continue;
+        if (!item.generatedImage) {
+          const render = htmlRenderFromToolItem(item);
+          if (render) pages.push({ threadId: item.threadId, render });
           continue;
+        }
         if (item.generatedImage === "output") {
           for (const { data } of toolOutputImages(item.output)) {
             if (data) images.push({ data });
@@ -170,7 +176,7 @@ export function makeCanvasTurn(runId: RunId) {
           images.push(item.generatedImage);
         }
       }
-      return images;
+      return { images, pages };
     },
     markdown() {
       const items = [...assistant.values()].filter(currentAnswer);

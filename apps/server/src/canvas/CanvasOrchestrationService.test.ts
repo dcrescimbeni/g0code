@@ -51,7 +51,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { createPendingAttachmentId } from "../attachmentStore.ts";
+import { createAttachmentId, createPendingAttachmentId } from "../attachmentStore.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "../config.ts";
 import { projectStoredEventForWire } from "../orchestration-v2/WireProjection.ts";
@@ -132,12 +132,14 @@ function makeFixture(
   const scan = { fail: false };
   const titleRequests: string[] = [];
   const titles = { result: Effect.succeed({ title: "New thread" }) };
+  const pages = new Map<string, string>();
   const replies: Array<{
     markdown: string;
     file?: string;
     externalFile?: string;
     read?: string;
     images?: Array<{ path: string } | { data: string }>;
+    renders?: string[];
     pending?: boolean;
     delegate?: boolean;
     imageChild?: boolean;
@@ -145,6 +147,7 @@ function makeFixture(
       driver?: string;
       status?: "completed" | "failed" | "cancelled";
       images?: Array<{ path: string } | { data: string }>;
+      renders?: string[];
       nestedAntigravityImages?: Array<{ path: string } | { data: string }>;
     }>;
   }> = [];
@@ -350,6 +353,34 @@ function makeFixture(
         },
       },
     ];
+    const pageTool = (owner: ThreadId, title: string): OrchestrationV2TurnItem => {
+      const attachmentId = createAttachmentId(owner, "html")!;
+      pages.set(attachmentId, title);
+      return {
+        id: TurnItemId.make(attachmentId),
+        type: "dynamic_tool",
+        threadId: owner,
+        nodeId,
+        runId: owner === threadId ? id : null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: tools.length + pages.size,
+        status: "completed",
+        title: null,
+        startedAt: time,
+        completedAt: time,
+        updatedAt: time,
+        toolName: "t3-code.html_render",
+        input: {},
+        output: { htmlRender: { attachmentId, title, height: 540 } },
+      };
+    };
+    for (const title of reply.renders ?? []) {
+      const payload = pageTool(threadId, title);
+      events.push({ ...base, id: EventId.make(payload.id), type: "turn-item.updated", payload });
+    }
     if (reply.imageChild) {
       const image = events.find((event) => event.type === "turn-item.updated");
       if (!image || image.payload.type !== "dynamic_tool") throw new Error("Missing image tool");
@@ -446,6 +477,8 @@ function makeFixture(
           (image, imageIndex) =>
             makeImageTool(childThreadId, childThreadId + ":img:" + imageIndex, image, imageIndex),
         );
+        for (const title of child.renders ?? [])
+          childTurnItems.push(pageTool(childThreadId, title));
         if (child.nestedAntigravityImages?.length) {
           const grandChildThreadId = ThreadId.make(childThreadId + ":ag");
           const grandChildNodeId = NodeId.make(childThreadId + ":ag-node");
@@ -773,7 +806,8 @@ function makeFixture(
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-canvas-test-" }),
       ),
     ),
-    Layer.provideMerge(ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest))),
+    Layer.provideMerge(ProjectionStore.layer),
+    Layer.provideMerge(NodeCrypto.layerDigest),
     Layer.provideMerge(Sqlite.layerMemory),
     Layer.provideMerge(NodeServices.layer),
   );
@@ -794,6 +828,7 @@ function makeFixture(
     scans,
     scan,
     replies,
+    pages,
     launches,
     sends,
     interrupts,
@@ -2050,6 +2085,78 @@ describe("CanvasOrchestrationService", () => {
               imageNodes.some((img) => img.id === e.targetNodeId),
           ),
         ).toHaveLength(3);
+      }).pipe(Effect.provide(fixture.layer));
+    },
+  );
+
+  it.effect(
+    "keeps distinct published pages from the parent and delegates as reusable files",
+    () => {
+      const published = Deferred.makeUnsafe<void>();
+      const fixture = makeFixture(Deferred.await(published));
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+        yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+        const {
+          board: { id: canvasId },
+        } = yield* service.create({ projectId });
+        const prompt = card(canvasId, "design", "Show me two mockups");
+        yield* service.saveGraph({ canvasId, createNodes: [prompt] });
+        fixture.replies.push(
+          {
+            markdown: "Designing",
+            delegate: true,
+            delegatedChildren: [{ renders: ["Draft", "Alternative"] }],
+          },
+          { markdown: "Compare these.", renders: ["Final"] },
+        );
+        const started = yield* service.runPrompt({
+          canvasId,
+          promptNodeId: prompt.id,
+          modelSelection,
+        });
+        yield* TestClock.adjust("1 second");
+        yield* fixture.deliver(started.runId);
+        for (const [id, title] of fixture.pages) {
+          yield* fs.writeFileString(
+            path.join(attachmentsDir, id + ".html"),
+            title === "Alternative" ? "<p>B</p>" : "<p>A</p>",
+          );
+        }
+        yield* Deferred.succeed(published, undefined);
+        const result = yield* settle(service, started);
+        const files = result.nodes.filter((node) => node.kind === "file");
+        expect(files.map((node) => node.fileName).sort()).toEqual([
+          "Alternative.html",
+          "Final.html",
+        ]);
+        for (const file of files) {
+          expect(file).toMatchObject({ htmlRenderHeight: 540, fileMimeType: "text/html" });
+          expect(result.edges.find((edge) => edge.targetNodeId === file.id)).toMatchObject({
+            sourceNodeId: started.targetNodeId,
+            edgeKind: "spawn",
+          });
+        }
+        for (const id of fixture.pages.keys())
+          yield* fs.remove(path.join(attachmentsDir, id + ".html"));
+        const next = card(canvasId, "combine", "Combine them");
+        yield* service.saveGraph({
+          canvasId,
+          createNodes: [next],
+          upsertEdges: files.map((file) => pull(canvasId, file.id, next.id)),
+        });
+        yield* settle(
+          service,
+          yield* service.runPrompt({ canvasId, promptNodeId: next.id, modelSelection }),
+        );
+        const attachments = fixture.launches.at(-1)?.initialMessage?.attachments ?? [];
+        expect(attachments.map((file) => file.name).sort()).toEqual([
+          "Alternative.html",
+          "Final.html",
+        ]);
       }).pipe(Effect.provide(fixture.layer));
     },
   );
