@@ -166,17 +166,23 @@ export const layer = McpToolAccess.toLayer(CanvasToolkit, {
   canvas_create_cards: McpToolAccess.writes(
     (input) =>
       Effect.gen(function* () {
-        const { service, canvasId, currentPromptNodeId } = yield* resolve(input.canvasId);
+        const { service, canvasId, currentPromptNodeId, currentNodeId } = yield* resolve(
+          input.canvasId,
+        );
         const attach =
           !input.fromNodeId &&
-          !input.edges &&
+          !input.edges?.length &&
           currentPromptNodeId &&
           input.cards.every((c) => c.kind === "response");
         const delta = yield* service
           .createCards({
             ...input,
             canvasId,
-            ...(attach && { fromNodeId: currentPromptNodeId, edgeKind: "spawn" }),
+            ...(attach && {
+              fromNodeId: currentPromptNodeId,
+              edgeKind: "spawn",
+              ...(currentNodeId && input.cards.length > 1 && { runningResponseId: currentNodeId }),
+            }),
           })
           .pipe(Effect.mapError(toFailure));
         return {

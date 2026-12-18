@@ -52,6 +52,7 @@ const snapshot: CanvasSnapshot = {
       id: nodeId,
       kind: "response",
       backingThreadId: threadId,
+      runStatus: "running",
       markdown,
       annotations: [
         {
@@ -162,6 +163,20 @@ it.effect(
       expect(
         yield* call("canvas_create_cards", { cards: [{ kind: "response", markdown }] }),
       ).toMatchObject({ edges: [{ sourceNodeId: prompt, edgeKind: "spawn" }] });
+      expect(
+        yield* call("canvas_create_cards", {
+          cards: [
+            { kind: "response", markdown: "First" },
+            { kind: "response", markdown: "Second" },
+          ],
+        }),
+      ).toMatchObject({
+        nodes: [{ id: nodeId, summary: "First" }, { summary: "Second" }],
+        edges: [
+          { id: "edge", targetNodeId: nodeId },
+          { sourceNodeId: prompt, edgeKind: "spawn" },
+        ],
+      });
     }).pipe(Effect.provide(services)),
 );
 it.effect("allows read-only clients to inspect and read outlines but refuses all writes", () =>

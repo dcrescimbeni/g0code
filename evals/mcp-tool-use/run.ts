@@ -90,6 +90,7 @@ import {
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
+import { canvasResponsePrompt } from "../../apps/server/src/canvas/canvasContext.ts";
 import { CanvasToolkit } from "../../apps/server/src/mcp/toolkits/canvas/tools.ts";
 import { HomeWidgetToolkit } from "../../apps/server/src/mcp/toolkits/homeWidgets/tools.ts";
 import { ThreadToolkit } from "../../apps/server/src/mcp/toolkits/thread/tools.ts";
@@ -1341,7 +1342,7 @@ export const buildMessages = (sample: Sample) => {
   const scheduled = testCase.setup.precedingScheduledResponse;
   const prompt = withInlineContext(
     sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
-    userText,
+    testCase.area === "canvas" ? canvasResponsePrompt(userText) : userText,
   );
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
   if (testCase.prompt !== "")

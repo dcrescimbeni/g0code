@@ -206,6 +206,7 @@ export const CanvasNode = Schema.Struct({
     Schema.Struct({
       diffNodeId: Schema.optionalKey(CanvasNodeId),
       codeTarget: Schema.optionalKey(CanvasCodeTarget),
+      publishedCards: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   annotations: Schema.optionalKey(Schema.Array(CanvasAnnotation)),

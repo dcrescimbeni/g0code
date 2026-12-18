@@ -1111,6 +1111,64 @@ describe("CanvasOrchestrationService", () => {
     }).pipe(Effect.provide(fixture.layer));
   });
 
+  it.effect("keeps one response per alternative through completion and isolates follow-ups", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const canvasId = (yield* service.create({ projectId })).board.id;
+      const root = card(canvasId, "root", "Explore three approaches", 3000);
+      yield* service.saveGraph({ canvasId, createNodes: [root] });
+      fixture.replies.push({ markdown: "Working", delegate: true }, { markdown: "Done" });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+      expect(fixture.launches[0]?.initialMessage?.text).toContain("canvas_create_cards");
+      const cards = ["Alpha", "Beta", "Gamma"].map((title) => ({
+        kind: "response" as const,
+        title,
+        markdown: "Plan " + title,
+      }));
+      const batch = yield* service.createCards({
+        canvasId,
+        fromNodeId: root.id,
+        edgeKind: "spawn",
+        runningResponseId: run.targetNodeId,
+        cards,
+      });
+      expect(batch.upsertNodes[0]?.id).toBe(run.targetNodeId);
+      const xs = batch.upsertNodes.map((n) => n.position.x);
+      expect(xs[0]).toBeLessThan(xs[1]!);
+      expect(xs[1]).toBeLessThan(xs[2]!);
+      yield* fixture.deliver(run.runId);
+      const done = yield* settle(service, run);
+      expect(done.nodes).toHaveLength(4);
+      expect(done.edges).toHaveLength(3);
+      for (const [index, node] of batch.upsertNodes.entries()) {
+        expect(done.nodes.find((n) => n.id === node.id)).toMatchObject({
+          ...cards[index],
+          runStatus: "completed",
+        });
+        expect(done.edges).toContainEqual(
+          expect.objectContaining({
+            sourceNodeId: root.id,
+            targetNodeId: node.id,
+            edgeKind: "spawn",
+          }),
+        );
+      }
+      const next = card(canvasId, "next", "Expand this");
+      yield* service.saveGraph({
+        canvasId,
+        createNodes: [next],
+        upsertEdges: [pull(canvasId, run.targetNodeId, next.id)],
+      });
+      const follow = yield* service.runPrompt({ canvasId, promptNodeId: next.id, modelSelection });
+      expect(follow.dispatchMode).toBe("FRESH_SCOPED_SESSION");
+      const packet = fixture.launches.at(-1)?.initialMessage?.text;
+      expect(packet).toContain("Plan Alpha");
+      expect(packet).not.toMatch(/Plan Beta|Plan Gamma/);
+      yield* settle(service, follow);
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect("settles connected cards and restores their geometry", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {
@@ -1819,7 +1877,9 @@ describe("CanvasOrchestrationService", () => {
         expect(result.dispatchMode).toBe("FRESH_SCOPED_SESSION");
         yield* settle(service, result);
       }
-      expect(fixture.sends.map(({ text }) => text)).toEqual(["Continue"]);
+      expect(fixture.sends).toHaveLength(1);
+      expect(fixture.sends[0]?.text).toContain("canvas_create_cards");
+      expect(fixture.sends[0]?.text).toMatch(/Continue$/);
       const scoped = fixture.launches[2]?.initialMessage?.text;
       expect(scoped).toContain('Root Prompt: "Fix the stream" &gt; Stream');
       expect(scoped).toContain("Picked paragraph.");

@@ -8,6 +8,14 @@ import type {
 import { expandSectionBlockIds, parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 import { diffFileSection } from "@t3tools/source-control-core/server/diffFileRevisions";
 
+export function canvasResponsePrompt(text: string) {
+  return `<canvas_instructions>
+For separate cards or distinct alternatives to explore (e.g. three approaches), call canvas_create_cards once with only the cards array (2–12 items). Give each item kind "response", a title and self-contained markdown. The first fills your running card. After success, acknowledge briefly. Answer inline for ordinary lists, steps, explicit single answers or if the tool is unavailable.
+</canvas_instructions>
+
+${text}`;
+}
+
 export function incomingContext(snapshot: CanvasSnapshot, prompt: CanvasNode) {
   const nodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
   return snapshot.edges

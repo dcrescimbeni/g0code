@@ -136,7 +136,7 @@ export function isCanvasHandleSide(value: string | null | undefined): value is C
   return value === "top" || value === "right" || value === "bottom" || value === "left";
 }
 
-export function normalizeCanvasHandle(
+function normalizeCanvasHandle(
   handle: string | null | undefined,
   fallback: CanvasHandleSide,
 ): CanvasHandleSide {

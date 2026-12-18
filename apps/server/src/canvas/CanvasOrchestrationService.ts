@@ -119,6 +119,7 @@ import * as CanvasRepository from "../persistence/CanvasRepository.ts";
 import { diffSelectionEdges, resolveCanvasChanges, settlementMembers } from "./canvasChanges.ts";
 import {
   annotationTexts,
+  canvasResponsePrompt,
   contextSlices,
   focusedDiff,
   incomingContext,
@@ -135,6 +136,7 @@ type LinkKind = "context" | "spawn";
 type CreateCardsInput = CanvasGetInput & {
   cards: readonly { id?: string; kind: "note" | "response"; title?: string; markdown: string }[];
   fromNodeId?: CanvasNodeId;
+  runningResponseId?: CanvasNodeId;
   edgeKind?: LinkKind;
   autoLayout?: boolean;
   edges?: readonly { source: string; target: string; edgeKind?: LinkKind }[];
@@ -838,8 +840,10 @@ const make = Effect.gen(function* () {
               {
                 ...live,
                 latestRunId: runId,
-                markdown,
-                parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
+                ...(!live.pendingTarget?.publishedCards && {
+                  markdown,
+                  parsedBlocks: parsePerforatedMarkdown(markdown, live.parsedBlocks),
+                }),
                 updatedAt: yield* nowIso,
               },
             ],
@@ -1032,7 +1036,7 @@ const make = Effect.gen(function* () {
       })),
       ...filesFromRenders.filter((page) => page !== undefined),
     ];
-    const markdown = removeGeneratedImageEmbeds(
+    const reply = removeGeneratedImageEmbeds(
       turn.markdown(),
       images.flatMap(({ source }) => ("path" in source ? [source.path] : [])),
     );
@@ -1059,6 +1063,7 @@ const make = Effect.gen(function* () {
             ? "failed"
             : turn.status;
         const { pendingTarget, ...settled } = live;
+        const markdown = pendingTarget?.publishedCards ? (live.markdown ?? "") : reply;
         const completion =
           status === "completed" || status === "failed" ? { runCompletedAt: updatedAt } : {};
         const outcome = {
@@ -1708,21 +1713,45 @@ const make = Effect.gen(function* () {
       if (!cards.length || cards.length > 12) return yield* invalid;
       const snapshot = yield* read(input);
       const refs = new Map<string, CanvasNode>(snapshot.nodes.map((n) => [n.id, n]));
+      const running = input.runningResponseId && refs.get(input.runningResponseId);
+      const originalEdge =
+        running &&
+        running.runStatus === "running" &&
+        !running.pendingTarget?.publishedCards &&
+        snapshot.edges.find(
+          (edge) =>
+            edge.sourceNodeId === fromNodeId &&
+            edge.targetNodeId === running.id &&
+            edge.edgeKind === "spawn",
+        );
       const time = yield* nowIso;
       let nodes: CanvasNode[] = [];
       for (const { id: ref, kind, title, markdown } of cards) {
         if (ref !== undefined && (!ref.trim() || refs.has(ref))) return yield* invalid;
         const trimmedTitle = title?.trim();
+        const first = nodes.length === 0 && originalEdge && running;
         const node: CanvasNode = {
-          id: CanvasNodeId.make(yield* randomUuidV4),
-          canvasId,
-          kind,
+          ...(first
+            ? {
+                ...first,
+                pendingTarget: { publishedCards: true },
+                // A follow-up should see this card, not the whole batch in the native conversation.
+                nativeRefConsumed: true,
+              }
+            : {
+                id: CanvasNodeId.make(yield* randomUuidV4),
+                canvasId,
+                kind,
+                ...(kind === "response" && { runStatus: "completed" as const }),
+                createdAt: time,
+              }),
+          position:
+            first && input.autoLayout === false
+              ? first.position
+              : { x: nodes.length * (CARD_WIDTH + 96), y: 0 },
           ...(trimmedTitle && { title: trimmedTitle }),
           markdown,
           parsedBlocks: parsePerforatedMarkdown(markdown),
-          ...(kind === "response" && { runStatus: "completed" }),
-          position: { x: nodes.length * (CARD_WIDTH + 96), y: 0 },
-          createdAt: time,
           updatedAt: time,
         };
         nodes.push(node);
@@ -1743,7 +1772,10 @@ const make = Effect.gen(function* () {
       if (fromNodeId) {
         const source = snapshot.nodes.find((n) => n.id === fromNodeId);
         if (!source || source.settledAt) return yield* invalid;
-        for (const target of nodes) yield* pushEdge(source, target, input.edgeKind);
+        for (const target of nodes) {
+          if (originalEdge && target.id === originalEdge.targetNodeId) edges.push(originalEdge);
+          else yield* pushEdge(source, target, input.edgeKind);
+        }
       }
       for (const link of input.edges ?? []) {
         const source = refs.get(link.source);
@@ -1754,7 +1786,10 @@ const make = Effect.gen(function* () {
       }
       if (input.autoLayout !== false) {
         const endpoints = new Set(edges.flatMap((e) => [e.sourceNodeId, e.targetNodeId]));
-        const anchors = snapshot.nodes.filter((n) => endpoints.has(n.id) && isCanvasNodeVisible(n));
+        const existing = originalEdge
+          ? snapshot.nodes.filter((n) => n.id !== originalEdge.targetNodeId)
+          : snapshot.nodes;
+        const anchors = existing.filter((n) => endpoints.has(n.id) && isCanvasNodeVisible(n));
         const group = [...anchors, ...nodes];
         const layout = tidyCanvas(
           group,
@@ -1770,7 +1805,7 @@ const make = Effect.gen(function* () {
           ...n,
           position: { x: position(n).x + dx, y: position(n).y + dy },
         }));
-        const occupied = snapshot.nodes.filter(isCanvasNodeVisible).map(cardBox);
+        const occupied = existing.filter(isCanvasNodeVisible).map(cardBox);
         const boxes = nodes.map(cardBox);
         const overlaps = boxes.some((a) =>
           occupied.some(
@@ -2183,6 +2218,13 @@ const make = Effect.gen(function* () {
               expandedPrompt,
             ].join("\n\n")
           : expandedPrompt;
+        const formatPrompt = (text: string) =>
+          aspectRatio ||
+          codeTarget ||
+          diffSource ||
+          isSlashCommand({ text: userPrompt, attachments: [] })
+            ? text
+            : canvasResponsePrompt(text);
         const projectId = snapshot.board.projectId;
         const commandId = CommandId.make(yield* randomUuidV4);
         const messageId = MessageId.make(yield* randomUuidV4);
@@ -2238,7 +2280,7 @@ const make = Effect.gen(function* () {
               commandId,
               threadId,
               messageId,
-              text: focus ? focus + "\n\n" + expandedPrompt : expandedPrompt,
+              text: formatPrompt(focus ? focus + "\n\n" + userPrompt : userPrompt),
               attachments,
               modelSelection: input.modelSelection,
               mode: "queue",
@@ -2294,7 +2336,7 @@ const make = Effect.gen(function* () {
               workspaceStrategy: { type: "root" },
               initialMessage: {
                 messageId,
-                text: buildScopedContextPacket({ slices, userPrompt }),
+                text: formatPrompt(buildScopedContextPacket({ slices, userPrompt })),
                 attachments,
               },
               createdBy: "user",
