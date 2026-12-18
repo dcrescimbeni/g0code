@@ -2865,7 +2865,6 @@
   ],
   "2053d7c11214c657": "Continuer ici",
   "205aebd39280171b": "Lignée",
-  "205b14582f4ddf74": "Questions ouvertes",
   "205c479a0a5fb8d6": [
     [
       "count",
@@ -3092,7 +3091,6 @@
     ]
   ],
   "235efc13ab0959f1": ["Ouvrir ", ["kind"], " ", ["label"], " : ", ["title"]],
-  "235fa4df077fdbc4": "Décisions contradictoires",
   "23604cafef636979": ["Le plus précis en ", ["language"]],
   "2369e92930d2d529": "Modifier à partir d’ici ?",
   "236a3358c0e50ed0": "Général",
@@ -3889,7 +3887,6 @@
   "2c7c50c2fa083703": "Supprimer les anciens journaux archivés",
   "2c7dd1701c1e4878": "Le fournisseur a enregistré le contenu du fichier sans diff.",
   "2c88228dcf68136f": "Cliquez sur un choix, ou appuyez sur Esc et choisissez avec un chiffre.",
-  "2c8e5a3b1921298c": "Copier la synthèse",
   "2c9f15303f6643dd": "Fournisseur",
   "2ca15ba9ec14d00b": "Copier l’ID de trace",
   "2ca22ce96f00d9a1": ["il y a ", ["count"], " h"],
@@ -5645,8 +5642,6 @@
   "3d7f0127e2fee356": "Enregistrement…",
   "3d8d39f959fa89d0": "Activation de l’installation",
   "3d8f1885a3a44cc6": "Les dossiers ne peuvent être référencés que sur un serveur qui tourne sur cet ordinateur",
-  "3d94675690152724": "Source supprimée",
-  "bb84fc1367af2a2e": "Source close",
   "3d972ff4e82a7a4a": "Le stockage sécurisé de l’app desktop n’est pas disponible dans ce contexte système.",
   "3d9761e81798fcd8": "Reprendre",
   "3d9a2f6b9c114039": "Fournisseurs",
@@ -7180,7 +7175,6 @@
   "4bf3d831ca39ec14": "Matériel",
   "4bf700ad94c0c486": "J’ai ajouté le raccourci",
   "4bf9327818b58241": "Arrêter",
-  "4bf951618a16ecf2": "Toutes les notes et citations de la synthèse",
   "4bfa5e884d46125d": "yeux",
   "4bfcc5874edbfbc4": "Répartition de charge",
   "4c021f76b1e2d51b": [
@@ -7702,7 +7696,6 @@
   "514428a5026a2e75": "Demandez un nouveau lien au propriétaire. Chaque lien fonctionne dans un seul navigateur.",
   "5145e5f0cbd6a98b": "Ce checkout n’est plus disponible dans le projet et l’environnement sélectionnés.",
   "5148c9a30e4a5260": "Publication...",
-  "514cbb681e27d56c": "Canvas sections",
   "515276a96c03e6f4": [
     "Cet environnement est géré par ",
     ["organization"],
@@ -9065,7 +9058,6 @@
   ],
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "60fca2b4bb787f12": ["Insérer ", ["count"], " extraits dans une instruction"],
-  "60fd72fa174a58f1": "Ajoutez une note ou un prompt pour générer une synthèse.",
   "61012ca3fada17ac": "L’extension GNOME de T3 Code vous permet de capturer d’autres fenêtres et de les ajouter à votre brouillon. Déconnectez-vous une fois après l’installation.",
   "610a9e5faa8b697b": [
     [
@@ -10121,7 +10113,6 @@
   "6b2743e5e1d65c18": "Seule une personne autorisée à exécuter des agents sur cette machine peut le déplacer ou refuser.",
   "6b2748dff14da0f2": "Instance du fournisseur ajoutée",
   "6b283ade3bc91978": "Vérifications réussies",
-  "6b33f30b973a1f5f": "@brief · Toutes les notes et citations",
   "6b3d4217064fa954": ["Tous les jours à ", ["time"]],
   "6b3d4937bd201f1a": "Aucun environnement connecté",
   "6b3e8bc1f3ded083": "Message",
@@ -10811,7 +10802,6 @@
   "72459557623bb3a4": "Réinitialiser le lissage des polices à la valeur par défaut",
   "724c25945d4c04d5": ["Le binaire ", ["name"], " configuré est indisponible."],
   "724d858915fac684": "Revue",
-  "725b008e3c11b101": "Source repliée",
   "725e0b814b03df29": "La saisie sur le simulateur est indisponible",
   "72676bb6ee0259c2": "État",
   "726870412367ce8a": "L’environnement est enregistré dans ce navigateur.",
@@ -11235,7 +11225,6 @@
   "766eecc1c2a407e8": "Dissocier une pull request",
   "76711c22a3f59fcb": "L’API Presse-papiers n’est pas disponible pour copier le rapport d’erreur.",
   "7675677d0e0f3d4d": "Ce fil n’est plus disponible",
-  "76761b7ac7ebd970": "Décisions",
   "767a05d136c8f38e": ["Afficher/masquer le tiroir du terminal (", ["shortcut"], ")"],
   "7680872380257a67": "Retour à la ligne",
   "76818662686601b1": "Le texte collé est trop long pour être joint",
@@ -11531,7 +11520,6 @@
     ["gtLogin"],
     " pour chaque serveur Forgejo ou Gitea."
   ],
-  "795f6b613f378165": "Supprimer",
   "796008d45d7ae861": "L’hôte a refusé la revue. Votre brouillon est toujours là pour réessayer.",
   "7961921fa0027283": "L’environnement SSH n’a pas émis d’identifiant d’appairage.",
   "7966c09e415a4f70": "Sélecteur de modèle : afficher/masquer",
@@ -12227,7 +12215,6 @@
       }
     ]
   ],
-  "801b5186d0b272c7": "Générer une synthèse",
   "801cd3f59a6edbbd": "Corriger",
   "802c2f17566cc3ae": "Relancer la transcription",
   "8035e62c81c88803": "Étapes rapides",
@@ -12855,7 +12842,6 @@
   "87cd79254ab0a7e9": "Inspectez les processus, l’utilisation des ressources et les journaux d’un environnement à la fois.",
   "87cdf1594c1d940e": "Recherche…",
   "87d0ae0723ba75d1": "Voici tout ce qui quitte votre machine. Rien n'est envoyé tant que vous ne cliquez pas sur Envoyer.",
-  "87d0b7005cf0bc62": "Synthèse",
   "87d58280a7c49e0e": "Intervalle de vérification des fournisseurs en secondes",
   "87d593f7d18f1d57": "Ce n’est pas une archive ZIP lisible.",
   "87d9fff2bd603dde": "Commande",
@@ -13196,7 +13182,6 @@
       }
     ]
   ],
-  "8b34ad9c27a7baa7": "Résumez les décisions, les conflits et les questions en suspens de ce canevas.",
   "8b3cdd5bc557db66": "Déconnexion",
   "8b479a8cc85ec5d8": "Rechercher des fils",
   "8b47a54db7cec7b7": ["Accès à l'utilisation pour ", ["provider"]],
@@ -14601,7 +14586,6 @@
   "9bae66086b8f8021": "perplexe",
   "9bb84864bf7631b3": ["Réduire ", ["path"]],
   "9bb9879a90bfb76d": "Requêtes récentes vers l’URL du webhook de cette tâche.",
-  "9bbae0d99cccee99": "Actualiser la synthèse",
   "9bbc5272ef9e9c14": "Confirmer avant de désépingler un fil",
   "9bbecec926c3b695": "Réessayer",
   "9bc76e2b0ed0d8cf": "Modèle de site",
@@ -14896,7 +14880,6 @@
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "9e5076c1053ab874": "Effacer",
   "9e5b039959e38eb3": "Avec un jeton d’API au lieu d’un jeton d’accès.",
-  "9e60578040910729": "Créer une note",
   "9e62c26a8d0c4593": "Fusion automatique (squash and merge)",
   "9e63ae73ea8df3f1": "Portées du lien d’appairage",
   "9e63c7a3ca9ae59d": [
@@ -16945,7 +16928,6 @@
   "b2278352631abb42": "Modifications demandées",
   "b22c54cd7393ef33": "Impossible d’importer les images",
   "b2343e2cb2022cae": "En échec",
-  "b2357703b8bcd418": [["count"], " sources"],
   "b248f0d328e78d43": "Chargement des fils archivés",
   "b249c84b9e937927": "Impossible de terminer la connexion sur cet ordinateur. Réessayez.",
   "b24eb03e35d6ddef": [
@@ -17863,7 +17845,6 @@
       }
     ]
   ],
-  "bc2645dc8426b93d": "Vérifiez le modèle du canevas et réessayez. Votre synthèse reste intacte.",
   "bc2c491bd598d957": "Sous-modules",
   "bc2de252931791fe": "Zone de saisie : envoyer et passer au fil suivant",
   "bc305367f8565619": [
@@ -18360,7 +18341,6 @@
       "t": "p"
     }
   },
-  "c19a4e48ffad3daf": "Voir la source",
   "c19d0973a245b148": "Enregistrer la capture d’écran",
   "c19f375703739cc3": "Vérifiez que son environnement est connecté et à jour, puis réessayez.",
   "c1a07f59c7c5db2e": "Relancez ou retirez les envois en échec avant d’enregistrer.",
@@ -18507,7 +18487,6 @@
   "c434c1207160aeb8": "Afficher dans le Finder",
   "c43633124300955f": ["Téléchargement de ", ["size"], " Mo."],
   "c437138069a08cb9": "Cette image est trop grande ou n’a pas de dimensions exploitables. Essayez plutôt de l’enregistrer.",
-  "c440e6ebdf225359": "1 source",
   "c44384bc2871dca0": "Rejette les requêtes sans signature HMAC-SHA256 valide du corps.",
   "c4477849dc0359c1": "Hérité de l’environnement",
   "c44f94c59e5d5430": [
@@ -19585,7 +19564,6 @@
   "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
   "ce5c81a41b72193a": "Nouvelle tâche",
   "ce5ca2a15e248983": "Fils récents : précédent",
-  "ce5e4e2a93edc36d": "Impossible de mettre à jour la synthèse",
   "ce6972cd8f367f64": ["Impossible d’envoyer ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
@@ -20371,7 +20349,6 @@
   "d5e3da8fe4351191": "Impossible de copier le chemin du dossier dans le presse-papiers.",
   "d5e49858274cf431": ["Recherche de ", ["label"]],
   "d5e5bfb6d22434ec": "Hôte d’appareils non enregistré partout",
-  "d5f1d5c4a1a61e7f": "@brief est vide",
   "d5f1d840bc1cacf6": "Il existe plus de libellés que ceux listés ici.",
   "d5f214a66343da58": "Réessayer la connexion",
   "d5f8adfb2413e4cc": [
@@ -20733,7 +20710,6 @@
   "d93c0db04f4c8e46": "Modifier l’automatisation",
   "d94081fe7365f85b": "Impossible d'ajouter la machine :",
   "d940d01c67aba38b": "Global",
-  "d9429b30b03faecb": "Fermer la synthèse",
   "d94420806147a40b": "dépôt pr pull request merge request demande de modification description structure",
   "d9496b9763a7f3b3": "L'ajout de la machine a expiré.",
   "d949cf8ebcd646f0": "Impossible d’ouvrir le PDF.",
@@ -20806,7 +20782,6 @@
   "d9d94f6262580527": [["actionRequired"], " sur ", ["total"], " en attente d’action"],
   "d9d985895fec59a3": "Vos paramètres Claude désactivent le mode Auto.",
   "d9da39b1e9b26f71": "Catégorie",
-  "d9dd0d73f2207b96": "Synthèse du canevas",
   "d9f3b43b0caae8f3": "Impossible de joindre le serveur",
   "d9f4dc4452ea2a59": "La copie dans le presse-papiers n’est pas disponible ici. Copiez manuellement ce code dans un autre client.",
   "d9f5bf8eeef91a04": [
@@ -21197,7 +21172,6 @@
     " options"
   ],
   "dec43e2a35a7a286": "Modèle des guides de revue",
-  "ded20043038ee34e": "Générez une synthèse avant d’utiliser @brief.",
   "ded43a280aed9f20": "Ouvrir le fil",
   "ded875ce84c22d60": "Jeton",
   "dee7577532a78229": "Changer de compte",
@@ -21419,7 +21393,6 @@
   "e164e8883d084536": "Choisissez les liens de la barre latérale. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
   "e1670cb909e66935": [["name"], " créé"],
   "e1672565cc9545a3": "Chargement du diff de l’appel d’outil...",
-  "e1697193070552d5": "Utilisez @brief dans un prompt pour inclure cette synthèse.",
   "e16c2dd39013fc32": "Par défaut",
   "e16e6c3287976323": "Aucun span en échec trouvé.",
   "e16e8202786b7d0a": "Réactiver le son de l’onglet",
@@ -21583,7 +21556,6 @@
   "e2c568e32501dd8e": "Enregistré et en service",
   "e2d0451ba6d5d4b9": ["Le « ", ["name"], " » du thème doit être une couleur CSS littérale."],
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
-  "e2db01cec7ce378d": "Synthèse",
   "e2dd1df33d37f171": "Limite d’utilisation ChatGPT atteinte",
   "e2e660429c930759": "Copier pour les applications de chat",
   "e2e8254c030c566c": "Masqué pour l’agent",
@@ -23468,7 +23440,6 @@
     ["host"],
     ", ou appairez cet appareil à nouveau."
   ],
-  "f6bc59e606c0e3c1": "Aucun modèle sélectionné",
   "f6bc8f8c0e17ca35": "Le micro s’est déconnecté.",
   "f6c27c57a1184b52": "Lien invité",
   "f6c8a58623c3a00c": ["Impossible d’exécuter le nettoyage sur ", ["label"]],

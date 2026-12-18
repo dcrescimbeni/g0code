@@ -1,4 +1,3 @@
-import { CanvasBriefOutput } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -220,18 +219,6 @@ export function fromRunner(
     };
   });
 
-  const generateCanvasBrief: ProviderTextGeneration["generateCanvasBrief"] = Effect.fn(
-    `${name}.generateCanvasBrief`,
-  )(function* (input) {
-    return yield* run({
-      operation: "generateCanvasBrief",
-      cwd: input.cwd,
-      prompt: input.prompt,
-      outputSchema: CanvasBriefOutput,
-      modelSelection: input.modelSelection,
-    });
-  });
-
   const generateTranscriptionPostProcessing: ProviderTextGeneration["generateTranscriptionPostProcessing"] =
     Effect.fn(`${name}.generateTranscriptionPostProcessing`)(function* (input) {
       return yield* run({
@@ -263,7 +250,6 @@ export function fromRunner(
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
-    generateCanvasBrief,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 }

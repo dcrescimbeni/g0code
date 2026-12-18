@@ -1,5 +1,4 @@
 import type {
-  CanvasBriefOutput,
   BranchNamingOptions,
   ChatAttachment,
   ModelSelection,
@@ -123,13 +122,6 @@ export interface TranscriptionPostProcessingResult {
 }
 
 export interface ProviderTextGeneration {
-  readonly generateCanvasBrief: (input: {
-    cwd: string;
-    prompt: string;
-    modelSelection: ModelSelection;
-    projectId: ProjectId;
-  }) => Effect.Effect<CanvasBriefOutput, TextGenerationError>;
-
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

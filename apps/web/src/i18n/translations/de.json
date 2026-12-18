@@ -2833,7 +2833,6 @@
   ],
   "2053d7c11214c657": "Hier fortfahren",
   "205aebd39280171b": "Abstammung",
-  "205b14582f4ddf74": "Offene Fragen",
   "205c479a0a5fb8d6": [
     [
       "count",
@@ -3068,7 +3067,6 @@
     ]
   ],
   "235efc13ab0959f1": [["kind"], " ", ["label"], " öffnen: ", ["title"]],
-  "235fa4df077fdbc4": "Widersprüchliche Entscheidungen",
   "23604cafef636979": ["Am genauesten auf ", ["language"]],
   "2369e92930d2d529": "Ab hier bearbeiten?",
   "236a3358c0e50ed0": "Allgemein",
@@ -3860,7 +3858,6 @@
   "2c7c50c2fa083703": "Alte rotierte Logs löschen",
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "2c88228dcf68136f": "Klick eine Option an, oder drück Esc und wähl mit einer Zahl.",
-  "2c8e5a3b1921298c": "Übersicht kopieren",
   "2c9f15303f6643dd": "Anbieter",
   "2ca15ba9ec14d00b": "Trace-ID kopieren",
   "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
@@ -5606,8 +5603,6 @@
   "3d7f0127e2fee356": "Wird gespeichert…",
   "3d8d39f959fa89d0": "Installation wird aktiviert",
   "3d8f1885a3a44cc6": "Ordner können nur auf einem Server referenziert werden, der auf diesem Computer läuft",
-  "3d94675690152724": "Quelle gelöscht",
-  "bb84fc1367af2a2e": "Quelle erledigt",
   "3d972ff4e82a7a4a": "Der sichere Desktop-Speicher ist in diesem Systemkontext nicht verfügbar.",
   "3d9761e81798fcd8": "Fortsetzen",
   "3d9a2f6b9c114039": "Anbieter",
@@ -7169,7 +7164,6 @@
   "4bf3d831ca39ec14": "Hardware",
   "4bf700ad94c0c486": "Ich habe das Tastenkürzel hinzugefügt",
   "4bf9327818b58241": "Stoppen",
-  "4bf951618a16ecf2": "Alle Briefing-Einträge und Zitate",
   "4bfa5e884d46125d": "Augen",
   "4bfcc5874edbfbc4": "Lastverteilung",
   "4c021f76b1e2d51b": [
@@ -7685,7 +7679,6 @@
   "514428a5026a2e75": "Bitte den Besitzer um einen neuen Link. Jeder Link funktioniert in einem Browser.",
   "5145e5f0cbd6a98b": "Dieser Checkout ist im ausgewählten Projekt und in der ausgewählten Umgebung nicht mehr verfügbar.",
   "5148c9a30e4a5260": "Wird veröffentlicht...",
-  "514cbb681e27d56c": "Canvas sections",
   "515276a96c03e6f4": [
     "Diese Umgebung wird von ",
     ["organization"],
@@ -9033,7 +9026,6 @@
   ],
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "60fca2b4bb787f12": [["count"], " Ausschnitte in einen Prompt übernehmen"],
-  "60fd72fa174a58f1": "Füge eine Notiz oder einen Prompt hinzu, um ein Briefing zu erstellen.",
   "61012ca3fada17ac": "Mit der GNOME-Erweiterung von T3 Code kannst du andere Fenster aufnehmen und in deinen Entwurf übernehmen. Melde dich nach der Installation einmal ab.",
   "610a9e5faa8b697b": [
     [
@@ -10088,7 +10080,6 @@
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
   "6b2748dff14da0f2": "Anbieterinstanz hinzugefügt",
   "6b283ade3bc91978": "Checks erfolgreich",
-  "6b33f30b973a1f5f": "@brief · Alle Einträge und Zitate",
   "6b3d4217064fa954": ["Täglich um ", ["time"]],
   "6b3d4937bd201f1a": "Keine Umgebung verbunden",
   "6b3e8bc1f3ded083": "Nachricht",
@@ -10780,7 +10771,6 @@
   "72459557623bb3a4": "Schriftglättung auf Standard zurücksetzen",
   "724c25945d4c04d5": ["Die konfigurierte ", ["name"], "-Binärdatei ist nicht verfügbar."],
   "724d858915fac684": "Review",
-  "725b008e3c11b101": "Quelle eingeklappt",
   "725e0b814b03df29": "Simulatoreingabe ist nicht verfügbar",
   "72676bb6ee0259c2": "Status",
   "726870412367ce8a": "Die Umgebung ist in diesem Browser gespeichert.",
@@ -11199,7 +11189,6 @@
   "766eecc1c2a407e8": "Verknüpfung eines Pull Requests aufheben",
   "76711c22a3f59fcb": "Die Zwischenablage-API ist beim Kopieren des Fehlerberichts nicht verfügbar.",
   "7675677d0e0f3d4d": "Dieser Thread ist nicht mehr verfügbar",
-  "76761b7ac7ebd970": "Entscheidungen",
   "767a05d136c8f38e": ["Terminalbereich umschalten (", ["shortcut"], ")"],
   "7680872380257a67": "Zeilen umbrechen",
   "76818662686601b1": "Der eingefügte Text ist zu groß zum Anhängen",
@@ -11494,7 +11483,6 @@
     ["gtLogin"],
     " für jeden Forgejo- oder Gitea-Server aus."
   ],
-  "795f6b613f378165": "Entfernen",
   "796008d45d7ae861": "Der Host hat das Review abgelehnt. Dein Entwurf ist noch da, um es erneut zu versuchen.",
   "7961921fa0027283": "Die SSH-Umgebung hat keine Kopplungsdaten ausgestellt.",
   "7966c09e415a4f70": "Modellauswahl: Umschalten",
@@ -12182,7 +12170,6 @@
       }
     ]
   ],
-  "801b5186d0b272c7": "Briefing erstellen",
   "801cd3f59a6edbbd": "Beheben",
   "802c2f17566cc3ae": "Transkription wiederholen",
   "8035e62c81c88803": "Kurze Schritte",
@@ -12803,7 +12790,6 @@
   "87cd79254ab0a7e9": "Prozesse, Ressourcennutzung und Logs jeweils einer Umgebung untersuchen.",
   "87cdf1594c1d940e": "Wird gesucht…",
   "87d0ae0723ba75d1": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden klickst, wird etwas gesendet.",
-  "87d0b7005cf0bc62": "Briefing",
   "87d58280a7c49e0e": "Intervall der Anbieterprüfung in Sekunden",
   "87d593f7d18f1d57": "Dies ist kein lesbares ZIP-Archiv.",
   "87d9fff2bd603dde": "Befehl",
@@ -13145,7 +13131,6 @@
       }
     ]
   ],
-  "8b34ad9c27a7baa7": "Fasse Entscheidungen, Konflikte und offene Fragen auf dieser Arbeitsfläche zusammen.",
   "8b3cdd5bc557db66": "Wird abgemeldet",
   "8b479a8cc85ec5d8": "Threads durchsuchen",
   "8b47a54db7cec7b7": ["Nutzungszugriff für ", ["provider"]],
@@ -14551,7 +14536,6 @@
   "9bae66086b8f8021": "Verwirrt",
   "9bb84864bf7631b3": [["path"], " einklappen"],
   "9bb9879a90bfb76d": "Neueste Anfragen an die Webhook-URL dieser Aufgabe.",
-  "9bbae0d99cccee99": "Briefing aktualisieren",
   "9bbc5272ef9e9c14": "Loslösen von Threads bestätigen",
   "9bbecec926c3b695": "Wiederholen",
   "9bc76e2b0ed0d8cf": "Website-Vorlage",
@@ -14853,7 +14837,6 @@
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "9e5076c1053ab874": "Auswahl aufheben",
   "9e5b039959e38eb3": "Mit einem API-Token statt eines Zugriffstokens.",
-  "9e60578040910729": "Notiz erstellen",
   "9e62c26a8d0c4593": "Auto-Merge (Squash und Merge)",
   "9e63ae73ea8df3f1": "Berechtigungen des Kopplungslinks",
   "9e63c7a3ca9ae59d": [
@@ -16902,7 +16885,6 @@
   "b2278352631abb42": "Änderungen angefordert",
   "b22c54cd7393ef33": "Bilder konnten nicht hochgeladen werden",
   "b2343e2cb2022cae": "Fehlgeschlagen",
-  "b2357703b8bcd418": [["count"], " Quellen"],
   "b248f0d328e78d43": "Archivierte Threads werden geladen",
   "b249c84b9e937927": "Die Anmeldung auf diesem Computer konnte nicht abgeschlossen werden. Versuche es erneut.",
   "b24eb03e35d6ddef": [
@@ -17824,7 +17806,6 @@
       }
     ]
   ],
-  "bc2645dc8426b93d": "Prüfe das Canvas-Modell und versuche es erneut. Dein Briefing ist unverändert.",
   "bc2c491bd598d957": "Submodule",
   "bc2de252931791fe": "Eingabefeld: Senden und zum nächsten Thread wechseln",
   "bc305367f8565619": [
@@ -18325,7 +18306,6 @@
       "t": "p"
     }
   },
-  "c19a4e48ffad3daf": "Zur Quelle",
   "c19d0973a245b148": "Screenshot speichern",
   "c19f375703739cc3": "Prüfe, ob seine Umgebung verbunden und aktuell ist, und versuche es dann erneut.",
   "c1a07f59c7c5db2e": "Wiederhole oder entferne fehlgeschlagene Uploads vor dem Speichern.",
@@ -18469,7 +18449,6 @@
   "c434c1207160aeb8": "Im Finder anzeigen",
   "c43633124300955f": [["size"], " MB Download."],
   "c437138069a08cb9": "Dieses Bild ist zu groß oder hat keine verwendbaren Abmessungen. Speichere es stattdessen.",
-  "c440e6ebdf225359": "1 Quelle",
   "c44384bc2871dca0": "Anfragen ohne gültige HMAC-SHA256-Signatur des Bodys ablehnen.",
   "c4477849dc0359c1": "Von der Umgebung übernommen",
   "c44f94c59e5d5430": [
@@ -19562,7 +19541,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], " % verbraucht"],
   "ce5c81a41b72193a": "Neue Aufgabe",
   "ce5ca2a15e248983": "Letzte Threads: Vorheriger",
-  "ce5e4e2a93edc36d": "Briefing konnte nicht aktualisiert werden",
   "ce6972cd8f367f64": [["signal"], " konnte nicht gesendet werden"],
   "ce6a3933a976ac7e": [
     "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
@@ -20344,7 +20322,6 @@
   "d5e3da8fe4351191": "Ordnerpfad konnte nicht in die Zwischenablage kopiert werden.",
   "d5e49858274cf431": ["Sucht nach ", ["label"]],
   "d5e5bfb6d22434ec": "Geräte-Host nicht überall gespeichert",
-  "d5f1d5c4a1a61e7f": "@brief ist leer",
   "d5f1d840bc1cacf6": "Es gibt mehr Labels, als hier aufgeführt sind.",
   "d5f214a66343da58": "Verbindung wiederholen",
   "d5f8adfb2413e4cc": [
@@ -20705,7 +20682,6 @@
   "d93c0db04f4c8e46": "Automatisierung bearbeiten",
   "d94081fe7365f85b": "Der Rechner konnte nicht hinzugefügt werden:",
   "d940d01c67aba38b": "Gesamt",
-  "d9429b30b03faecb": "Briefing schließen",
   "d94420806147a40b": "repository pr pull request merge request änderungsanfrage beschreibung struktur",
   "d9496b9763a7f3b3": "Zeitüberschreitung beim Hinzufügen des Rechners.",
   "d949cf8ebcd646f0": "PDF kann nicht geöffnet werden.",
@@ -20782,7 +20758,6 @@
   "d9d94f6262580527": [["actionRequired"], " von ", ["total"], " warten auf Aktion"],
   "d9d985895fec59a3": "Deine Claude-Einstellungen schalten den Auto-Modus ab.",
   "d9da39b1e9b26f71": "Kategorie",
-  "d9dd0d73f2207b96": "Canvas-Briefing",
   "d9f3b43b0caae8f3": "Server nicht erreichbar",
   "d9f4dc4452ea2a59": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Kopiere diesen Code manuell in einen anderen Client.",
   "d9f5bf8eeef91a04": [
@@ -21172,7 +21147,6 @@
     " Optionen"
   ],
   "dec43e2a35a7a286": "Modell für Review-Leitfäden",
-  "ded20043038ee34e": "Erstelle ein Briefing, bevor du @brief verwendest.",
   "ded43a280aed9f20": "Thread öffnen",
   "ded875ce84c22d60": "Token",
   "dee7577532a78229": "Konto wechseln",
@@ -21398,7 +21372,6 @@
   "e164e8883d084536": "Wähle die Links für die Seitenleiste. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
   "e1670cb909e66935": [["name"], " erstellt"],
   "e1672565cc9545a3": "Diff des Tool-Aufrufs wird geladen...",
-  "e1697193070552d5": "Verwende @brief in einem Prompt, um dieses Briefing einzufügen.",
   "e16c2dd39013fc32": "Standard",
   "e16e6c3287976323": "Keine fehlgeschlagenen Spans gefunden.",
   "e16e8202786b7d0a": "Tab-Ton einschalten",
@@ -21569,7 +21542,6 @@
   "e2c568e32501dd8e": "Gespeichert und aktiv",
   "e2d0451ba6d5d4b9": ["„", ["name"], "“ des Designs muss eine literale CSS-Farbe sein."],
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
-  "e2db01cec7ce378d": "Briefing",
   "e2dd1df33d37f171": "ChatGPT-Nutzungslimit erreicht",
   "e2e660429c930759": "Für Chat-Apps kopieren",
   "e2e8254c030c566c": "Vor Agent verborgen",
@@ -23420,7 +23392,6 @@
     ["host"],
     " oder kopple dieses Gerät erneut."
   ],
-  "f6bc59e606c0e3c1": "Kein Modell ausgewählt",
   "f6bc8f8c0e17ca35": "Das Mikrofon wurde getrennt.",
   "f6c27c57a1184b52": "Gastlink",
   "f6c8a58623c3a00c": ["Bereinigung auf ", ["label"], " konnte nicht ausgeführt werden"],

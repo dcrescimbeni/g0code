@@ -4,8 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import { briefSourceText, CARD_WIDTH } from "@t3tools/shared/canvasGraph";
-import { briefRequest, buildBrief, withBrief } from "./canvasBrief.ts";
+import { CARD_WIDTH, isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -593,17 +592,6 @@ function makeFixture(
             titleRequests.push(message);
             return titles.result;
           },
-          generateCanvasBrief: () =>
-            Effect.succeed({
-              entries: [
-                {
-                  section: "decisions",
-                  text: "Read in place",
-                  sources: [{ source: 1, quote: "pinned text" }],
-                },
-                { section: "open", text: "Invented", sources: [{ source: 1, quote: "made up" }] },
-              ],
-            }),
         }),
         Layer.mock(ThreadLaunch.ThreadLaunchService)({
           launch: (input) =>
@@ -1004,7 +992,7 @@ describe("CanvasOrchestrationService", () => {
         expect(hidden.board.lastRunCompletedAt).toBeUndefined();
         expect(hidden.upsertNodes).toHaveLength(5);
         for (const node of hidden.upsertNodes) expect(node.settledAt).toBe(node.updatedAt);
-        expect(briefRequest(yield* service.get({ canvasId })).nodes).toEqual([]);
+        expect((yield* service.get({ canvasId })).nodes.filter(isCanvasNodeVisible)).toEqual([]);
         const restored = yield* change(false);
         for (const node of restored.upsertNodes) {
           expect(node.settledAt).toBeUndefined();
@@ -1611,121 +1599,6 @@ describe("CanvasOrchestrationService", () => {
     }).pipe(Effect.provide(fixture.layer));
   });
 
-  it.effect("generates only on demand and includes the current brief only on mention", () => {
-    const fixture = makeFixture();
-    return Effect.gen(function* () {
-      const service = yield* Canvas.CanvasOrchestrationService;
-      const {
-        board: { id: canvasId },
-      } = yield* service.create({ projectId });
-      yield* TestClock.setTime(DateTime.toEpochMillis(time) + 1000);
-      const root = card(canvasId, "root", "Consider pinned text");
-      yield* service.saveGraph({ canvasId, createNodes: [root] });
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`UPDATE canvas_boards SET brief_json = ${JSON.stringify({ autoUpdate: true, entries: [{ section: "ideas" }] })} WHERE id = ${canvasId}`;
-      const board = yield* service.get({ canvasId });
-      expect(board.brief).toBeUndefined();
-      expect(board.nodes[0]?.id).toBe(root.id);
-      const { brief } = yield* service.updateBrief({ canvasId, modelSelection });
-      expect(brief?.entries).toMatchObject([
-        {
-          section: "decisions",
-          text: "Read in place",
-          sources: [{ nodeId: root.id, quote: "pinned text" }],
-        },
-      ]);
-      expect(withBrief("user@brief.com @briefly", brief)).toBe("user@brief.com @briefly");
-      fixture.replies.push({ markdown: "Done" });
-      const run = yield* service.runPrompt({
-        canvasId,
-        promptNodeId: root.id,
-        promptText: "Consider pinned text using @brief.",
-        modelSelection,
-      });
-      yield* settle(service, run);
-      yield* TestClock.adjust("5 seconds");
-      expect((yield* service.get({ canvasId })).brief).toEqual(brief);
-      expect(fixture.launches[0]?.initialMessage?.text).toContain(
-        "[decisions] Read in place\n  > pinned text",
-      );
-      yield* service.saveGraph({ canvasId, removeBriefEntryId: brief!.entries[0]!.id });
-      expect((yield* service.get({ canvasId })).brief?.entries).toEqual([]);
-      expect(
-        (yield* service.updateBrief({ canvasId, modelSelection })).brief?.entries,
-      ).toHaveLength(1);
-    }).pipe(Effect.provide(fixture.layer));
-  });
-
-  it.effect("checks citations against visible request cards and live verbatim text", () => {
-    const fixture = makeFixture();
-    return Effect.gen(function* () {
-      const service = yield* Canvas.CanvasOrchestrationService;
-      const snapshot = yield* service.create({ projectId });
-      const node = card(snapshot.board.id, "note", "");
-      const note = {
-        ...node,
-        kind: "note" as const,
-        title: "  Checkout ",
-        markdown: "Allow “guest” checkout. Old.",
-      };
-      const request = briefRequest({
-        ...snapshot,
-        nodes: [
-          note,
-          { ...node, kind: "image", imageName: "photo.png" },
-          { ...node, promptText: "hidden", collapsed: true },
-          { ...node, promptText: "running", runStatus: "running" },
-        ],
-      });
-      expect(request.nodes).toEqual([note]);
-      expect(briefSourceText(note)).toBe("Checkout\n\nAllow “guest” checkout. Old.");
-      const current = {
-        ...snapshot,
-        nodes: [{ ...note, markdown: "Allow “guest”\n checkout. New." }],
-      };
-      const source = (quote: string) => ({ source: 1, quote });
-      const guest = source('Allow "guest" checkout.');
-      const conflict = { section: "conflicts" as const, text: "Mismatch", sources: [guest, guest] };
-      expect(
-        buildBrief(
-          current,
-          request,
-          {
-            entries: [
-              conflict,
-              { section: "open", text: "Stale", sources: [source("Old."), source("New.")] },
-            ],
-          },
-          timestamp,
-        ),
-      ).toBeUndefined();
-      expect(buildBrief(current, request, { entries: [] }, timestamp)).toEqual({
-        entries: [],
-        updatedAt: timestamp,
-      });
-      expect(
-        buildBrief(
-          current,
-          request,
-          {
-            entries: [
-              { section: "decisions", text: "Guest checkout", sources: [guest] },
-              { section: "decisions", text: "guest  checkout", sources: [source("Checkout")] },
-              { ...conflict, sources: [guest, source("Checkout")] },
-            ],
-          },
-          timestamp,
-        )?.entries,
-      ).toMatchObject([
-        {
-          section: "decisions",
-          sources: [{ quote: "Allow “guest”\n checkout." }, { quote: "Checkout" }],
-        },
-        { section: "conflicts" },
-      ]);
-    }).pipe(Effect.provide(fixture.layer));
-  });
-
   it.effect("resumes one whole response once and scopes sibling branches and fan-in", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {
@@ -2025,7 +1898,6 @@ describe("CanvasOrchestrationService", () => {
           version: 1,
         });
         expect(rolledBack.upsertNodes.find(({ id }) => id === diff.id)?.activeDiffVersion).toBe(1);
-        expect(briefSourceText(response)).toBe("First change.");
         expect(fixture.rollbacks[0]).toMatchObject({
           type: "checkpoint.rollback",
           threadId: first.threadId,

@@ -41,13 +41,12 @@ import {
   isCanvasNodeUnreadFailure,
   rewindSeenTimestamp,
 } from "./canvasUnread";
-import { CanvasSidebar, type CanvasSidebarSection } from "./CanvasSidebar";
+import { CanvasSidebar } from "./CanvasSidebar";
 import { CanvasThreadFocusOverlay } from "./CanvasThreadFocusOverlay";
 import { deriveCanvasThreads, type CanvasAttention, type CanvasThread } from "./canvasThreads";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
   bestCanvasHandles,
-  briefMention,
   diffThreadId,
   CARD_WIDTH,
   isCanvasHandleSide,
@@ -400,7 +399,6 @@ function CanvasSurface({
     if (sidebar.isMobile) setMobileSidebarOpen(next);
     else setDesktopSidebarOpen(next);
   });
-  const [sidebarSection, setSidebarSection] = useState<CanvasSidebarSection>("threads");
   const [hoveredThreadId, setHoveredThreadId] = useState<CanvasNodeId>();
   const [selectedThreadId, setSelectedThreadId] = useState<CanvasNodeId>();
   const [mode, setMode] = useState<"select" | "pan">(() =>
@@ -429,7 +427,6 @@ function CanvasSurface({
     (store) => store.stickyModelSelectionByProvider,
   );
   const [targetId, setTargetId] = useState<CanvasNodeId>();
-  const briefOpen = sidebarOpen && sidebarSection === "brief";
   const [committed, setCommitted] = useState<CanvasSnapshot>();
   const [nodeViews, setNodeViews] = useState<ReadonlyMap<string, NodeView>>(() => new Map());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
@@ -443,7 +440,6 @@ function CanvasSurface({
   const [collapsing, setCollapsing] = useState(false);
   const [cancellingRunIds, setCancellingRunIds] = useState<ReadonlySet<RunId>>(() => new Set());
   const snapshot = committed && committed.revision > streamed.revision ? committed : streamed;
-  const briefCount = snapshot.brief?.entries.length ?? 0;
   const { board } = snapshot;
   const boardKey = canvasBoardKey(environmentId, board.id);
   const completedAt = board.lastRunCompletedAt;
@@ -1288,14 +1284,12 @@ function CanvasSurface({
   });
 
   const addCard = useStableCallback(
-    async (kind: "note" | "image" | "file", markdown: string = "", title?: string) => {
+    async (kind: "note" | "image" | "file", markdown: string = "") => {
       if (!canEdit) return;
       const position = centeredCardPosition(viewportCenter(), occupied(), 220);
       const card = makeCanvasNode(board.id, kind, position);
       if (!markdown) setNewEditorId(card.id);
-      const saved = await saveVisibleCard(
-        kind === "note" ? { ...card, markdown, ...(title && { title }) } : card,
-      );
+      const saved = await saveVisibleCard(kind === "note" ? { ...card, markdown } : card);
       if (saved) selectSingleNode(card.id);
     },
   );
@@ -1334,7 +1328,7 @@ function CanvasSurface({
       });
       if (mode) setNewEditorId(prompt.id);
       const changes = { createNodes: [prompt], upsertEdges: edges };
-      const saved = await (mode || briefOpen || !context.length
+      const saved = await (mode || !context.length
         ? saveVisibleCard(prompt, changes)
         : save(changes));
       if (saved && (!context.length || mode === "continue")) {
@@ -1687,8 +1681,6 @@ function CanvasSurface({
 
   const runPrompt = useStableCallback(
     async (promptNodeId: CanvasNodeId, promptText: string, modelSelection: ModelSelection) => {
-      if (briefMention.test(promptText) && !briefCount)
-        return gt`Generate a brief before using @brief.`;
       await promptSaves.current.get(promptNodeId);
       await flushLayout();
       const boxes = occupied();
@@ -2252,12 +2244,6 @@ function CanvasSurface({
   const focusedThread = activeFocusThreadId
     ? threads.find((thread) => thread.id === activeFocusThreadId)
     : undefined;
-  const briefModelLabel = defaultModelSelection
-    ? (modelOptionsByInstance
-        .get(defaultModelSelection.instanceId)
-        ?.find((option) => option.slug === defaultModelSelection.model)?.name ??
-      defaultModelSelection.model)
-    : null;
 
   const fitNodesInVisibleCanvas = useStableCallback(
     async (nodeIds: readonly CanvasNodeId[], duration: number) => {
@@ -2388,24 +2374,6 @@ function CanvasSurface({
     void addPrompt(position);
   });
 
-  const jumpBriefSource = useStableCallback(async (node: CanvasNode, quote: string) => {
-    if (sidebar.isMobile) setMobileSidebarOpen(false);
-    await flow.fitView({ nodes: [{ id: node.id }], maxZoom: 1, padding: 0.25 });
-    const card = surface.current?.querySelector(`[data-id="${CSS.escape(node.id)}"]`);
-    const block = Array.from(card?.querySelectorAll<HTMLElement>("[data-brief-block]") ?? []).find(
-      (element) =>
-        node.parsedBlocks?.some(
-          (block) => block.blockId === element.dataset.briefBlock && block.markdown.includes(quote),
-        ) || element.textContent?.includes(quote),
-    );
-    const target = block ?? card;
-    if (block) block.scrollIntoView({ block: "center", inline: "nearest" });
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      target?.animate([{ backgroundColor: "var(--accent)" }, { backgroundColor: "transparent" }], {
-        duration: 950,
-      });
-  });
-
   const collapseButton = showCollapse && (
     <Button
       size="sm"
@@ -2513,7 +2481,6 @@ function CanvasSurface({
         runPrompt,
         cancelRun,
         steerRun,
-        briefCount,
         panelTargetId:
           panel && panel.kind !== "file" && panel.kind !== "workspaceFile"
             ? panelDraft?.id
@@ -2831,21 +2798,13 @@ function CanvasSurface({
             onTogglePin={togglePin}
             looseCards={looseCards}
             open={sidebarOpen}
-            section={sidebarSection}
             selectedThreadId={selectedThreadId}
             selectedNodeIds={selectedCanvasNodeIds}
             canEdit={canEdit}
             canRename={actions.canRename}
             canRemove={actions.canRemove}
-            briefCount={briefCount}
-            defaultModel={defaultModelSelection}
-            modelLabel={briefModelLabel}
             electron={isElectron}
             onOpenChange={setSidebarOpen}
-            onSectionChange={(nextSection) => {
-              setSidebarSection(nextSection);
-              if (!sidebarOpen) setSidebarOpen(true);
-            }}
             onRename={actions.rename}
             onRenameThread={async (thread, title) => {
               const anchor = nodesById.get(thread.anchorNodeId);
@@ -2861,12 +2820,6 @@ function CanvasSurface({
             onHoverThread={setHoveredThreadId}
             onSelectThread={focusThread}
             onFocusCard={focusCard}
-            onRemoveBriefEntry={(removeBriefEntryId) => save({ removeBriefEntryId })}
-            onCreateBriefNote={(markdown, title) => {
-              if (sidebar.isMobile) setMobileSidebarOpen(false);
-              void addCard("note", markdown, title);
-            }}
-            onJumpBriefSource={jumpBriefSource}
           />
           <div
             className={cn(

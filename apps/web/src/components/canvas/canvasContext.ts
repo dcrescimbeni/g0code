@@ -35,7 +35,6 @@ export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
 export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 
 export const CanvasContext = createContext<{
-  briefCount: number;
   panelTargetId: CanvasNodeId | undefined;
   unreadNodeIds: ReadonlySet<CanvasNodeId>;
   markCardRead: (id: CanvasNodeId) => void;

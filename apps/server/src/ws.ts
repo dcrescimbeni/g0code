@@ -3627,7 +3627,6 @@ const layerWsRpc = (
           [WS_METHODS.canvasRename]: canvas.rename,
           [WS_METHODS.canvasDelete]: canvas.remove,
           [WS_METHODS.canvasSaveGraph]: canvas.saveGraph,
-          [WS_METHODS.canvasUpdateBrief]: canvas.updateBrief,
           [WS_METHODS.canvasRunPrompt]: canvas.runPrompt,
           [WS_METHODS.canvasCancelRun]: canvas.cancelRun,
           [WS_METHODS.canvasSteerRun]: canvas.steerRun,

@@ -5,7 +5,6 @@ import type {
   CanvasNodeId,
   CanvasSnapshot,
   EnvironmentId,
-  ModelSelection,
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
@@ -19,7 +18,6 @@ import {
   RotateCcwIcon,
   FileDiffIcon,
   FileIcon,
-  FileTextIcon,
   ImageIcon,
   LayersIcon,
   LayoutGridIcon,
@@ -57,7 +55,6 @@ import { cn } from "~/lib/utils";
 import { canvasEnvironment } from "~/state/canvas";
 
 import { CanvasPinButton, type TogglePin } from "./CanvasPinButton";
-import { CanvasBriefPanel } from "./CanvasBriefPanel";
 import {
   canvasNodeLabel,
   type CanvasAttention,
@@ -65,8 +62,6 @@ import {
   type CanvasThreadItem,
 } from "./canvasThreads";
 import { useCreateCanvas } from "./useCreateCanvas";
-
-export type CanvasSidebarSection = "threads" | "brief";
 
 function CardKindIcon({ kind }: { kind: CanvasNode["kind"] }) {
   const className = "size-3.5 shrink-0 text-muted-foreground";
@@ -287,18 +282,13 @@ export function CanvasSidebar({
   unreadFailedNodeIds,
   onMarkAllRead,
   open,
-  section,
   selectedThreadId,
   selectedNodeIds,
   canEdit,
   canRename,
   canRemove,
-  briefCount,
-  defaultModel,
-  modelLabel,
   electron,
   onOpenChange,
-  onSectionChange,
   onRename,
   onRenameThread,
   onRemove,
@@ -307,9 +297,6 @@ export function CanvasSidebar({
   onSelectThread,
   onTogglePin,
   onFocusCard,
-  onRemoveBriefEntry,
-  onCreateBriefNote,
-  onJumpBriefSource,
 }: {
   environmentId: EnvironmentId;
   board: CanvasBoard;
@@ -327,18 +314,13 @@ export function CanvasSidebar({
   attentionByNodeId: ReadonlyMap<CanvasNodeId, CanvasAttention>;
   looseCards: readonly CanvasNode[];
   open: boolean;
-  section: CanvasSidebarSection;
   selectedThreadId: CanvasNodeId | undefined;
   selectedNodeIds: ReadonlySet<CanvasNodeId>;
   canEdit: boolean;
   canRename: boolean;
   canRemove: boolean;
-  briefCount: number;
-  defaultModel: ModelSelection | null;
-  modelLabel: string | null;
   electron: boolean;
   onOpenChange: (open: boolean) => void;
-  onSectionChange: (section: CanvasSidebarSection) => void;
   onRenameThread: (thread: CanvasThread, title: string) => Promise<boolean>;
   onRename: (title: string) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
@@ -346,9 +328,6 @@ export function CanvasSidebar({
   onHoverThread: (threadId: CanvasNodeId | undefined) => void;
   onSelectThread: (thread: CanvasThread) => void;
   onFocusCard: (cardId: CanvasNodeId, hostCardId?: CanvasNodeId) => void;
-  onRemoveBriefEntry: (entryId: string) => Promise<boolean>;
-  onCreateBriefNote: (markdown: string, title?: string) => void;
-  onJumpBriefSource: (node: CanvasNode, quote: string) => void;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -875,7 +854,7 @@ export function CanvasSidebar({
       data-canvas-sidebar="expanded"
       aria-label={gt`Canvas navigation`}
       className={cn(
-        "pointer-events-auto absolute bottom-3 left-3 z-20 flex w-[min(19.5rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-md",
+        "pointer-events-auto absolute bottom-3 left-3 z-20 flex w-[min(17.5rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-md",
         topOffsetClass,
       )}
     >
@@ -904,6 +883,21 @@ export function CanvasSidebar({
         {renderTitleMenu(false)}
 
         <SharedTooltipTrigger
+          label={gt`Settings`}
+          side="bottom"
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost-muted"
+              aria-label={gt`Settings`}
+              render={<Link to="/settings" />}
+            />
+          }
+        >
+          <SettingsIcon />
+        </SharedTooltipTrigger>
+
+        <SharedTooltipTrigger
           label={gt`Collapse sidebar`}
           side="bottom"
           render={
@@ -919,257 +913,162 @@ export function CanvasSidebar({
         </SharedTooltipTrigger>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <nav
-          aria-label={gt`Canvas sections`}
-          className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-border py-2"
-        >
-          <button
-            type="button"
-            aria-pressed={section === "threads"}
-            onClick={() => onSectionChange("threads")}
-            className={cn(
-              "relative flex w-10 flex-col items-center gap-0.5 rounded-lg py-1.5 text-3xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              section === "threads"
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-            )}
-          >
-            <MessageSquareIcon className="size-4" aria-hidden />
-            <span className="truncate">
-              <T>Threads</T>
-            </span>
-            {(runningThreadCount > 0 || unreadThreadCount > 0) && (
-              <span
-                className={cn(
-                  "absolute top-0.5 right-0.5 flex min-w-3.5 items-center justify-center rounded-full px-1 text-3xs leading-3.5 font-semibold tabular-nums",
-                  attentionByNodeId.size
-                    ? "bg-warning/20 text-warning-foreground"
-                    : runningThreadCount
-                      ? "bg-info text-info-foreground"
-                      : "bg-success text-success-foreground",
-                )}
-              >
-                {attentionByNodeId.size || runningThreadCount || unreadThreadCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={section === "brief"}
-            onClick={() => onSectionChange("brief")}
-            className={cn(
-              "relative flex w-10 flex-col items-center gap-0.5 rounded-lg py-1.5 text-3xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              section === "brief"
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-            )}
-          >
-            <FileTextIcon className="size-4" aria-hidden />
-            <span className="truncate">
-              <T>Brief</T>
-            </span>
-            {briefCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-muted px-1 text-3xs leading-3.5 font-medium text-muted-foreground tabular-nums">
-                {briefCount}
-              </span>
-            )}
-          </button>
-
-          <div className="mt-auto flex flex-col items-center gap-1 pt-2">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-center gap-1.5 px-2.5 pt-2.5 pb-1.5">
+          <h2 className="text-xs font-semibold text-foreground">
+            <T>Threads</T>
+          </h2>
+          <span className="text-xs text-muted-foreground tabular-nums">{threads.length}</span>
+          <div className="ml-auto flex items-center gap-1">
             <SharedTooltipTrigger
-              label={gt`Settings`}
-              side="right"
+              label={gt`Filter threads`}
+              side="bottom"
               render={
                 <Button
-                  size="icon-sm"
-                  variant="ghost-muted"
-                  aria-label={gt`Settings`}
-                  render={<Link to="/settings" />}
+                  size="icon-xs"
+                  variant={searchOpen || query ? "secondary" : "ghost-muted"}
+                  aria-label={gt`Filter threads`}
+                  aria-pressed={searchOpen}
+                  onClick={() => {
+                    if (searchOpen) {
+                      setSearchOpen(false);
+                      setQuery("");
+                    } else {
+                      setSearchOpen(true);
+                    }
+                  }}
                 />
               }
             >
-              <SettingsIcon />
+              {searchOpen ? <XIcon /> : <SearchIcon />}
             </SharedTooltipTrigger>
+            <Button size="xs" variant="outline" disabled={!canEdit} onClick={onCreateThread}>
+              <PlusIcon />
+              <T>New</T>
+            </Button>
           </div>
-        </nav>
+        </div>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {section === "brief" ? (
-            <CanvasBriefPanel
-              embedded
-              open
-              snapshot={snapshot}
-              environmentId={environmentId}
-              model={defaultModel}
-              canEdit={canEdit}
-              modelLabel={modelLabel}
-              onRemove={onRemoveBriefEntry}
-              onCreateNote={onCreateBriefNote}
-              onClose={() => onSectionChange("threads")}
-              onJump={onJumpBriefSource}
-            />
-          ) : (
-            <>
-              <div className="flex shrink-0 items-center gap-1.5 px-2.5 pt-2.5 pb-1.5">
-                <h2 className="text-xs font-semibold text-foreground">
-                  <T>Threads</T>
-                </h2>
-                <span className="text-xs text-muted-foreground tabular-nums">{threads.length}</span>
-                <div className="ml-auto flex items-center gap-1">
-                  <SharedTooltipTrigger
-                    label={gt`Filter threads`}
-                    side="bottom"
-                    render={
-                      <Button
-                        size="icon-xs"
-                        variant={searchOpen || query ? "secondary" : "ghost-muted"}
-                        aria-label={gt`Filter threads`}
-                        aria-pressed={searchOpen}
-                        onClick={() => {
-                          if (searchOpen) {
-                            setSearchOpen(false);
-                            setQuery("");
-                          } else {
-                            setSearchOpen(true);
-                          }
-                        }}
-                      />
-                    }
+        {(searchOpen || showFilters) && (
+          <div className="shrink-0 space-y-1.5 border-b border-border/70 px-2.5 pb-2">
+            {searchOpen && (
+              <Input
+                size="compact"
+                autoFocus
+                aria-label={gt`Filter threads`}
+                placeholder={gt`Filter threads…`}
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.stopPropagation();
+                    setQuery("");
+                    setSearchOpen(false);
+                  }
+                }}
+              />
+            )}
+            {showFilters && (
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  aria-pressed={filter === "all"}
+                  onClick={() => setFilter("all")}
+                  className={cn(
+                    "rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
+                    filter === "all"
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  )}
+                >
+                  <T>All</T>
+                </button>
+                {(runningThreadCount > 0 || filter === "running") && (
+                  <button
+                    type="button"
+                    aria-pressed={filter === "running"}
+                    onClick={() => setFilter("running")}
+                    className={cn(
+                      "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
+                      filter === "running"
+                        ? "bg-info/15 text-info-foreground"
+                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    )}
                   >
-                    {searchOpen ? <XIcon /> : <SearchIcon />}
-                  </SharedTooltipTrigger>
-                  <Button size="xs" variant="outline" disabled={!canEdit} onClick={onCreateThread}>
-                    <PlusIcon />
-                    <T>New</T>
+                    <span className="inline-flex shrink-0 text-info" aria-hidden="true">
+                      <Spinner size="xs" aria-hidden="true" role="presentation" />
+                    </span>
+                    <T>Running</T>
+                    <span className="tabular-nums">{runningThreadCount}</span>
+                  </button>
+                )}
+                {(unreadThreadCount > 0 || filter === "unread") && (
+                  <button
+                    type="button"
+                    aria-pressed={filter === "unread"}
+                    onClick={() => setFilter("unread")}
+                    className={cn(
+                      "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
+                      filter === "unread"
+                        ? "bg-success/15 text-success-foreground"
+                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    )}
+                  >
+                    <CanvasActivityDot tone="success" />
+                    <T>Unread</T>
+                    <span className="tabular-nums">{unreadThreadCount}</span>
+                  </button>
+                )}
+                {unreadNodeIds.size > 0 && (
+                  <Button size="xs" variant="ghost-muted" onClick={onMarkAllRead}>
+                    <T>Mark all read</T>
                   </Button>
-                </div>
+                )}
               </div>
+            )}
+          </div>
+        )}
 
-              {(searchOpen || showFilters) && (
-                <div className="shrink-0 space-y-1.5 border-b border-border/70 px-2.5 pb-2">
-                  {searchOpen && (
-                    <Input
-                      size="compact"
-                      autoFocus
-                      aria-label={gt`Filter threads`}
-                      placeholder={gt`Filter threads…`}
-                      value={query}
-                      onChange={(event) => setQuery(event.currentTarget.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          event.stopPropagation();
-                          setQuery("");
-                          setSearchOpen(false);
-                        }
-                      }}
-                    />
-                  )}
-                  {showFilters && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      <button
-                        type="button"
-                        aria-pressed={filter === "all"}
-                        onClick={() => setFilter("all")}
-                        className={cn(
-                          "rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                          filter === "all"
-                            ? "bg-accent text-accent-foreground"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                        )}
-                      >
-                        <T>All</T>
-                      </button>
-                      {(runningThreadCount > 0 || filter === "running") && (
-                        <button
-                          type="button"
-                          aria-pressed={filter === "running"}
-                          onClick={() => setFilter("running")}
-                          className={cn(
-                            "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                            filter === "running"
-                              ? "bg-info/15 text-info-foreground"
-                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                          )}
-                        >
-                          <span className="inline-flex shrink-0 text-info" aria-hidden="true">
-                            <Spinner size="xs" aria-hidden="true" role="presentation" />
-                          </span>
-                          <T>Running</T>
-                          <span className="tabular-nums">{runningThreadCount}</span>
-                        </button>
-                      )}
-                      {(unreadThreadCount > 0 || filter === "unread") && (
-                        <button
-                          type="button"
-                          aria-pressed={filter === "unread"}
-                          onClick={() => setFilter("unread")}
-                          className={cn(
-                            "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                            filter === "unread"
-                              ? "bg-success/15 text-success-foreground"
-                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                          )}
-                        >
-                          <CanvasActivityDot tone="success" />
-                          <T>Unread</T>
-                          <span className="tabular-nums">{unreadThreadCount}</span>
-                        </button>
-                      )}
-                      {unreadNodeIds.size > 0 && (
-                        <Button size="xs" variant="ghost-muted" onClick={onMarkAllRead}>
-                          <T>Mark all read</T>
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div
-                className="min-h-0 flex-1 overflow-y-auto px-1.5 py-2"
-                onMouseLeave={() => onHoverThread(undefined)}
-              >
-                {renderCardSection(visiblePins, true)}
-                {visibleThreads.length === 0 ? (
-                  visibleSettled.length ? null : (
-                    <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                      {threads.length === 0 ? (
-                        <T>Add a prompt to start a thread.</T>
-                      ) : (
-                        <T>No matching threads.</T>
-                      )}
-                    </p>
-                  )
+        <div
+          className="min-h-0 flex-1 overflow-y-auto px-1.5 py-2"
+          onMouseLeave={() => onHoverThread(undefined)}
+        >
+          {renderCardSection(visiblePins, true)}
+          {visibleThreads.length === 0 ? (
+            visibleSettled.length ? null : (
+              <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+                {threads.length === 0 ? (
+                  <T>Add a prompt to start a thread.</T>
                 ) : (
-                  renderThreads(visibleThreads)
+                  <T>No matching threads.</T>
                 )}
+              </p>
+            )
+          ) : (
+            renderThreads(visibleThreads)
+          )}
 
-                {renderCardSection(visibleLooseCards, false)}
-                {visibleSettled.length > 0 && (
-                  <div className="mt-3 border-t border-border/70 pt-2">
-                    <button
-                      type="button"
-                      aria-expanded={showSettled}
-                      onClick={() => setSettledOpen(!showSettled)}
-                      className="flex w-full items-center gap-1 rounded px-1.5 py-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
-                    >
-                      {showSettled ? (
-                        <ChevronDownIcon className="size-3" aria-hidden />
-                      ) : (
-                        <ChevronRightIcon className="size-3" aria-hidden />
-                      )}
-                      <span className="flex-1 text-left">
-                        <T>Settled</T>
-                      </span>
-                      <span className="tabular-nums">{visibleSettled.length}</span>
-                    </button>
-                    {showSettled && renderThreads(visibleSettled)}
-                  </div>
+          {renderCardSection(visibleLooseCards, false)}
+          {visibleSettled.length > 0 && (
+            <div className="mt-3 border-t border-border/70 pt-2">
+              <button
+                type="button"
+                aria-expanded={showSettled}
+                onClick={() => setSettledOpen(!showSettled)}
+                className="flex w-full items-center gap-1 rounded px-1.5 py-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
+              >
+                {showSettled ? (
+                  <ChevronDownIcon className="size-3" aria-hidden />
+                ) : (
+                  <ChevronRightIcon className="size-3" aria-hidden />
                 )}
-              </div>
-            </>
+                <span className="flex-1 text-left">
+                  <T>Settled</T>
+                </span>
+                <span className="tabular-nums">{visibleSettled.length}</span>
+              </button>
+              {showSettled && renderThreads(visibleSettled)}
+            </div>
           )}
         </div>
       </div>

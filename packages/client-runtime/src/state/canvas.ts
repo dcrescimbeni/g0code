@@ -73,7 +73,6 @@ export function applyCanvasDelta(
   }
   return {
     ...snapshot,
-    ...(delta.brief && { brief: delta.brief }),
     board: delta.board,
     revision: delta.revision,
     nodes,
@@ -156,10 +155,6 @@ export function createCanvasEnvironmentAtoms<R, E>(
     saveGraph: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:save-graph",
       tag: WS_METHODS.canvasSaveGraph,
-    }),
-    updateBrief: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:canvas:update-brief",
-      tag: WS_METHODS.canvasUpdateBrief,
     }),
     runPrompt: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:run-prompt",

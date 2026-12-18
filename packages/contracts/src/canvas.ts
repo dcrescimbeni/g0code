@@ -277,37 +277,7 @@ export const CanvasBoard = Schema.Struct({
 });
 export type CanvasBoard = typeof CanvasBoard.Type;
 
-export const CanvasBriefSection = Schema.Literals(["conflicts", "decisions", "open"]);
-export const CanvasBriefEntry = Schema.Struct({
-  id: TrimmedNonEmptyString,
-  section: CanvasBriefSection,
-  text: TrimmedNonEmptyString,
-  sources: Schema.Array(Schema.Struct({ nodeId: CanvasNodeId, quote: Schema.String })),
-});
-export type CanvasBriefEntry = typeof CanvasBriefEntry.Type;
-export const CanvasBrief = Schema.Struct({
-  entries: Schema.Array(CanvasBriefEntry),
-  updatedAt: Schema.String,
-});
-export type CanvasBrief = typeof CanvasBrief.Type;
-export const CanvasBriefOutput = Schema.Struct({
-  entries: Schema.Array(
-    Schema.Struct({
-      section: CanvasBriefSection,
-      text: Schema.String,
-      sources: Schema.Array(Schema.Struct({ source: Schema.Int, quote: Schema.String })),
-    }),
-  ),
-});
-export type CanvasBriefOutput = typeof CanvasBriefOutput.Type;
-export const CanvasUpdateBriefInput = Schema.Struct({
-  canvasId: CanvasId,
-  modelSelection: ModelSelection,
-});
-export type CanvasUpdateBriefInput = typeof CanvasUpdateBriefInput.Type;
-
 export const CanvasSnapshot = Schema.Struct({
-  brief: Schema.optionalKey(CanvasBrief),
   board: CanvasBoard,
   nodes: Schema.Array(CanvasNode),
   edges: Schema.Array(CanvasEdge),
@@ -316,7 +286,6 @@ export const CanvasSnapshot = Schema.Struct({
 export type CanvasSnapshot = typeof CanvasSnapshot.Type;
 
 export const CanvasDelta = Schema.Struct({
-  brief: Schema.optionalKey(CanvasBrief),
   board: CanvasBoard,
   revision: Schema.Int,
   upsertNodes: Schema.Array(CanvasNode),
@@ -606,7 +575,6 @@ export const CanvasSaveGraphInput = Schema.Struct({
   settle: Schema.optionalKey(
     Schema.Struct({ nodeIds: Schema.Array(CanvasNodeId), settled: Schema.Boolean }),
   ),
-  removeBriefEntryId: Schema.optionalKey(TrimmedNonEmptyString),
   canvasId: CanvasId,
   viewport: Schema.optionalKey(CanvasViewport),
   defaultModelSelection: Schema.optionalKey(ModelSelection),

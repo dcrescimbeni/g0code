@@ -384,19 +384,7 @@ const ComposerMentionExtension = Node.create({
     return ["span", { "data-composer-mention": "", ...HTMLAttributes }];
   },
   addNodeView() {
-    const renderFile = ReactNodeViewRenderer(ComposerMentionNodeView);
-    return (props) => {
-      if (
-        props.view.dom.hasAttribute("data-canvas-prompt") &&
-        props.node.attrs.source === "@brief"
-      ) {
-        const dom = props.view.dom.ownerDocument.createElement("span");
-        dom.className = "rounded bg-accent px-1 font-medium text-accent-foreground";
-        dom.textContent = props.node.attrs.source;
-        return { dom };
-      }
-      return renderFile(props);
-    };
+    return ReactNodeViewRenderer(ComposerMentionNodeView);
   },
 });
 
@@ -1518,7 +1506,6 @@ function ComposerPromptEditorTiptapInner(
       "composer-tiptap -m-1 block max-h-52 min-h-[round(up,calc(2lh+--spacing(2)),1px)] overflow-y-auto p-1 whitespace-pre-wrap wrap-break-word bg-transparent leading-relaxed text-foreground focus:outline-none data-idle-caret:[caret-animation:manual]",
       className,
     ),
-    ...(draftKey.startsWith("canvas:") && { "data-canvas-prompt": "true" }),
     "data-testid": "composer-editor",
     "data-composer-rich-text": richText ? "true" : "false",
     role: "textbox",

@@ -138,6 +138,7 @@ describe("V2 preview upgrade", () => {
         [157, "CanvasDefaultModelSelection"],
         [158, "CanvasBrief"],
         [159, "CanvasDropMarkdownSpan"],
+        [160, "CanvasDropBrief"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);

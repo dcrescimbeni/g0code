@@ -15,7 +15,6 @@ import {
   CanvasRenameInput,
   CanvasRollbackDiffInput,
   CanvasRpcError,
-  CanvasUpdateBriefInput,
   CanvasCancelRunInput,
   CanvasCancelRunResult,
   CanvasSteerRunInput,
@@ -737,7 +736,6 @@ export const WS_METHODS = {
   canvasRename: "canvas.rename",
   canvasDelete: "canvas.delete",
   canvasSaveGraph: "canvas.v2.editGraph",
-  canvasUpdateBrief: "canvas.v2.updateBrief",
   canvasRunPrompt: "canvas.v2.runPrompt",
   canvasCancelRun: "canvas.v2.cancelRun",
   canvasSteerRun: "canvas.v2.steerRun",
@@ -2856,12 +2854,6 @@ const WsCanvasSaveGraphRpc = Rpc.make(WS_METHODS.canvasSaveGraph, {
   error: CanvasRpcError,
 });
 
-const WsCanvasUpdateBriefRpc = Rpc.make(WS_METHODS.canvasUpdateBrief, {
-  payload: CanvasUpdateBriefInput,
-  success: CanvasDelta,
-  error: CanvasRpcError,
-});
-
 const WsCanvasRunPromptRpc = Rpc.make(WS_METHODS.canvasRunPrompt, {
   payload: CanvasRunPromptInput,
   success: CanvasRunPromptResult,
@@ -2909,7 +2901,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsCanvasRenameRpc,
   WsCanvasDeleteRpc,
   WsCanvasSaveGraphRpc,
-  WsCanvasUpdateBriefRpc,
   WsCanvasRunPromptRpc,
   WsCanvasCancelRunRpc,
   WsCanvasSteerRunRpc,

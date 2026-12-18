@@ -24,7 +24,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.canvasRename]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasSaveGraph]: AuthOrchestrationOperateScope,
-  [WS_METHODS.canvasUpdateBrief]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasRunPrompt]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasCancelRun]: AuthOrchestrationOperateScope,
   [WS_METHODS.canvasSteerRun]: AuthOrchestrationOperateScope,

@@ -2813,7 +2813,6 @@
   ],
   "2053d7c11214c657": "Continue here",
   "205aebd39280171b": "Lineage",
-  "205b14582f4ddf74": "Open questions",
   "205c479a0a5fb8d6": [
     [
       "count",
@@ -3040,7 +3039,6 @@
     ]
   ],
   "235efc13ab0959f1": ["Open ", ["kind"], " ", ["label"], ": ", ["title"]],
-  "235fa4df077fdbc4": "Conflicting decisions",
   "23604cafef636979": ["Most accurate in ", ["language"]],
   "2369e92930d2d529": "Edit from here?",
   "236a3358c0e50ed0": "General",
@@ -3832,7 +3830,6 @@
   "2c7c50c2fa083703": "Delete old rotated logs",
   "2c7dd1701c1e4878": "The provider recorded file content without a diff.",
   "2c88228dcf68136f": "Click a choice, or press Esc and pick with a number.",
-  "2c8e5a3b1921298c": "Copy brief",
   "2c9f15303f6643dd": "Provider",
   "2ca15ba9ec14d00b": "Copy trace ID",
   "2ca22ce96f00d9a1": [["count"], "h ago"],
@@ -5560,8 +5557,6 @@
   "3d7f0127e2fee356": "Saving…",
   "3d8d39f959fa89d0": "Activating installation",
   "3d8f1885a3a44cc6": "Folders can only be referenced on a server running on this computer",
-  "3d94675690152724": "Source deleted",
-  "bb84fc1367af2a2e": "Source settled",
   "3d972ff4e82a7a4a": "Desktop secure storage is unavailable in this system context.",
   "3d9761e81798fcd8": "Resume",
   "3d9a2f6b9c114039": "Providers",
@@ -7079,7 +7074,6 @@
   "4bf3d831ca39ec14": "Hardware",
   "4bf700ad94c0c486": "I've added the shortcut",
   "4bf9327818b58241": "Stop",
-  "4bf951618a16ecf2": "All brief entries and quotes",
   "4bfa5e884d46125d": "eyes",
   "4bfcc5874edbfbc4": "Load balancing",
   "4c021f76b1e2d51b": [
@@ -7593,7 +7587,6 @@
   "514428a5026a2e75": "Ask the owner for a new link. Each link works in one browser.",
   "5145e5f0cbd6a98b": "This checkout is no longer available in the selected project and environment.",
   "5148c9a30e4a5260": "Publishing...",
-  "514cbb681e27d56c": "Canvas sections",
   "515276a96c03e6f4": [
     "This environment is managed by ",
     ["organization"],
@@ -8920,7 +8913,6 @@
   ],
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "60fca2b4bb787f12": ["Pull ", ["count"], " slices into Prompt"],
-  "60fd72fa174a58f1": "Add a note or prompt to generate a brief.",
   "61012ca3fada17ac": "The T3 Code GNOME extension lets you capture other windows and bring them into your draft. Sign out once after installing.",
   "610a9e5faa8b697b": [
     [
@@ -9957,7 +9949,6 @@
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
   "6b2748dff14da0f2": "Provider instance added",
   "6b283ade3bc91978": "Checks passing",
-  "6b33f30b973a1f5f": "@brief · All entries and quotes",
   "6b3d4217064fa954": ["Daily at ", ["time"]],
   "6b3d4937bd201f1a": "No environment connected",
   "6b3e8bc1f3ded083": "Message",
@@ -10628,7 +10619,6 @@
   "72459557623bb3a4": "Reset font smoothing to default",
   "724c25945d4c04d5": ["The configured ", ["name"], " binary is unavailable."],
   "724d858915fac684": "Review",
-  "725b008e3c11b101": "Source collapsed",
   "725e0b814b03df29": "Simulator input is unavailable",
   "72676bb6ee0259c2": "State",
   "726870412367ce8a": "The environment is saved in this browser.",
@@ -11043,7 +11033,6 @@
   "766eecc1c2a407e8": "Unlink a pull request",
   "76711c22a3f59fcb": "Clipboard API is unavailable while copying error-report.",
   "7675677d0e0f3d4d": "This thread is no longer available",
-  "76761b7ac7ebd970": "Decisions",
   "767a05d136c8f38e": ["Toggle terminal drawer (", ["shortcut"], ")"],
   "7680872380257a67": "Wrap lines",
   "76818662686601b1": "Pasted text is too large to attach",
@@ -11336,7 +11325,6 @@
     ["gtLogin"],
     " for each Forgejo or Gitea server."
   ],
-  "795f6b613f378165": "Remove",
   "796008d45d7ae861": "The host refused the review. Your draft is still here to try again.",
   "7961921fa0027283": "The SSH environment did not issue a pairing credential.",
   "7966c09e415a4f70": "Model Picker: Toggle",
@@ -12018,7 +12006,6 @@
       }
     ]
   ],
-  "801b5186d0b272c7": "Generate brief",
   "801cd3f59a6edbbd": "Fix",
   "802c2f17566cc3ae": "Retry transcription",
   "8035e62c81c88803": "Quick steps",
@@ -12636,7 +12623,6 @@
   "87cd79254ab0a7e9": "Inspect processes, resource use, and logs on one environment at a time.",
   "87cdf1594c1d940e": "Searching…",
   "87d0ae0723ba75d1": "This is everything that leaves your machine. Nothing is sent unless you press Send.",
-  "87d0b7005cf0bc62": "Brief",
   "87d58280a7c49e0e": "Provider health interval in seconds",
   "87d593f7d18f1d57": "This is not a readable ZIP archive.",
   "87d9fff2bd603dde": "Command",
@@ -12974,7 +12960,6 @@
       }
     ]
   ],
-  "8b34ad9c27a7baa7": "Summarize decisions, conflicts and open questions from this canvas.",
   "8b3cdd5bc557db66": "Logging out",
   "8b479a8cc85ec5d8": "Search threads",
   "8b47a54db7cec7b7": ["Usage access for ", ["provider"]],
@@ -14363,7 +14348,6 @@
   "9bae66086b8f8021": "confused",
   "9bb84864bf7631b3": ["Collapse ", ["path"]],
   "9bb9879a90bfb76d": "Recent requests to this task's webhook URL.",
-  "9bbae0d99cccee99": "Update brief",
   "9bbc5272ef9e9c14": "Confirm thread unpinning",
   "9bbecec926c3b695": "Retry",
   "9bc76e2b0ed0d8cf": "Site template",
@@ -14657,7 +14641,6 @@
   "9e415f0ae5ad30e1": "Provider update interrupted",
   "9e5076c1053ab874": "Clear",
   "9e5b039959e38eb3": "With an API token instead of an access token.",
-  "9e60578040910729": "Create note",
   "9e62c26a8d0c4593": "Auto-merge (squash and merge)",
   "9e63ae73ea8df3f1": "Pairing link scopes",
   "9e63c7a3ca9ae59d": [
@@ -16658,7 +16641,6 @@
   "b2278352631abb42": "Changes requested",
   "b22c54cd7393ef33": "Could not upload images",
   "b2343e2cb2022cae": "Failing",
-  "b2357703b8bcd418": [["count"], " sources"],
   "b248f0d328e78d43": "Loading archived threads",
   "b249c84b9e937927": "Could not finish sign-in on this computer. Try again.",
   "b24eb03e35d6ddef": [
@@ -17557,7 +17539,6 @@
       }
     ]
   ],
-  "bc2645dc8426b93d": "Check the canvas model and try again. Your brief is unchanged.",
   "bc2c491bd598d957": "Submodules",
   "bc2de252931791fe": "Composer: Send and Go to Next Thread",
   "bc305367f8565619": [
@@ -18046,7 +18027,6 @@
       "t": "p"
     }
   },
-  "c19a4e48ffad3daf": "Go to source",
   "c19d0973a245b148": "Save screenshot",
   "c19f375703739cc3": "Check that its environment is connected and up to date, then try again.",
   "c1a07f59c7c5db2e": "Retry or remove failed uploads before saving.",
@@ -18190,7 +18170,6 @@
   "c434c1207160aeb8": "Reveal in Finder",
   "c43633124300955f": [["size"], " MB download."],
   "c437138069a08cb9": "This image is too large or has no usable dimensions. Try saving it instead.",
-  "c440e6ebdf225359": "1 source",
   "c44384bc2871dca0": "Reject requests without a valid HMAC-SHA256 signature of the body.",
   "c4477849dc0359c1": "Inherited from environment",
   "c44f94c59e5d5430": [
@@ -19258,7 +19237,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "ce5c81a41b72193a": "New task",
   "ce5ca2a15e248983": "Recent Threads: Previous",
-  "ce5e4e2a93edc36d": "Could not update brief",
   "ce6972cd8f367f64": ["Could not send ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Let the Device panel lease simulators and emulators from your own",
@@ -20030,7 +20008,6 @@
   "d5e3da8fe4351191": "Failed to copy folder path to the clipboard.",
   "d5e49858274cf431": ["Searching for ", ["label"]],
   "d5e5bfb6d22434ec": "Device host not saved everywhere",
-  "d5f1d5c4a1a61e7f": "@brief is empty",
   "d5f1d840bc1cacf6": "More labels exist than are listed here.",
   "d5f214a66343da58": "Retry connection",
   "d5f8adfb2413e4cc": [
@@ -20392,7 +20369,6 @@
   "d93c0db04f4c8e46": "Edit automation",
   "d94081fe7365f85b": "Could not add the machine:",
   "d940d01c67aba38b": "Overall",
-  "d9429b30b03faecb": "Close brief",
   "d94420806147a40b": "repository pr pull request merge request change request description structure",
   "d9496b9763a7f3b3": "Adding the machine timed out.",
   "d949cf8ebcd646f0": "Unable to open PDF.",
@@ -20464,7 +20440,6 @@
   "d9d94f6262580527": [["actionRequired"], " of ", ["total"], " awaiting action"],
   "d9d985895fec59a3": "Your Claude settings turn auto mode off.",
   "d9da39b1e9b26f71": "Category",
-  "d9dd0d73f2207b96": "Canvas brief",
   "d9f3b43b0caae8f3": "Could not reach the server",
   "d9f4dc4452ea2a59": "Clipboard copy is unavailable here. Manually copy this code into another client.",
   "d9f5bf8eeef91a04": [
@@ -20845,7 +20820,6 @@
     " options"
   ],
   "dec43e2a35a7a286": "Review guide model",
-  "ded20043038ee34e": "Generate a brief before using @brief.",
   "ded43a280aed9f20": "Open thread",
   "ded875ce84c22d60": "Token",
   "dee7577532a78229": "Change account",
@@ -21060,7 +21034,6 @@
   "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
   "e1670cb909e66935": ["Created ", ["name"]],
   "e1672565cc9545a3": "Loading tool call diff...",
-  "e1697193070552d5": "Use @brief in a prompt to include this brief.",
   "e16c2dd39013fc32": "Default",
   "e16e6c3287976323": "No failed spans found.",
   "e16e8202786b7d0a": "Unmute tab",
@@ -21220,7 +21193,6 @@
   "e2c568e32501dd8e": "Saved and running",
   "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
   "e2d530b6975f1016": "Dismiss provider update notice",
-  "e2db01cec7ce378d": "Brief",
   "e2dd1df33d37f171": "ChatGPT usage limit reached",
   "e2e660429c930759": "Copy for chat apps",
   "e2e8254c030c566c": "Hidden from agent",
@@ -23054,7 +23026,6 @@
     ["host"],
     ", or pair this device again."
   ],
-  "f6bc59e606c0e3c1": "No model selected",
   "f6bc8f8c0e17ca35": "The microphone disconnected.",
   "f6c27c57a1184b52": "Guest link",
   "f6c8a58623c3a00c": ["Could not run cleanup on ", ["label"]],

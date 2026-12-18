@@ -317,7 +317,6 @@ function createTextGeneration(
       Effect.succeed({
         title: "Update workflow",
       }),
-    generateCanvasBrief: () => Effect.succeed({ entries: [] }),
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
@@ -369,7 +368,6 @@ function createTextGeneration(
             }),
         ),
       ),
-    generateCanvasBrief: (input) => implementation.generateCanvasBrief(input),
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),

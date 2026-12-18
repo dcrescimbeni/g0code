@@ -164,7 +164,6 @@ function CanvasCommandMenuPortal({
 }
 
 export function CanvasPromptComposer({
-  briefCount,
   nodeId,
   environmentId,
   cwd,
@@ -188,7 +187,6 @@ export function CanvasPromptComposer({
   onCancel,
   onOpenModelPicker,
 }: {
-  briefCount: number;
   nodeId: CanvasNodeId;
   environmentId: EnvironmentId;
   cwd: string | undefined;
@@ -254,7 +252,7 @@ export function CanvasPromptComposer({
   const items: ComposerCommandItem[] = (() => {
     if (!trigger) return [];
     if (trigger.kind === "path") {
-      const paths = workspaceEntries.entries.map((entry) => ({
+      return workspaceEntries.entries.map((entry) => ({
         id: `path:${entry.kind}:${entry.path}`,
         type: "path" as const,
         path: entry.path,
@@ -263,17 +261,6 @@ export function CanvasPromptComposer({
         label: basenameOfPath(entry.path).normalize("NFC"),
         description: entry.path.slice(0, Math.max(0, entry.path.lastIndexOf("/"))).normalize("NFC"),
       }));
-      if (briefCount && "brief".startsWith(trigger.query.toLowerCase()))
-        return [
-          {
-            type: "canvas-brief",
-            id: "canvas-brief",
-            label: "@brief",
-            description: gt`All brief entries and quotes`,
-          },
-          ...paths,
-        ];
-      return paths;
     }
     if (trigger.kind === "skill" && provider) {
       return searchProviderSkills(skills, trigger.query).map((skill) => ({
@@ -397,10 +384,6 @@ export function CanvasPromptComposer({
       detectCanvasTrigger(snapshot.value, snapshot.expandedCursor),
     );
     if (!activeTrigger) return;
-    if (item.type === "canvas-brief" && activeTrigger.kind === "path") {
-      applyReplacement(activeTrigger.rangeStart, activeTrigger.rangeEnd, "@brief ");
-      return;
-    }
     if (item.type === "path") {
       if (!isPathSuggestionCurrent(item.searchTarget, activeTrigger, environmentId, cwd ?? null)) {
         return;

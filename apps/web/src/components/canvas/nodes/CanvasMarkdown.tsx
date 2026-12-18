@@ -124,7 +124,6 @@ export function CanvasMarkdown({
         return (
           <div
             key={block.blockId}
-            data-brief-block={block.blockId}
             data-highlighted={covered || hovered.includes(block.blockId) || undefined}
             className={cn(
               "group/canvas-block flex items-start gap-1.5 rounded-lg py-1 pr-1.5 pl-1 transition-colors hover:bg-accent/35 data-highlighted:bg-accent/65",

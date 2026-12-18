@@ -18,7 +18,6 @@ import {
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
-import { briefMention } from "@t3tools/shared/canvasGraph";
 import { createModelSelection } from "@t3tools/shared/model";
 import type { NodeProps } from "@xyflow/react";
 import { T, useGT, useMessages } from "gt-react";
@@ -353,7 +352,6 @@ export const PromptNode = memo(function PromptNode({
         )}
         {showEditor ? (
           <CanvasPromptComposer
-            briefCount={canvas.briefCount}
             nodeId={card.id}
             environmentId={canvas.environmentId}
             cwd={canvas.cwd}
@@ -412,17 +410,11 @@ export const PromptNode = memo(function PromptNode({
             )}
           >
             <CollapsedComposerPromptPreview
-              canvas
               prompt={prompt}
               skills={skills}
               contextRecords={contextRecords}
               theme={resolvedTheme}
             />
-          </div>
-        )}
-        {showEditor && briefMention.test(prompt) && (
-          <div className="text-xs text-muted-foreground">
-            {canvas.briefCount ? gt`@brief · All entries and quotes` : gt`@brief is empty`}
           </div>
         )}
         <footer className="flex shrink-0 items-center justify-between gap-2">

@@ -10,7 +10,6 @@ import {
 import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-import { briefRequest, buildBrief, removeBriefEntry, withBrief } from "./canvasBrief.ts";
 import { listLocalT3Sessions, readLocalT3Session } from "./localT3Sessions.ts";
 import {
   bestCanvasHandles,
@@ -43,7 +42,6 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   ThreadId,
   type CanvasArrowToolSummary,
-  type CanvasUpdateBriefInput,
   type CanvasBoard,
   type CanvasBoardListEvent,
   type CanvasDelta,
@@ -156,9 +154,6 @@ export class CanvasOrchestrationService extends Context.Service<
       input: CanvasDeleteInput,
     ) => Effect.Effect<{ readonly deleted: boolean }, CanvasRpcError>;
     readonly saveGraph: (input: CanvasSaveGraphInput) => Effect.Effect<CanvasDelta, CanvasRpcError>;
-    readonly updateBrief: (
-      input: CanvasUpdateBriefInput,
-    ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
     readonly runPrompt: (
       input: CanvasRunPromptInput,
     ) => Effect.Effect<CanvasRunPromptResult, CanvasRpcError>;
@@ -385,17 +380,12 @@ const make = Effect.gen(function* () {
     const head = yield* repo.getBoard(canvasId);
     if (head) yield* publishBoard(head.board);
   });
-  const canvasLocks = () => RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
-  const writes = yield* canvasLocks();
-  const refreshes = yield* canvasLocks();
-  const withLock =
-    (locks: typeof writes) =>
-    <A, E, R>(effect: Effect.Effect<A, E, R>, { canvasId }: CanvasGetInput) =>
-      RcMap.get(locks, canvasId).pipe(
-        Effect.flatMap((lock) => lock.withPermits(1)(effect)),
-        Effect.scoped,
-      );
-  const locked = withLock(writes);
+  const writes = yield* RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
+  const locked = <A, E, R>(effect: Effect.Effect<A, E, R>, { canvasId }: CanvasGetInput) =>
+    RcMap.get(writes, canvasId).pipe(
+      Effect.flatMap((lock) => lock.withPermits(1)(effect)),
+      Effect.scoped,
+    );
   const activeArtifacts = new Set<CanvasNodeId>();
   const activeBoards = new Map<ThreadId, CanvasId>();
 
@@ -459,7 +449,6 @@ const make = Effect.gen(function* () {
       );
     if (!head) return yield* new CanvasNotFoundError({ canvasId: input.canvasId });
     const delta: CanvasDelta = {
-      ...(input.brief && { brief: input.brief }),
       ...head,
       upsertNodes: layoutOnly ? [] : (input.upsertNodes ?? []),
       ...(layoutOnly && {
@@ -683,36 +672,6 @@ const make = Effect.gen(function* () {
       return { attachment, source };
     },
   );
-
-  const updateBrief = Effect.fn("CanvasOrchestrationService.updateBrief")(function* ({
-    canvasId,
-    modelSelection,
-  }: CanvasUpdateBriefInput) {
-    const snapshot = yield* read({ canvasId });
-    const request = briefRequest(snapshot);
-    if (!request.nodes.length)
-      return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
-    const output = yield* generator
-      .generateCanvasBrief({
-        cwd: config.cwd,
-        projectId: snapshot.board.projectId,
-        modelSelection,
-        prompt: request.prompt,
-      })
-      .pipe(
-        Effect.mapError((cause) => new CanvasError({ canvasId, operation: "updateBrief", cause })),
-      );
-    return yield* locked(
-      Effect.gen(function* () {
-        const current = yield* read({ canvasId });
-        const brief = buildBrief(current, request, output, yield* nowIso);
-        if (!brief)
-          return yield* new CanvasValidationError({ canvasId, reason: "invalid_selector" });
-        return yield* save({ canvasId, brief });
-      }),
-      { canvasId },
-    );
-  }, withLock(refreshes));
 
   type Observation = {
     canvasId: CanvasId;
@@ -1686,15 +1645,8 @@ const make = Effect.gen(function* () {
       }
       return { deleted };
     }, locked),
-    updateBrief,
     saveGraph: Effect.fn("CanvasOrchestrationService.saveGraph")(function* (input) {
       const { canvasId } = input;
-      if (input.removeBriefEntryId) {
-        const snapshot = yield* read({ canvasId });
-        const brief = removeBriefEntry(snapshot.brief, input.removeBriefEntryId);
-        if (!brief) return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
-        return yield* save({ canvasId, brief });
-      }
       if (
         !input.createNodes?.length &&
         !input.edit &&
@@ -1855,19 +1807,15 @@ const make = Effect.gen(function* () {
         ) {
           return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
         }
-        const briefPrompt = withBrief(promptText, snapshot.brief);
         const records = annotations.map(({ record }) => record);
-        const expandedPrompt =
-          briefPrompt && records.length
-            ? briefPrompt +
-              "\n\n" +
-              projectComposerContextForProvider({
-                text: records.map((record) => formatComposerContextReference(record)).join(" "),
-                records,
-              })
-            : briefPrompt;
-        if (!expandedPrompt)
-          return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
+        const expandedPrompt = records.length
+          ? promptText +
+            "\n\n" +
+            projectComposerContextForProvider({
+              text: records.map((record) => formatComposerContextReference(record)).join(" "),
+              records,
+            })
+          : promptText;
         const context = incomingContext(snapshot, promptNode);
         const aspectRatio = promptNode.imageAspectRatio;
         const codeTarget = aspectRatio ? undefined : targetCodeBlock(input, context);

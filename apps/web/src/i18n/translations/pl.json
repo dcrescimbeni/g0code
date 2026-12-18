@@ -2992,7 +2992,6 @@
   ],
   "2053d7c11214c657": "Kontynuuj tutaj",
   "205aebd39280171b": "Pochodzenie",
-  "205b14582f4ddf74": "Otwarte pytania",
   "205c479a0a5fb8d6": [
     [
       "count",
@@ -3259,7 +3258,6 @@
     ]
   ],
   "235efc13ab0959f1": ["Otwórz ", ["kind"], " ", ["label"], ": ", ["title"]],
-  "235fa4df077fdbc4": "Sprzeczne decyzje",
   "23604cafef636979": ["Najdokładniejszy w ", ["language"]],
   "2369e92930d2d529": "Edytować od tego miejsca?",
   "236a3358c0e50ed0": "Ogólne",
@@ -4091,7 +4089,6 @@
   "2c7c50c2fa083703": "Usuwaj stare rotowane logi",
   "2c7dd1701c1e4878": "Dostawca nagrał zawartość pliku bez diff.",
   "2c88228dcf68136f": "Kliknij opcję albo naciśnij Esc i wybierz numerem.",
-  "2c8e5a3b1921298c": "Kopiuj podsumowanie",
   "2c9f15303f6643dd": "Dostawca",
   "2ca15ba9ec14d00b": "Skopiuj Trace ID",
   "2ca22ce96f00d9a1": [["count"], "h temu"],
@@ -5925,8 +5922,6 @@
   "3d7f0127e2fee356": "Zapisywanie…",
   "3d8d39f959fa89d0": "Aktywowanie instalacji",
   "3d8f1885a3a44cc6": "Foldery można przywoływać tylko na serwerze działającym na tym komputerze",
-  "3d94675690152724": "Źródło usunięte",
-  "bb84fc1367af2a2e": "Źródło dokończone",
   "3d972ff4e82a7a4a": "Bezpieczny magazyn desktopa jest niedostępny w tym kontekście systemowym.",
   "3d9761e81798fcd8": "Wznów",
   "3d9a2f6b9c114039": "Dostawcy",
@@ -7591,7 +7586,6 @@
   "4bf3d831ca39ec14": "Sprzęt",
   "4bf700ad94c0c486": "Dodałem skrót",
   "4bf9327818b58241": "Zatrzymaj",
-  "4bf951618a16ecf2": "Wszystkie wpisy i cytaty z podsumowania",
   "4bfa5e884d46125d": "oczy",
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
   "4c021f76b1e2d51b": [
@@ -8161,7 +8155,6 @@
   "514428a5026a2e75": "Poproś właściciela o nowy link. Każdy link działa w jednej przeglądarce.",
   "5145e5f0cbd6a98b": "Ten checkout nie jest już dostępny w wybranym projekcie i środowisku.",
   "5148c9a30e4a5260": "Publikowanie...",
-  "514cbb681e27d56c": "Canvas sections",
   "515276a96c03e6f4": [
     "To środowisko jest zarządzane przez ",
     ["organization"],
@@ -9579,7 +9572,6 @@
   ],
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "60fca2b4bb787f12": ["Dodaj fragmenty (", ["count"], ") do polecenia"],
-  "60fd72fa174a58f1": "Dodaj notatkę lub prompt, aby wygenerować podsumowanie.",
   "61012ca3fada17ac": "Rozszerzenie GNOME T3 Code pozwala przechwytywać inne okna i przenosić je do Twojego szkicu. Wyloguj się raz po instalacji.",
   "610a9e5faa8b697b": [
     [
@@ -10752,7 +10744,6 @@
   "6b2743e5e1d65c18": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może go przenieść lub odmówić.",
   "6b2748dff14da0f2": "Dodano instancję dostawcy",
   "6b283ade3bc91978": "Kontrole przechodzą",
-  "6b33f30b973a1f5f": "@brief · Wszystkie wpisy i cytaty",
   "6b3d4217064fa954": ["Codziennie o ", ["time"]],
   "6b3d4937bd201f1a": "Brak połączonego środowiska",
   "6b3e8bc1f3ded083": "Wiadomość",
@@ -11464,7 +11455,6 @@
   "72459557623bb3a4": "Zresetuj wygładzanie czcionek do domyślnego",
   "724c25945d4c04d5": ["Skonfigurowany plik binarny ", ["name"], " jest niedostępny."],
   "724d858915fac684": "Przegląd",
-  "725b008e3c11b101": "Źródło zwinięte",
   "725e0b814b03df29": "Sterowanie symulatorem jest niedostępne",
   "72676bb6ee0259c2": "Stan",
   "726870412367ce8a": "Środowisko jest zapisane w tej przeglądarce.",
@@ -11914,7 +11904,6 @@
   "766eecc1c2a407e8": "Odwiąż pull request",
   "76711c22a3f59fcb": "Clipboard API jest niedostępne podczas kopiowania raportu o błędach.",
   "7675677d0e0f3d4d": "Ten wątek nie jest już dostępny",
-  "76761b7ac7ebd970": "Decyzje",
   "767a05d136c8f38e": ["Przełącz panel terminala (", ["shortcut"], ")"],
   "7680872380257a67": "Zawijaj wiersze",
   "76818662686601b1": "Wklejony tekst jest za duży, aby go załączyć",
@@ -12221,7 +12210,6 @@
     ["gtLogin"],
     " dla każdego serwera Forgejo lub Gitea."
   ],
-  "795f6b613f378165": "Usuń",
   "796008d45d7ae861": "Host odrzucił przegląd. Twoja wersja robocza jest nadal tutaj, aby spróbować ponownie.",
   "7961921fa0027283": "Środowisko SSH nie wydało poświadczenia parowania.",
   "7966c09e415a4f70": "Selektor modeli: Przełącz",
@@ -12973,7 +12961,6 @@
       }
     ]
   ],
-  "801b5186d0b272c7": "Wygeneruj podsumowanie",
   "801cd3f59a6edbbd": "Napraw",
   "802c2f17566cc3ae": "Ponów transkrypcję",
   "8035e62c81c88803": "Szybkie kroki",
@@ -13634,7 +13621,6 @@
   "87cd79254ab0a7e9": "Sprawdzaj procesy, użycie zasobów i logi w jednym środowisku naraz.",
   "87cdf1594c1d940e": "Szukanie…",
   "87d0ae0723ba75d1": "To wszystko, co opuszcza Twój komputer. Nic nie zostanie wysłane, dopóki nie naciśniesz Wyślij.",
-  "87d0b7005cf0bc62": "Podsumowanie",
   "87d58280a7c49e0e": "Interwał sprawdzania stanu dostawcy w sekundach",
   "87d593f7d18f1d57": "To nie jest czytelne archiwum ZIP.",
   "87d9fff2bd603dde": "Polecenie",
@@ -13992,7 +13978,6 @@
       }
     ]
   ],
-  "8b34ad9c27a7baa7": "Podsumuj decyzje, konflikty i otwarte pytania z tej tablicy.",
   "8b3cdd5bc557db66": "Wylogowywanie",
   "8b479a8cc85ec5d8": "Szukaj w wątkach",
   "8b47a54db7cec7b7": ["Dostęp do użycia dla ", ["provider"]],
@@ -15468,7 +15453,6 @@
   "9bae66086b8f8021": "zakłopotanie",
   "9bb84864bf7631b3": ["Zwiń ", ["path"]],
   "9bb9879a90bfb76d": "Ostatnie żądania do adresu URL webhooka tego zadania.",
-  "9bbae0d99cccee99": "Aktualizuj podsumowanie",
   "9bbc5272ef9e9c14": "Potwierdzaj odpinanie wątków",
   "9bbecec926c3b695": "Ponów",
   "9bc76e2b0ed0d8cf": "Szablon strony",
@@ -15797,7 +15781,6 @@
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "9e5076c1053ab874": "Wyczyść",
   "9e5b039959e38eb3": "Z tokenem API zamiast tokenu dostępu.",
-  "9e60578040910729": "Utwórz notatkę",
   "9e62c26a8d0c4593": "Automatyczne scalanie (squash i scalanie)",
   "9e63ae73ea8df3f1": "Zakresy linku parowania",
   "9e63c7a3ca9ae59d": [
@@ -18034,7 +18017,6 @@
   "b2278352631abb42": "Zażądano zmian",
   "b22c54cd7393ef33": "Nie udało się przesłać obrazów",
   "b2343e2cb2022cae": "Nie przechodzą",
-  "b2357703b8bcd418": ["Liczba źródeł: ", ["count"]],
   "b248f0d328e78d43": "Wczytywanie zarchiwizowanych wątków",
   "b249c84b9e937927": "Nie udało się ukończyć logowania na tym komputerze. Spróbuj ponownie.",
   "b24eb03e35d6ddef": [
@@ -19000,7 +18982,6 @@
       }
     ]
   ],
-  "bc2645dc8426b93d": "Sprawdź model tablicy i spróbuj ponownie. Podsumowanie pozostało bez zmian.",
   "bc2c491bd598d957": "Submoduły",
   "bc2de252931791fe": "Composer: Wyślij i przejdź do następnego wątku",
   "bc305367f8565619": [
@@ -19575,7 +19556,6 @@
       "t": "p"
     }
   },
-  "c19a4e48ffad3daf": "Przejdź do źródła",
   "c19d0973a245b148": "Zapisz zrzut ekranu",
   "c19f375703739cc3": "Sprawdź, czy jego środowisko jest połączone i aktualne, a następnie spróbuj ponownie.",
   "c1a07f59c7c5db2e": "Ponów albo usuń nieudane przesyłania przed zapisaniem.",
@@ -19723,7 +19703,6 @@
   "c434c1207160aeb8": "Pokaż we Finderze",
   "c43633124300955f": ["Pobieranie ", ["size"], " MB."],
   "c437138069a08cb9": "Ten obraz jest zbyt duży lub nie ma użytecznych wymiarów. Spróbuj go zapisać.",
-  "c440e6ebdf225359": "1 źródło",
   "c44384bc2871dca0": "Odrzucaj żądania bez prawidłowego podpisu HMAC-SHA256 treści.",
   "c4477849dc0359c1": "Dziedziczone ze środowiska",
   "c44f94c59e5d5430": [
@@ -20897,7 +20876,6 @@
   "ce5c14971ba74aae": [["label"], ": wykorzystano ", ["used"], "%"],
   "ce5c81a41b72193a": "Nowe zadanie",
   "ce5ca2a15e248983": "Ostatnie wątki: Poprzedni",
-  "ce5e4e2a93edc36d": "Nie udało się zaktualizować podsumowania",
   "ce6972cd8f367f64": ["Nie udało się wysłać ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Pozwól panelowi urządzeń dzierżawić symulatory i emulatory z Twojej własnej",
@@ -21766,7 +21744,6 @@
   "d5e3da8fe4351191": "Nie udało się skopiować ścieżki folderu do schowka.",
   "d5e49858274cf431": ["Wyszukiwanie ", ["label"]],
   "d5e5bfb6d22434ec": "Host urządzenia nie został zapisany wszędzie",
-  "d5f1d5c4a1a61e7f": "@brief jest puste",
   "d5f1d840bc1cacf6": "Istnieje więcej etykiet niż wymieniono tutaj.",
   "d5f214a66343da58": "Ponów połączenie",
   "d5f8adfb2413e4cc": [
@@ -22140,7 +22117,6 @@
   "d93c0db04f4c8e46": "Edytuj automatyzację",
   "d94081fe7365f85b": "Nie udało się dodać komputera:",
   "d940d01c67aba38b": "Ogółem",
-  "d9429b30b03faecb": "Zamknij podsumowanie",
   "d94420806147a40b": "repozytorium pr pull request merge request change request opis struktura",
   "d9496b9763a7f3b3": "Przekroczono czas dodawania komputera.",
   "d949cf8ebcd646f0": "Nie udało się otworzyć pliku PDF.",
@@ -22212,7 +22188,6 @@
   "d9d94f6262580527": [["actionRequired"], " z ", ["total"], " oczekuje na działania"],
   "d9d985895fec59a3": "Twoje ustawienia Claude wyłączają tryb automatyczny.",
   "d9da39b1e9b26f71": "Kategoria",
-  "d9dd0d73f2207b96": "Podsumowanie tablicy",
   "d9f3b43b0caae8f3": "Nie udało się połączyć z serwerem",
   "d9f4dc4452ea2a59": "Kopiowanie do schowka jest tutaj niedostępne. Ręcznie przepisz ten kod do innego klienta.",
   "d9f5bf8eeef91a04": [
@@ -22656,7 +22631,6 @@
     " opcji"
   ],
   "dec43e2a35a7a286": "Model przewodnika przeglądu",
-  "ded20043038ee34e": "Wygeneruj podsumowanie przed użyciem @brief.",
   "ded43a280aed9f20": "Otwórz wątek",
   "ded875ce84c22d60": "Token",
   "dee7577532a78229": "Zmień konto",
@@ -22882,7 +22856,6 @@
   "e164e8883d084536": "Wybierz linki widoczne na pasku bocznym. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
   "e1670cb909e66935": ["Utworzono ", ["name"]],
   "e1672565cc9545a3": "Wczytywanie diff wywołania narzędzia...",
-  "e1697193070552d5": "Użyj @brief w prompcie, aby dołączyć to podsumowanie.",
   "e16c2dd39013fc32": "Domyślny",
   "e16e6c3287976323": "Nie znaleziono nieudanych spanów.",
   "e16e8202786b7d0a": "Wznów dźwięk karty",
@@ -23052,7 +23025,6 @@
   "e2c568e32501dd8e": "Zapisane i uruchomione",
   "e2d0451ba6d5d4b9": ["Wartość \"", ["name"], "\" motywu musi być dosłownym kolorem CSS."],
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
-  "e2db01cec7ce378d": "Podsumowanie",
   "e2dd1df33d37f171": "Osiągnięto limit użycia ChatGPT",
   "e2e660429c930759": "Kopiuj dla aplikacji czatu",
   "e2e8254c030c566c": "Ukryte przed agentem",
@@ -25009,7 +24981,6 @@
     ["host"],
     " albo sparuj to urządzenie ponownie."
   ],
-  "f6bc59e606c0e3c1": "Nie wybrano modelu",
   "f6bc8f8c0e17ca35": "Mikrofon został rozłączony.",
   "f6c27c57a1184b52": "Link gościa",
   "f6c8a58623c3a00c": ["Nie udało się uruchomić czyszczenia na ", ["label"]],

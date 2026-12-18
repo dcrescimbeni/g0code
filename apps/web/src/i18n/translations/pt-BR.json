@@ -2840,7 +2840,6 @@
   ],
   "2053d7c11214c657": "Continuar aqui",
   "205aebd39280171b": "Linhagem",
-  "205b14582f4ddf74": "Questões em aberto",
   "205c479a0a5fb8d6": [
     [
       "count",
@@ -3067,7 +3066,6 @@
     ]
   ],
   "235efc13ab0959f1": ["Abrir ", ["kind"], " ", ["label"], ": ", ["title"]],
-  "235fa4df077fdbc4": "Decisões conflitantes",
   "23604cafef636979": ["Mais precisos em ", ["language"]],
   "2369e92930d2d529": "Editar a partir daqui?",
   "236a3358c0e50ed0": "Geral",
@@ -3872,7 +3870,6 @@
   "2c7c50c2fa083703": "Excluir logs rotacionados antigos",
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",
   "2c88228dcf68136f": "Clique em uma opção ou pressione Esc e escolha com um número.",
-  "2c8e5a3b1921298c": "Copiar resumo",
   "2c9f15303f6643dd": "Provedor",
   "2ca15ba9ec14d00b": "Copiar ID de rastreamento",
   "2ca22ce96f00d9a1": ["há ", ["count"], "h"],
@@ -5608,8 +5605,6 @@
   "3d7f0127e2fee356": "Salvando…",
   "3d8d39f959fa89d0": "Ativando a instalação",
   "3d8f1885a3a44cc6": "Só é possível referenciar pastas em um servidor rodando neste computador",
-  "3d94675690152724": "Fonte excluída",
-  "bb84fc1367af2a2e": "Fonte concluída",
   "3d972ff4e82a7a4a": "O armazenamento seguro do desktop não está disponível neste contexto do sistema.",
   "3d9761e81798fcd8": "Retomar",
   "3d9a2f6b9c114039": "Provedores",
@@ -7135,7 +7130,6 @@
   "4bf3d831ca39ec14": "Hardware",
   "4bf700ad94c0c486": "Já adicionei o atalho",
   "4bf9327818b58241": "Parar",
-  "4bf951618a16ecf2": "Todos os itens e citações do resumo",
   "4bfa5e884d46125d": "olhos",
   "4bfcc5874edbfbc4": "Balanceamento de carga",
   "4c021f76b1e2d51b": [
@@ -7649,7 +7643,6 @@
   "514428a5026a2e75": "Peça um novo link ao proprietário. Cada link funciona em um navegador.",
   "5145e5f0cbd6a98b": "Este checkout não está mais disponível no projeto e no ambiente selecionados.",
   "5148c9a30e4a5260": "Publicando...",
-  "514cbb681e27d56c": "Canvas sections",
   "515276a96c03e6f4": [
     "Este ambiente é gerenciado por ",
     ["organization"],
@@ -9008,7 +9001,6 @@
   ],
   "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
   "60fca2b4bb787f12": ["Levar ", ["count"], " trechos para um prompt"],
-  "60fd72fa174a58f1": "Adicione uma nota ou um prompt para gerar um resumo.",
   "61012ca3fada17ac": "A extensão T3 Code para GNOME permite capturar outras janelas e trazê-las para o seu rascunho. Saia da sessão uma vez após instalar.",
   "610a9e5faa8b697b": [
     [
@@ -10066,7 +10058,6 @@
   "6b2743e5e1d65c18": "Somente quem pode executar agentes nesta máquina pode mover a conversa ou recusar.",
   "6b2748dff14da0f2": "Instância do provedor adicionada",
   "6b283ade3bc91978": "Verificações passando",
-  "6b33f30b973a1f5f": "@brief · Todos os itens e citações",
   "6b3d4217064fa954": ["Diariamente às ", ["time"]],
   "6b3d4937bd201f1a": "Nenhum ambiente conectado",
   "6b3e8bc1f3ded083": "Mensagem",
@@ -10750,7 +10741,6 @@
   "72459557623bb3a4": "Redefinir a suavização de fontes para o padrão",
   "724c25945d4c04d5": ["O binário configurado do ", ["name"], " não está disponível."],
   "724d858915fac684": "Revisão",
-  "725b008e3c11b101": "Fonte recolhida",
   "725e0b814b03df29": "A entrada do simulador não está disponível",
   "72676bb6ee0259c2": "Estado",
   "726870412367ce8a": "O ambiente está salvo neste navegador.",
@@ -11171,7 +11161,6 @@
   "766eecc1c2a407e8": "Desvincular um pull request",
   "76711c22a3f59fcb": "A API da área de transferência não está disponível ao copiar o relatório de erro.",
   "7675677d0e0f3d4d": "Esta thread não está mais disponível",
-  "76761b7ac7ebd970": "Decisões",
   "767a05d136c8f38e": ["Alternar gaveta do terminal (", ["shortcut"], ")"],
   "7680872380257a67": "Quebrar linhas",
   "76818662686601b1": "O texto colado é grande demais para anexar",
@@ -11463,7 +11452,6 @@
     ["gtLogin"],
     " para cada servidor Forgejo ou Gitea."
   ],
-  "795f6b613f378165": "Remover",
   "796008d45d7ae861": "O host recusou a revisão. Seu rascunho continua aqui para tentar novamente.",
   "7961921fa0027283": "O ambiente SSH não emitiu uma credencial de pareamento.",
   "7966c09e415a4f70": "Seletor de modelos: alternar",
@@ -12159,7 +12147,6 @@
       }
     ]
   ],
-  "801b5186d0b272c7": "Gerar resumo",
   "801cd3f59a6edbbd": "Corrigir",
   "802c2f17566cc3ae": "Tentar transcrever novamente",
   "8035e62c81c88803": "Etapas rápidas",
@@ -12789,7 +12776,6 @@
   "87cd79254ab0a7e9": "Inspecione processos, uso de recursos e logs em um ambiente por vez.",
   "87cdf1594c1d940e": "Pesquisando…",
   "87d0ae0723ba75d1": "Isto é tudo o que sai da sua máquina. Nada é enviado até você clicar em Enviar.",
-  "87d0b7005cf0bc62": "Resumo",
   "87d58280a7c49e0e": "Intervalo de verificação dos provedores em segundos",
   "87d593f7d18f1d57": "Este não é um arquivo ZIP legível.",
   "87d9fff2bd603dde": "Comando",
@@ -13139,7 +13125,6 @@
       }
     ]
   ],
-  "8b34ad9c27a7baa7": "Resuma as decisões, os conflitos e as perguntas em aberto deste quadro.",
   "8b3cdd5bc557db66": "Saindo",
   "8b479a8cc85ec5d8": "Pesquisar threads",
   "8b47a54db7cec7b7": ["Acesso ao uso de ", ["provider"]],
@@ -14536,7 +14521,6 @@
   "9bae66086b8f8021": "confuso",
   "9bb84864bf7631b3": ["Recolher ", ["path"]],
   "9bb9879a90bfb76d": "Requisições recentes à URL do webhook desta tarefa.",
-  "9bbae0d99cccee99": "Atualizar resumo",
   "9bbc5272ef9e9c14": "Confirmar ao desafixar threads",
   "9bbecec926c3b695": "Tentar novamente",
   "9bc76e2b0ed0d8cf": "Modelo de site",
@@ -14839,7 +14823,6 @@
   "9e415f0ae5ad30e1": "Atualização do provedor interrompida",
   "9e5076c1053ab874": "Limpar",
   "9e5b039959e38eb3": "Com um token de API em vez de um token de acesso.",
-  "9e60578040910729": "Criar nota",
   "9e62c26a8d0c4593": "Merge automático (squash e merge)",
   "9e63ae73ea8df3f1": "Escopos do link de pareamento",
   "9e63c7a3ca9ae59d": [
@@ -16871,7 +16854,6 @@
   "b2278352631abb42": "Alterações solicitadas",
   "b22c54cd7393ef33": "Não foi possível enviar as imagens",
   "b2343e2cb2022cae": "Falhando",
-  "b2357703b8bcd418": [["count"], " fontes"],
   "b248f0d328e78d43": "Carregando as threads arquivadas",
   "b249c84b9e937927": "Não foi possível concluir o login neste computador. Tente novamente.",
   "b24eb03e35d6ddef": [
@@ -17785,7 +17767,6 @@
       }
     ]
   ],
-  "bc2645dc8426b93d": "Confira o modelo do quadro e tente novamente. O resumo não mudou.",
   "bc2c491bd598d957": "Submódulos",
   "bc2de252931791fe": "Editor: enviar e ir para a próxima thread",
   "bc305367f8565619": [
@@ -18285,7 +18266,6 @@
       "t": "p"
     }
   },
-  "c19a4e48ffad3daf": "Ir para a fonte",
   "c19d0973a245b148": "Salvar captura de tela",
   "c19f375703739cc3": "Verifique se o ambiente dela está conectado e atualizado e tente novamente.",
   "c1a07f59c7c5db2e": "Tente novamente ou remova os uploads com falha antes de salvar.",
@@ -18429,7 +18409,6 @@
   "c434c1207160aeb8": "Mostrar no Finder",
   "c43633124300955f": ["Download de ", ["size"], " MB."],
   "c437138069a08cb9": "Esta imagem é grande demais ou não tem dimensões utilizáveis. Tente salvá-la.",
-  "c440e6ebdf225359": "1 fonte",
   "c44384bc2871dca0": "Rejeita requisições sem uma assinatura HMAC-SHA256 válida do corpo.",
   "c4477849dc0359c1": "Herdado do ambiente",
   "c44f94c59e5d5430": [
@@ -19504,7 +19483,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "ce5c81a41b72193a": "Nova tarefa",
   "ce5ca2a15e248983": "Threads recentes: anterior",
-  "ce5e4e2a93edc36d": "Não foi possível atualizar o resumo",
   "ce6972cd8f367f64": ["Não foi possível enviar ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
@@ -20292,7 +20270,6 @@
   "d5e3da8fe4351191": "Falha ao copiar o caminho da pasta para a área de transferência.",
   "d5e49858274cf431": ["Pesquisando ", ["label"]],
   "d5e5bfb6d22434ec": "Host de dispositivos não salvo em todos os ambientes",
-  "d5f1d5c4a1a61e7f": "@brief está vazio",
   "d5f1d840bc1cacf6": "Há mais rótulos do que os listados aqui.",
   "d5f214a66343da58": "Tentar conectar novamente",
   "d5f8adfb2413e4cc": [
@@ -20654,7 +20631,6 @@
   "d93c0db04f4c8e46": "Editar automação",
   "d94081fe7365f85b": "Não foi possível adicionar a máquina:",
   "d940d01c67aba38b": "Geral",
-  "d9429b30b03faecb": "Fechar resumo",
   "d94420806147a40b": "repositório pr pull request merge request solicitação de alteração descrição estrutura",
   "d9496b9763a7f3b3": "A adição da máquina expirou.",
   "d949cf8ebcd646f0": "Não foi possível abrir o PDF.",
@@ -20727,7 +20703,6 @@
   "d9d94f6262580527": [["actionRequired"], " de ", ["total"], " aguardando ação"],
   "d9d985895fec59a3": "Suas configurações do Claude desativam o modo automático.",
   "d9da39b1e9b26f71": "Categoria",
-  "d9dd0d73f2207b96": "Resumo do quadro",
   "d9f3b43b0caae8f3": "Não foi possível acessar o servidor",
   "d9f4dc4452ea2a59": "Não é possível copiar para a área de transferência aqui. Copie manualmente este código em outro cliente.",
   "d9f5bf8eeef91a04": [
@@ -21114,7 +21089,6 @@
     " opções"
   ],
   "dec43e2a35a7a286": "Modelo do guia de revisão",
-  "ded20043038ee34e": "Gere um resumo antes de usar @brief.",
   "ded43a280aed9f20": "Abrir thread",
   "ded875ce84c22d60": "Token",
   "dee7577532a78229": "Trocar de conta",
@@ -21336,7 +21310,6 @@
   "e164e8883d084536": "Escolha os links da barra lateral. Configurações fica sempre visível. Salvo neste dispositivo.",
   "e1670cb909e66935": [["name"], " criado"],
   "e1672565cc9545a3": "Carregando o diff da chamada de ferramenta...",
-  "e1697193070552d5": "Use @brief em um prompt para incluir este resumo.",
   "e16c2dd39013fc32": "Padrão",
   "e16e6c3287976323": "Nenhum span com falha encontrado.",
   "e16e8202786b7d0a": "Ativar som da aba",
@@ -21500,7 +21473,6 @@
   "e2c568e32501dd8e": "Salvo e em execução",
   "e2d0451ba6d5d4b9": ["O \"", ["name"], "\" do tema precisa ser uma cor CSS literal."],
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
-  "e2db01cec7ce378d": "Resumo",
   "e2dd1df33d37f171": "Limite de uso do ChatGPT atingido",
   "e2e660429c930759": "Copiar para apps de chat",
   "e2e8254c030c566c": "Oculto para o agente",
@@ -23373,7 +23345,6 @@
     ["host"],
     " ou pareie este dispositivo novamente."
   ],
-  "f6bc59e606c0e3c1": "Nenhum modelo selecionado",
   "f6bc8f8c0e17ca35": "O microfone foi desconectado.",
   "f6c27c57a1184b52": "Link de convidado",
   "f6c8a58623c3a00c": ["Não foi possível executar a limpeza em ", ["label"]],

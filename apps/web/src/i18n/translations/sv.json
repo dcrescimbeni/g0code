@@ -2825,7 +2825,6 @@
   ],
   "2053d7c11214c657": "Fortsätt här",
   "205aebd39280171b": "Härkomst",
-  "205b14582f4ddf74": "Öppna frågor",
   "205c479a0a5fb8d6": [
     [
       "count",
@@ -3052,7 +3051,6 @@
     ]
   ],
   "235efc13ab0959f1": ["Öppna ", ["kind"], " ", ["label"], ": ", ["title"]],
-  "235fa4df077fdbc4": "Motstridiga beslut",
   "23604cafef636979": ["Mest exakt på ", ["language"]],
   "2369e92930d2d529": "Redigera härifrån?",
   "236a3358c0e50ed0": "Allmänt",
@@ -3853,7 +3851,6 @@
   "2c7c50c2fa083703": "Ta bort gamla roterade loggar",
   "2c7dd1701c1e4878": "Leverantören sparade filinnehåll utan diff.",
   "2c88228dcf68136f": "Klicka på ett alternativ, eller tryck på Esc och välj med en siffra.",
-  "2c8e5a3b1921298c": "Kopiera sammanfattning",
   "2c9f15303f6643dd": "Leverantör",
   "2ca15ba9ec14d00b": "Kopiera spårnings-ID",
   "2ca22ce96f00d9a1": [["count"], " h sedan"],
@@ -5580,8 +5577,6 @@
   "3d7f0127e2fee356": "Sparar…",
   "3d8d39f959fa89d0": "Aktiverar installationen",
   "3d8f1885a3a44cc6": "Mappar kan bara refereras på en server som körs på den här datorn",
-  "3d94675690152724": "Källan har tagits bort",
-  "bb84fc1367af2a2e": "Källan är klar",
   "3d972ff4e82a7a4a": "Skrivbordsappens säkra lagring är inte tillgänglig i den här systemkontexten.",
   "3d9761e81798fcd8": "Återuppta",
   "3d9a2f6b9c114039": "Leverantörer",
@@ -7103,7 +7098,6 @@
   "4bf3d831ca39ec14": "Maskinvara",
   "4bf700ad94c0c486": "Jag har lagt till kortkommandot",
   "4bf9327818b58241": "Stoppa",
-  "4bf951618a16ecf2": "Alla poster och citat i sammanfattningen",
   "4bfa5e884d46125d": "ögon",
   "4bfcc5874edbfbc4": "Lastbalansering",
   "4c021f76b1e2d51b": [
@@ -7617,7 +7611,6 @@
   "514428a5026a2e75": "Be ägaren om en ny länk. Varje länk fungerar i en webbläsare.",
   "5145e5f0cbd6a98b": "Utcheckningen är inte längre tillgänglig i det valda projektet och den valda miljön.",
   "5148c9a30e4a5260": "Publicerar...",
-  "514cbb681e27d56c": "Canvas sections",
   "515276a96c03e6f4": [
     "Miljön hanteras av ",
     ["organization"],
@@ -8962,7 +8955,6 @@
   ],
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "60fca2b4bb787f12": ["Lägg till ", ["count"], " utdrag i en prompt"],
-  "60fd72fa174a58f1": "Lägg till en anteckning eller en prompt för att skapa en sammanfattning.",
   "61012ca3fada17ac": "Med GNOME-tillägget för T3 Code kan du fånga andra fönster och ta in dem i ditt utkast. Logga ut en gång efter installationen.",
   "610a9e5faa8b697b": [
     [
@@ -10007,7 +9999,6 @@
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
   "6b2748dff14da0f2": "Leverantörsinstansen lades till",
   "6b283ade3bc91978": "Kontroller godkända",
-  "6b33f30b973a1f5f": "@brief · Alla poster och citat",
   "6b3d4217064fa954": ["Dagligen kl. ", ["time"]],
   "6b3d4937bd201f1a": "Ingen miljö ansluten",
   "6b3e8bc1f3ded083": "Meddelande",
@@ -10684,7 +10675,6 @@
   "72459557623bb3a4": "Återställ typsnittsutjämning till standard",
   "724c25945d4c04d5": ["Den konfigurerade binärfilen för ", ["name"], " är inte tillgänglig."],
   "724d858915fac684": "Granskning",
-  "725b008e3c11b101": "Källan är hopfälld",
   "725e0b814b03df29": "Simulatorinmatning är inte tillgänglig",
   "72676bb6ee0259c2": "Status",
   "726870412367ce8a": "Miljön är sparad i den här webbläsaren.",
@@ -11099,7 +11089,6 @@
   "766eecc1c2a407e8": "Ta bort länk till en pull request",
   "76711c22a3f59fcb": "Urklipps-API:t är inte tillgängligt vid kopiering av felrapporten.",
   "7675677d0e0f3d4d": "Den här tråden är inte längre tillgänglig",
-  "76761b7ac7ebd970": "Beslut",
   "767a05d136c8f38e": ["Växla terminallådan (", ["shortcut"], ")"],
   "7680872380257a67": "Bryt rader",
   "76818662686601b1": "Den inklistrade texten är för stor för att bifogas",
@@ -11392,7 +11381,6 @@
     ["gtLogin"],
     " för varje Forgejo- eller Gitea-server."
   ],
-  "795f6b613f378165": "Ta bort",
   "796008d45d7ae861": "Värden nekade granskningen. Ditt utkast finns kvar så att du kan försöka igen.",
   "7961921fa0027283": "SSH-miljön utfärdade ingen parkopplingsuppgift.",
   "7966c09e415a4f70": "Modellväljare: växla",
@@ -12082,7 +12070,6 @@
       }
     ]
   ],
-  "801b5186d0b272c7": "Skapa sammanfattning",
   "801cd3f59a6edbbd": "Åtgärda",
   "802c2f17566cc3ae": "Försök transkribera igen",
   "8035e62c81c88803": "Snabba steg",
@@ -12707,7 +12694,6 @@
   "87cd79254ab0a7e9": "Granska processer, resursanvändning och loggar i en miljö i taget.",
   "87cdf1594c1d940e": "Söker…",
   "87d0ae0723ba75d1": "Det här är allt som lämnar din dator. Inget skickas förrän du trycker på Skicka.",
-  "87d0b7005cf0bc62": "Sammanfattning",
   "87d58280a7c49e0e": "Intervall för leverantörens hälsokontroll i sekunder",
   "87d593f7d18f1d57": "Det här är inget läsbart ZIP-arkiv.",
   "87d9fff2bd603dde": "Kommando",
@@ -13045,7 +13031,6 @@
       }
     ]
   ],
-  "8b34ad9c27a7baa7": "Sammanfatta beslut, konflikter och öppna frågor på den här arbetsytan.",
   "8b3cdd5bc557db66": "Loggar ut",
   "8b479a8cc85ec5d8": "Sök trådar",
   "8b47a54db7cec7b7": ["Användningsåtkomst för ", ["provider"]],
@@ -14432,7 +14417,6 @@
   "9bae66086b8f8021": "förvirrad",
   "9bb84864bf7631b3": ["Fäll ihop ", ["path"]],
   "9bb9879a90bfb76d": "Senaste begäranden till uppgiftens webhook-URL.",
-  "9bbae0d99cccee99": "Uppdatera sammanfattningen",
   "9bbc5272ef9e9c14": "Bekräfta lossning av trådar",
   "9bbecec926c3b695": "Försök igen",
   "9bc76e2b0ed0d8cf": "Webbplatsmall",
@@ -14735,7 +14719,6 @@
   "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
   "9e5076c1053ab874": "Rensa",
   "9e5b039959e38eb3": "Med en API-token i stället för en åtkomsttoken.",
-  "9e60578040910729": "Skapa anteckning",
   "9e62c26a8d0c4593": "Automatisk merge (squash och merge)",
   "9e63ae73ea8df3f1": "Omfång för parkopplingslänken",
   "9e63c7a3ca9ae59d": [
@@ -16745,7 +16728,6 @@
   "b2278352631abb42": "Ändringar begärda",
   "b22c54cd7393ef33": "Det gick inte att ladda upp bilderna",
   "b2343e2cb2022cae": "Misslyckade",
-  "b2357703b8bcd418": [["count"], " källor"],
   "b248f0d328e78d43": "Läser in arkiverade trådar",
   "b249c84b9e937927": "Kunde inte slutföra inloggningen på den här datorn. Försök igen.",
   "b24eb03e35d6ddef": [
@@ -17661,7 +17643,6 @@
       }
     ]
   ],
-  "bc2645dc8426b93d": "Kontrollera arbetsytans modell och försök igen. Sammanfattningen är oförändrad.",
   "bc2c491bd598d957": "Submoduler",
   "bc2de252931791fe": "Inmatningsfält: skicka och gå till nästa tråd",
   "bc305367f8565619": [
@@ -18154,7 +18135,6 @@
       "t": "p"
     }
   },
-  "c19a4e48ffad3daf": "Gå till källan",
   "c19d0973a245b148": "Spara skärmbild",
   "c19f375703739cc3": "Kontrollera att dess miljö är ansluten och uppdaterad och försök sedan igen.",
   "c1a07f59c7c5db2e": "Försök igen eller ta bort misslyckade uppladdningar innan du sparar.",
@@ -18298,7 +18278,6 @@
   "c434c1207160aeb8": "Visa i Finder",
   "c43633124300955f": ["Nedladdning på ", ["size"], " MB."],
   "c437138069a08cb9": "Den här bilden är för stor eller saknar användbara mått. Försök spara den i stället.",
-  "c440e6ebdf225359": "1 källa",
   "c44384bc2871dca0": "Avvisa begäranden utan en giltig HMAC-SHA256-signatur av brödtexten.",
   "c4477849dc0359c1": "Ärvt från miljön",
   "c44f94c59e5d5430": [
@@ -19371,7 +19350,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], " % använt"],
   "ce5c81a41b72193a": "Ny uppgift",
   "ce5ca2a15e248983": "Senaste trådar: föregående",
-  "ce5e4e2a93edc36d": "Kunde inte uppdatera sammanfattningen",
   "ce6972cd8f367f64": ["Kunde inte skicka ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
@@ -20150,7 +20128,6 @@
   "d5e3da8fe4351191": "Kunde inte kopiera mappsökvägen till urklipp.",
   "d5e49858274cf431": ["Söker efter ", ["label"]],
   "d5e5bfb6d22434ec": "Enhetsvärden sparades inte överallt",
-  "d5f1d5c4a1a61e7f": "@brief är tom",
   "d5f1d840bc1cacf6": "Det finns fler etiketter än som listas här.",
   "d5f214a66343da58": "Försök ansluta igen",
   "d5f8adfb2413e4cc": [
@@ -20509,7 +20486,6 @@
   "d93c0db04f4c8e46": "Redigera automatisering",
   "d94081fe7365f85b": "Det gick inte att lägga till datorn:",
   "d940d01c67aba38b": "Totalt",
-  "d9429b30b03faecb": "Stäng sammanfattningen",
   "d94420806147a40b": "repo pr pull request merge request ändringsbegäran beskrivning struktur mall",
   "d9496b9763a7f3b3": "Tidsgränsen nåddes när datorn lades till.",
   "d949cf8ebcd646f0": "Det gick inte att öppna PDF:en.",
@@ -20586,7 +20562,6 @@
   "d9d94f6262580527": [["actionRequired"], " av ", ["total"], " väntar på åtgärd"],
   "d9d985895fec59a3": "Dina Claude-inställningar stänger av autoläget.",
   "d9da39b1e9b26f71": "Kategori",
-  "d9dd0d73f2207b96": "Sammanfattning av arbetsytan",
   "d9f3b43b0caae8f3": "Kunde inte nå servern",
   "d9f4dc4452ea2a59": "Kopiering till urklipp är inte tillgänglig här. Kopiera koden manuellt till en annan klient.",
   "d9f5bf8eeef91a04": [
@@ -20972,7 +20947,6 @@
     " alternativ"
   ],
   "dec43e2a35a7a286": "Modell för granskningsguider",
-  "ded20043038ee34e": "Skapa en sammanfattning innan du använder @brief.",
   "ded43a280aed9f20": "Öppna tråd",
   "ded875ce84c22d60": "Token",
   "dee7577532a78229": "Byt konto",
@@ -21194,7 +21168,6 @@
   "e164e8883d084536": "Välj länkarna i sidofältet. Inställningar visas alltid. Sparas på den här enheten.",
   "e1670cb909e66935": ["Skapade ", ["name"]],
   "e1672565cc9545a3": "Läser in diff för verktygsanropet...",
-  "e1697193070552d5": "Använd @brief i en prompt för att inkludera den här sammanfattningen.",
   "e16c2dd39013fc32": "Standard",
   "e16e6c3287976323": "Inga misslyckade spann hittades.",
   "e16e8202786b7d0a": "Slå på ljudet för fliken",
@@ -21358,7 +21331,6 @@
   "e2c568e32501dd8e": "Sparad och körs",
   "e2d0451ba6d5d4b9": ["Temats ”", ["name"], "” måste vara en literal CSS-färg."],
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
-  "e2db01cec7ce378d": "Sammanfattning",
   "e2dd1df33d37f171": "Användningsgränsen för ChatGPT har nåtts",
   "e2e660429c930759": "Kopiera för chattappar",
   "e2e8254c030c566c": "Dolt för agenten",
@@ -23199,7 +23171,6 @@
     ["host"],
     ", eller parkoppla den här enheten igen."
   ],
-  "f6bc59e606c0e3c1": "Ingen modell vald",
   "f6bc8f8c0e17ca35": "Mikrofonen kopplades från.",
   "f6c27c57a1184b52": "Gästlänk",
   "f6c8a58623c3a00c": ["Kunde inte köra rensning på ", ["label"]],

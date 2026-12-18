@@ -46,7 +46,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.canvasRename]: "canvas",
   [WS_METHODS.canvasDelete]: "canvas",
   [WS_METHODS.canvasSaveGraph]: "canvas",
-  [WS_METHODS.canvasUpdateBrief]: "canvas",
   [WS_METHODS.canvasRunPrompt]: "canvas",
   [WS_METHODS.canvasCancelRun]: "canvas",
   [WS_METHODS.canvasSteerRun]: "canvas",

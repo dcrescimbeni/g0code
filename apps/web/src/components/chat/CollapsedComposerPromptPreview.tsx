@@ -61,7 +61,6 @@ function resolvedContextRecord(
  * expands the composer, so these chips carry no popovers, links or focus stops.
  */
 export function CollapsedComposerPromptPreview(props: {
-  canvas?: boolean;
   prompt: string;
   skills: ReadonlyArray<ServerProviderSkill>;
   contextRecords: ComposerDraftContextRecords;
@@ -94,7 +93,6 @@ function renderSegments(
           </ContextChip>
         );
       case "mention":
-        if (props.canvas && segment.source === "@brief") return segment.source;
         return (
           <ContextChipShell
             key={key}
