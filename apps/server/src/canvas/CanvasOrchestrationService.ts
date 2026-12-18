@@ -1,3 +1,4 @@
+import { tidyCanvas } from "@t3tools/shared/canvasTidy";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as ServerSettings from "../serverSettings.ts";
@@ -124,9 +125,64 @@ import {
   type CanvasGeneratedImage,
 } from "./canvasTurn.ts";
 
+type LinkKind = "context" | "spawn";
+type CreateCardsInput = CanvasGetInput & {
+  cards: readonly { id?: string; kind: "note" | "response"; title?: string; markdown: string }[];
+  fromNodeId?: CanvasNodeId;
+  edgeKind?: LinkKind;
+  autoLayout?: boolean;
+  edges?: readonly { source: string; target: string; edgeKind?: LinkKind }[];
+};
+type ConnectNodesInput = CanvasGetInput & {
+  sourceNodeId: CanvasNodeId;
+  targetNodeId: CanvasNodeId;
+  edgeKind?: LinkKind;
+};
+
+const makeEdge = Effect.fnUntraced(function* (
+  source: CanvasNode,
+  target: CanvasNode,
+  edgeKind: LinkKind = "context",
+) {
+  return {
+    id: CanvasEdgeId.make(yield* randomUuidV4),
+    canvasId: source.canvasId,
+    sourceNodeId: source.id,
+    targetNodeId: target.id,
+    edgeKind,
+    ...(edgeKind === "context" && { selector: { kind: "whole_card" as const } }),
+  };
+});
+
+function edgeHandles(source: CanvasNode, target: CanvasNode) {
+  const a = cardBox(source),
+    b = cardBox(target);
+  return a.y + a.height <= b.y
+    ? { sourceHandle: "bottom", targetHandle: "top" }
+    : bestCanvasHandles(a, b);
+}
+
 export class CanvasOrchestrationService extends Context.Service<
   CanvasOrchestrationService,
   {
+    readonly resolveCanvasForThread: (
+      threadId: ThreadId,
+    ) => Effect.Effect<
+      | { canvasId: CanvasId; currentNodeId?: CanvasNodeId; currentPromptNodeId?: CanvasNodeId }
+      | undefined,
+      CanvasRpcError
+    >;
+    readonly createCards: (input: CreateCardsInput) => Effect.Effect<CanvasDelta, CanvasRpcError>;
+    readonly connectNodes: (
+      input: ConnectNodesInput,
+    ) => Effect.Effect<
+      | { created: true; edge: CanvasEdge; delta: CanvasDelta }
+      | { created: false; edge: CanvasEdge; revision: number },
+      CanvasRpcError
+    >;
+    readonly focusNodes: (
+      input: CanvasGetInput & { nodeIds: readonly CanvasNodeId[] },
+    ) => Effect.Effect<void, CanvasRpcError>;
     readonly listSessions: (
       input: CanvasListSessionsInput,
     ) => Effect.Effect<CanvasListSessionsResult, CanvasRpcError>;
@@ -1603,6 +1659,184 @@ const make = Effect.gen(function* () {
   }
 
   return CanvasOrchestrationService.of({
+    resolveCanvasForThread: Effect.fn("CanvasOrchestrationService.resolveCanvasForThread")(
+      function* (threadId) {
+        const failure = (cause: unknown) =>
+          new CanvasError({ operation: "resolveCanvasForThread", cause });
+        let canvasId = yield* repo.findCanvasIdByThreadId(threadId).pipe(Effect.mapError(failure));
+        if (!canvasId) {
+          const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(failure));
+          if (shell?.lineage.relationshipToParent !== "subagent") return;
+          threadId = shell.lineage.rootThreadId;
+          canvasId = yield* repo.findCanvasIdByThreadId(threadId).pipe(Effect.mapError(failure));
+        }
+        if (!canvasId) return;
+        const { nodes, edges } = yield* read({ canvasId });
+        const current = nodes
+          .filter((n) => n.kind === "response" && n.backingThreadId === threadId)
+          .sort(
+            (a, b) =>
+              Number(b.runStatus === "running") - Number(a.runStatus === "running") ||
+              b.updatedAt.localeCompare(a.updatedAt),
+          )[0];
+        const prompt =
+          current &&
+          edges.find(
+            (e) =>
+              e.edgeKind === "spawn" &&
+              e.targetNodeId === current.id &&
+              nodes.some((n) => n.id === e.sourceNodeId && n.kind === "prompt"),
+          );
+        return {
+          canvasId,
+          ...(current && { currentNodeId: current.id }),
+          ...(prompt && { currentPromptNodeId: prompt.sourceNodeId }),
+        };
+      },
+    ),
+    createCards: Effect.fn("CanvasOrchestrationService.createCards")(function* (
+      input: CreateCardsInput,
+    ) {
+      const { canvasId, cards, fromNodeId } = input;
+      const invalid = new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+      if (!cards.length || cards.length > 12) return yield* invalid;
+      const snapshot = yield* read(input);
+      const refs = new Map<string, CanvasNode>(snapshot.nodes.map((n) => [n.id, n]));
+      const time = yield* nowIso;
+      let nodes: CanvasNode[] = [];
+      for (const { id: ref, kind, title, markdown } of cards) {
+        if (ref !== undefined && (!ref.trim() || refs.has(ref))) return yield* invalid;
+        const trimmedTitle = title?.trim();
+        const node: CanvasNode = {
+          id: CanvasNodeId.make(yield* randomUuidV4),
+          canvasId,
+          kind,
+          ...(trimmedTitle && { title: trimmedTitle }),
+          markdown,
+          parsedBlocks: parsePerforatedMarkdown(markdown),
+          ...(kind === "response" && { runStatus: "completed" }),
+          position: { x: nodes.length * (CARD_WIDTH + 96), y: 0 },
+          createdAt: time,
+          updatedAt: time,
+        };
+        nodes.push(node);
+        if (ref) refs.set(ref, node);
+      }
+      const edges: CanvasEdge[] = [];
+      const seenEdges = new Set<string>();
+      const pushEdge = Effect.fnUntraced(function* (
+        source: CanvasNode,
+        target: CanvasNode,
+        kind: LinkKind = "context",
+      ) {
+        const key = `${source.id}\0${target.id}\0${kind}`;
+        if (seenEdges.has(key)) return;
+        seenEdges.add(key);
+        edges.push(yield* makeEdge(source, target, kind));
+      });
+      if (fromNodeId) {
+        const source = snapshot.nodes.find((n) => n.id === fromNodeId);
+        if (!source || source.settledAt) return yield* invalid;
+        for (const target of nodes) yield* pushEdge(source, target, input.edgeKind);
+      }
+      for (const link of input.edges ?? []) {
+        const source = refs.get(link.source);
+        const target = refs.get(link.target);
+        if (!source || !target || source.settledAt || target.settledAt || source === target)
+          return yield* invalid;
+        yield* pushEdge(source, target, link.edgeKind);
+      }
+      if (input.autoLayout !== false) {
+        const endpoints = new Set(edges.flatMap((e) => [e.sourceNodeId, e.targetNodeId]));
+        const anchors = snapshot.nodes.filter((n) => endpoints.has(n.id) && isCanvasNodeVisible(n));
+        const group = [...anchors, ...nodes];
+        const layout = tidyCanvas(
+          group,
+          group.map((n) => ({ id: n.id, ...cardBox(n) })),
+          edges,
+        )?.changes.layout;
+        const position = (node: CanvasNode) =>
+          layout?.find((p) => p.id === node.id)?.position ?? node.position;
+        const anchor = anchors[0];
+        const dx = anchor ? anchor.position.x - position(anchor).x : 0;
+        const dy = anchor ? anchor.position.y - position(anchor).y : 0;
+        nodes = nodes.map((n) => ({
+          ...n,
+          position: { x: position(n).x + dx, y: position(n).y + dy },
+        }));
+        const occupied = snapshot.nodes.filter(isCanvasNodeVisible).map(cardBox);
+        const boxes = nodes.map(cardBox);
+        const overlaps = boxes.some((a) =>
+          occupied.some(
+            (b) =>
+              a.x < b.x + b.width + 48 &&
+              b.x < a.x + a.width + 48 &&
+              a.y < b.y + b.height + 48 &&
+              b.y < a.y + a.height + 48,
+          ),
+        );
+        if (overlaps) {
+          const minY = Math.min(...boxes.map((b) => b.y));
+          const maxY = Math.max(...boxes.map((b) => b.y + b.height));
+          const band = occupied.filter((b) => b.y < maxY + 48 && b.y + b.height + 48 > minY);
+          const shiftX =
+            Math.max(...(band.length ? band : occupied).map((b) => b.x + b.width)) +
+            96 -
+            Math.min(...boxes.map((b) => b.x));
+          nodes = nodes.map((n) => ({
+            ...n,
+            position: { x: n.position.x + shiftX, y: n.position.y },
+          }));
+        }
+      }
+      const byId = new Map([...snapshot.nodes, ...nodes].map((n) => [n.id, n]));
+      const upsertEdges = edges.map((edge) => ({
+        ...edge,
+        ...edgeHandles(byId.get(edge.sourceNodeId)!, byId.get(edge.targetNodeId)!),
+      }));
+      return yield* save({ canvasId, upsertNodes: nodes, upsertEdges });
+    }, locked),
+    connectNodes: Effect.fn("CanvasOrchestrationService.connectNodes")(function* (
+      input: ConnectNodesInput,
+    ) {
+      const { canvasId, sourceNodeId, targetNodeId, edgeKind = "context" } = input;
+      const snapshot = yield* read(input);
+      const source = snapshot.nodes.find((n) => n.id === sourceNodeId);
+      const target = snapshot.nodes.find((n) => n.id === targetNodeId);
+      if (!source || !target || source.settledAt || target.settledAt || source === target)
+        return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+      const existing = snapshot.edges.find(
+        (e) =>
+          e.sourceNodeId === sourceNodeId &&
+          e.targetNodeId === targetNodeId &&
+          e.edgeKind === edgeKind,
+      );
+      if (existing) return { created: false as const, edge: existing, revision: snapshot.revision };
+      const edge = {
+        ...(yield* makeEdge(source, target, edgeKind)),
+        ...edgeHandles(source, target),
+      };
+      const delta = yield* save({ canvasId, upsertEdges: [edge] });
+      return { created: true as const, edge, delta };
+    }, locked),
+    focusNodes: Effect.fn("CanvasOrchestrationService.focusNodes")(function* ({
+      canvasId,
+      nodeIds,
+    }) {
+      const { nodes } = yield* read({ canvasId });
+      if (
+        !nodeIds.length ||
+        nodeIds.length > 20 ||
+        !nodeIds.every((id) => nodes.some((n) => n.id === id && isCanvasNodeVisible(n)))
+      )
+        return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+      yield* PubSub.publish(events, {
+        type: "focus",
+        canvasId,
+        nodeIds,
+        focusId: yield* randomUuidV4,
+      });
+    }),
     listSessions,
     importSession,
     list,
@@ -1632,7 +1866,8 @@ const make = Effect.gen(function* () {
           const snapshot = yield* locked(get({ canvasId }), { canvasId });
           const updates = Stream.fromSubscription(subscription).pipe(
             Stream.filter((event) => {
-              if (event.type === "deleted") return event.canvasId === canvasId;
+              if (event.type === "deleted" || event.type === "focus")
+                return event.canvasId === canvasId;
               const change = event.type === "delta" ? event.delta : event.snapshot;
               return change.board.id === canvasId && change.revision > snapshot.revision;
             }),

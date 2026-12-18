@@ -1620,6 +1620,21 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "canvas-inspect":
+      label = resolve(msg("Inspect canvas"));
+      break;
+    case "canvas-read-node":
+      label = resolve(msg("Read a canvas card"));
+      break;
+    case "canvas-create-cards":
+      label = resolve(msg("Create canvas cards"));
+      break;
+    case "canvas-connect":
+      label = resolve(msg("Connect canvas cards"));
+      break;
+    case "canvas-focus":
+      label = resolve(msg("Focus on canvas cards"));
+      break;
     case "widget-list": {
       const count = selected.length;
       label = done

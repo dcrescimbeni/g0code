@@ -55,6 +55,11 @@ export type T3McpToolSummaryAction =
   | "environment-link"
   | "environment-unlink"
   | "environment-update"
+  | "canvas-inspect"
+  | "canvas-read-node"
+  | "canvas-create-cards"
+  | "canvas-connect"
+  | "canvas-focus"
   | "theme-read"
   | "theme-set"
   | "widget-set"
@@ -450,6 +455,14 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Update", "Updating", "Updated", "environment preferences"],
     "environment-update",
   ),
+  canvas_inspect: tool(["Inspect", "Inspecting", "Inspected", "canvas"], "canvas-inspect"),
+  canvas_read_node: tool(["Read", "Reading", "Read", "a canvas card"], "canvas-read-node"),
+  canvas_create_cards: tool(
+    ["Create", "Creating", "Created", "canvas cards"],
+    "canvas-create-cards",
+  ),
+  canvas_connect: tool(["Connect", "Connecting", "Connected", "canvas cards"], "canvas-connect"),
+  canvas_focus: tool(["Focus", "Focusing", "Focused", "on canvas cards"], "canvas-focus"),
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   t3_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),

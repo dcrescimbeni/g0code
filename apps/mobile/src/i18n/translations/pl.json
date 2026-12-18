@@ -8828,7 +8828,13 @@
   "82aeb2358dc16045": ["Oczekiwanie na ", ["groups"]],
   "1bd9dfcadea4c554": ["Uruchomiono ", ["groups"]],
   "5caab9cd43475707": ["Czeka na ciebie · ", ["kind"]],
-  "ece450a743ee54dc": ["Czeka na ciebie · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Czeka na ciebie · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Czeka na ciebie",
   "94d9357656f20c22": ["Czeka na ciebie · ", ["tasks"]],
   "d0a56145cb89b208": "Oczekiwanie na subagenta",
@@ -15462,6 +15468,11 @@
       }
     ]
   ],
+  "3d4a7bc239ab4134": "Sprawdź obszar roboczy",
+  "ded9a64a4e9931d0": "Odczytaj kartę na obszarze roboczym",
+  "0a68d4dc03bf1fd7": "Utwórz karty na obszarze roboczym",
+  "a258b6f89b7a5919": "Połącz karty na obszarze roboczym",
+  "e9dd899c44c9f331": "Wyśrodkuj widok na kartach obszaru roboczego",
   "b987a78de71290c0": [
     [
       "count",

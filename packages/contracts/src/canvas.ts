@@ -308,6 +308,12 @@ export const CanvasBoardListEvent = Schema.Union([
 export type CanvasBoardListEvent = typeof CanvasBoardListEvent.Type;
 
 export const CanvasStreamEvent = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("focus"),
+    canvasId: CanvasId,
+    nodeIds: Schema.Array(CanvasNodeId),
+    focusId: Schema.String,
+  }),
   Schema.Struct({ type: Schema.Literal("delta"), delta: CanvasDelta }),
   Schema.Struct({
     type: Schema.Literal("snapshot"),

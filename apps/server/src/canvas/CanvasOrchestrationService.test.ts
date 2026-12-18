@@ -643,6 +643,12 @@ function makeFixture(
             }),
         }),
         Layer.mock(ThreadManagement.ThreadManagementService)({
+          getThreadShell: (threadId) =>
+            Effect.succeed(
+              ProjectionStore.threadShellFromProjection(
+                imported.get(threadId) ?? projection(threadId),
+              ),
+            ),
           getThreadRecords: (threadId) =>
             Effect.sync(
               () =>
@@ -873,7 +879,7 @@ const settle = Effect.fn("test.settleCanvasTurn")(function* (
   const canvasId = started.delta.board.id;
   return yield* service.subscribe({ canvasId }).pipe(
     Stream.filter((event) => {
-      if (event.type === "deleted") return false;
+      if (event.type === "deleted" || event.type === "focus") return false;
       if (event.type === "snapshot") {
         const edge = event.snapshot.edges.find((entry) => entry.id === started.edgeId);
         return !edge || edge.toolSummary?.status !== "running";
@@ -994,6 +1000,116 @@ const seedSession = Effect.fn("test.seedSession")(function* (threadId: ThreadId)
 });
 
 describe("CanvasOrchestrationService", () => {
+  it.effect(
+    "creates linked batches around fixed anchors and focuses without changing revision",
+    () => {
+      const fixture = makeFixture();
+      return Effect.gen(function* () {
+        const service = yield* Canvas.CanvasOrchestrationService;
+        const canvasId = (yield* service.create({ projectId })).board.id;
+        const unrelated = card(canvasId, "top", "Unrelated", 0);
+        const root = { ...card(canvasId, "root", "Question", 800), position: { x: 800, y: 2000 } };
+        yield* service.saveGraph({ canvasId, createNodes: [unrelated, root] });
+        const batch = yield* service.createCards({
+          canvasId,
+          fromNodeId: root.id,
+          edgeKind: "spawn",
+          cards: [
+            { id: "a", kind: "response", markdown: "```ts\nconst a = 1;\n```" },
+            { id: "b", kind: "note", markdown: "Explanation" },
+          ],
+          edges: [
+            { source: root.id, target: "a", edgeKind: "spawn" },
+            { source: "a", target: "b" },
+          ],
+        });
+        const [a, b] = batch.upsertNodes;
+        expect(batch.upsertEdges.map((e) => [e.sourceNodeId, e.targetNodeId])).toEqual([
+          [root.id, a!.id],
+          [root.id, b!.id],
+          [a!.id, b!.id],
+        ]);
+        expect(a).toMatchObject({
+          runStatus: "completed",
+          parsedBlocks: [{ type: "code", language: "ts" }],
+        });
+        expect(a!.position.y).toBeGreaterThan(root.position.y);
+        const next = yield* service.createCards({
+          canvasId,
+          fromNodeId: root.id,
+          cards: [{ kind: "note", markdown: "More" }],
+        });
+        expect(next.upsertNodes[0]!.position.x).toBeGreaterThan(a!.position.x);
+        expect(next.upsertNodes[0]!.position.y).toBeGreaterThan(root.position.y);
+        const input = { canvasId, sourceNodeId: b!.id, targetNodeId: a!.id };
+        const first = yield* service.connectNodes(input);
+        expect(first.created).toBe(true);
+        expect(yield* service.connectNodes(input)).toMatchObject({
+          created: false,
+          edge: first.edge,
+        });
+        const pullEvent = yield* Stream.toPull(service.subscribe({ canvasId }));
+        const [initial] = yield* pullEvent;
+        expect(initial).toMatchObject({ type: "snapshot" });
+        yield* service.focusNodes({ canvasId, nodeIds: [a!.id, b!.id] });
+        expect(yield* pullEvent).toMatchObject([
+          { type: "focus", canvasId, nodeIds: [a!.id, b!.id] },
+        ]);
+        const after = yield* service.get({ canvasId });
+        expect(after.nodes.find((n) => n.id === root.id)?.position).toEqual(root.position);
+        expect(after.revision).toBe(next.revision + 1);
+        expect(
+          yield* Effect.flip(service.connectNodes({ ...input, targetNodeId: b!.id })),
+        ).toMatchObject({ _tag: "CanvasValidationError" });
+        yield* service.saveGraph({ canvasId, settle: { nodeIds: [root.id], settled: true } });
+        expect(yield* Effect.flip(service.connectNodes(input))).toMatchObject({
+          _tag: "CanvasValidationError",
+        });
+        for (const id of [root.id, CanvasNodeId.make("missing")]) {
+          expect(yield* Effect.flip(service.focusNodes({ canvasId, nodeIds: [id] }))).toMatchObject(
+            { _tag: "CanvasValidationError" },
+          );
+          expect(
+            yield* Effect.flip(
+              service.createCards({
+                canvasId,
+                cards: [{ id: "new", kind: "note", markdown: "Hi" }],
+                edges: [{ source: "new", target: id }],
+              }),
+            ),
+          ).toMatchObject({ _tag: "CanvasValidationError" });
+        }
+      }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+    },
+  );
+
+  it.effect("resolves a response's backing thread to its board and prompt", () => {
+    const fixture = makeFixture();
+    return Effect.gen(function* () {
+      const service = yield* Canvas.CanvasOrchestrationService;
+      const canvasId = (yield* service.create({ projectId })).board.id;
+      const root = card(canvasId, "root", "Question");
+      yield* service.saveGraph({ canvasId, createNodes: [root] });
+      fixture.replies.push({ markdown: "Answer" });
+      const run = yield* service.runPrompt({ canvasId, promptNodeId: root.id, modelSelection });
+      const snapshot = yield* settle(service, run);
+      const response = snapshot.nodes.find((n) => n.id === run.targetNodeId)!;
+      const rootThreadId = response.backingThreadId!;
+      const context = { canvasId, currentNodeId: response.id, currentPromptNodeId: root.id };
+      expect(yield* service.resolveCanvasForThread(rootThreadId)).toEqual(context);
+      const child = projection(ThreadId.make("child"));
+      fixture.imported.set(child.thread.id, {
+        ...child,
+        thread: {
+          ...child.thread,
+          lineage: { rootThreadId, parentThreadId: rootThreadId, relationshipToParent: "subagent" },
+        },
+      });
+      expect(yield* service.resolveCanvasForThread(child.thread.id)).toEqual(context);
+      expect(yield* service.resolveCanvasForThread(ThreadId.make("unrelated"))).toBeUndefined();
+    }).pipe(Effect.provide(fixture.layer));
+  });
+
   it.effect("settles connected cards and restores their geometry", () => {
     const fixture = makeFixture();
     return Effect.gen(function* () {
@@ -1112,6 +1228,7 @@ describe("CanvasOrchestrationService", () => {
         Stream.filter(
           (event) =>
             event.type !== "deleted" &&
+            event.type !== "focus" &&
             (event.type === "snapshot" ? event.snapshot.nodes : event.delta.upsertNodes).some(
               (node) => node.id === root.id && node.title === "Stream repair",
             ),

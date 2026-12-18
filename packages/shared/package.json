@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./canvasTidy": "./src/canvasTidy.ts",
     "./canvasGraph": "./src/canvasGraph.ts",
     "./canvasMarkdown": "./src/canvasMarkdown.ts",
     "./directoryEntries": "./src/directoryEntries.ts",

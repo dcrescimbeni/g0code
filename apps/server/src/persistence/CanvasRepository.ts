@@ -10,6 +10,7 @@ import {
   type CanvasSaveGraphInput,
   type CanvasSnapshot,
   type ProjectId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -75,6 +76,9 @@ export class CanvasRepository extends Context.Service<
       },
       RepositoryError
     >;
+    readonly findCanvasIdByThreadId: (
+      threadId: ThreadId,
+    ) => Effect.Effect<CanvasId | undefined, RepositoryError>;
     readonly list: (
       projectId?: ProjectId,
     ) => Effect.Effect<ReadonlyArray<CanvasBoard>, RepositoryError>;
@@ -184,6 +188,22 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.mapError(onError));
       return { threads, native };
     }),
+    findCanvasIdByThreadId: Effect.fn("CanvasRepository.findCanvasIdByThreadId")(
+      function* (threadId) {
+        const onError = toPersistenceSqlError("CanvasRepository.findCanvasIdByThreadId");
+        const [node] = yield* sql<{ canvas_id: CanvasId }>`
+        SELECT canvas_id FROM canvas_nodes WHERE json_extract(payload_json, '$.backingThreadId') = ${threadId}
+        ORDER BY updated_at DESC LIMIT 1
+      `.pipe(Effect.mapError(onError));
+        if (node) return node.canvas_id;
+        const [edge] = yield* sql<{ canvas_id: CanvasId }>`
+        SELECT e.canvas_id FROM canvas_edges e JOIN canvas_boards b ON b.id = e.canvas_id
+        WHERE json_extract(e.payload_json, '$.toolSummary.threadId') = ${threadId}
+        ORDER BY b.updated_at DESC LIMIT 1
+      `.pipe(Effect.mapError(onError));
+        return edge?.canvas_id;
+      },
+    ),
     list: Effect.fn("CanvasRepository.list")(function* (projectId) {
       const filter = projectId === undefined ? sql`` : sql`WHERE b.project_id = ${projectId}`;
       const rows = yield* sql`${boardRows} ${filter} ORDER BY b.updated_at DESC, b.id`.pipe(

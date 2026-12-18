@@ -8,7 +8,6 @@ import {
 } from "@t3tools/contracts";
 import {
   bestCanvasHandles,
-  normalizeCanvasHandle,
   CARD_WIDTH,
   type CanvasCardBox,
   type CanvasHandleSide,
@@ -21,15 +20,7 @@ export type CanvasEdgeHandles = {
   readonly targetHandle?: CanvasHandleSide;
 };
 
-export function canvasEdgeHandles(edge: CanvasEdge, targetKind: CanvasNode["kind"] | undefined) {
-  const artifact =
-    edge.edgeKind === "spawn" &&
-    (targetKind === "diff" || targetKind === "image" || targetKind === "file");
-  return {
-    sourceHandle: normalizeCanvasHandle(edge.sourceHandle, artifact ? "right" : "bottom"),
-    targetHandle: normalizeCanvasHandle(edge.targetHandle, artifact ? "left" : "top"),
-  };
-}
+export { canvasEdgeHandles } from "@t3tools/shared/canvasGraph";
 
 export const DEFAULT_PROMPT_HEIGHT = 240;
 

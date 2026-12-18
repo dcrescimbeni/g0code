@@ -343,6 +343,7 @@ export function CanvasPage({
             <CanvasSurface
               environmentId={environmentId}
               streamed={event.snapshot}
+              focus={event.focus}
               fileRequestIdRef={fileRequestIdRef}
             />
           </MarkdownFileRequestContext>
@@ -373,15 +374,38 @@ export function CanvasPage({
 function CanvasSurface({
   environmentId,
   streamed,
+  focus,
   fileRequestIdRef,
 }: {
   fileRequestIdRef: React.RefObject<number>;
   environmentId: EnvironmentId;
   streamed: CanvasSnapshot;
+  focus: { readonly nodeIds: readonly CanvasNodeId[]; readonly focusId: string } | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
   const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
+  const lastFocus = useRef<string | undefined>(undefined);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reposition the React Flow viewport once per server focus request.
+  useEffect(() => {
+    if (!focus || lastFocus.current === focus.focusId) return;
+    lastFocus.current = focus.focusId;
+    const duration = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0 : 320;
+    const nodes = focus.nodeIds.map((id) => ({ id }));
+    const frame = requestAnimationFrame(() => {
+      void flow.fitView({ nodes, padding: 0.2, maxZoom: 1, duration }).then((fitted) => {
+        if (fitted || lastFocus.current !== focus.focusId) return;
+        const target = streamed.nodes.find((node) => node.id === focus.nodeIds[0]);
+        if (target)
+          void flow.setCenter(
+            target.position.x + (target.width ?? CARD_WIDTH) / 2,
+            target.position.y + (target.height ?? 250) / 2,
+            { zoom: 0.85, duration },
+          );
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [flow, focus, streamed]);
   const sidebar = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useLocalStorage(

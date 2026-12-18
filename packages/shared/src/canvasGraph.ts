@@ -7,6 +7,16 @@ import type {
   ProjectId,
 } from "@t3tools/contracts";
 
+export function canvasEdgeHandles(edge: CanvasEdge, targetKind: CanvasNode["kind"] | undefined) {
+  const artifact =
+    edge.edgeKind === "spawn" &&
+    (targetKind === "diff" || targetKind === "image" || targetKind === "file");
+  return {
+    sourceHandle: normalizeCanvasHandle(edge.sourceHandle, artifact ? "right" : "bottom"),
+    targetHandle: normalizeCanvasHandle(edge.targetHandle, artifact ? "left" : "top"),
+  };
+}
+
 export function isCanvasNodeVisible(node: CanvasNode) {
   return !node.tuckedIntoNodeId && !node.settledAt;
 }

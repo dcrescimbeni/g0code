@@ -80,21 +80,39 @@ export function applyCanvasDelta(
   };
 }
 
+type BoardEvent =
+  | Extract<CanvasStreamEvent, { type: "deleted" }>
+  | {
+      type: "snapshot";
+      snapshot: CanvasSnapshot;
+      focus?: Pick<Extract<CanvasStreamEvent, { type: "focus" }>, "nodeIds" | "focusId">;
+    };
 function subscribeBoard(input: CanvasSubscribeInput) {
   return Stream.suspend(() => {
     let gap = false;
     return Stream.suspend(() => {
       let current: CanvasSnapshot | undefined;
+      let lastFocus: Extract<BoardEvent, { type: "snapshot" }>["focus"];
       gap = false;
       return subscribe(WS_METHODS.canvasSubscribe, input).pipe(
-        Stream.map((event): Exclude<CanvasStreamEvent, { type: "delta" }> | undefined => {
+        Stream.map((event): BoardEvent | undefined => {
           if (event.type === "deleted") return event;
+          if (event.type === "focus") {
+            lastFocus = { nodeIds: event.nodeIds, focusId: event.focusId };
+            return current && { type: "snapshot", snapshot: current, focus: lastFocus };
+          }
           current =
             event.type === "snapshot"
               ? event.snapshot
               : current && applyCanvasDelta(current, event.delta);
           gap ||= current === undefined;
-          return current && { type: "snapshot", snapshot: current };
+          return (
+            current && {
+              type: "snapshot",
+              snapshot: current,
+              ...(lastFocus && { focus: lastFocus }),
+            }
+          );
         }),
         Stream.takeWhile((event) => event !== undefined),
       );
