@@ -43,7 +43,7 @@ import {
 } from "./canvasUnread";
 import { CanvasSidebar, type CanvasSidebarSection } from "./CanvasSidebar";
 import { CanvasThreadFocusOverlay } from "./CanvasThreadFocusOverlay";
-import { deriveCanvasThreads, type CanvasThread } from "./canvasThreads";
+import { deriveCanvasThreads, type CanvasAttention, type CanvasThread } from "./canvasThreads";
 import { applyCanvasDelta } from "@t3tools/client-runtime/state/canvas";
 import {
   bestCanvasHandles,
@@ -104,7 +104,7 @@ import {
   type ReactFlowProps,
   type ResizeParams,
 } from "@xyflow/react";
-import { AsyncResult } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -154,6 +154,7 @@ import {
   primaryServerKeybindingsAtom,
   serverEnvironment,
 } from "~/state/server";
+import { environmentThreadShells } from "~/state/threads";
 import { usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -310,6 +311,24 @@ async function imageUpload(image: File): Promise<UploadChatAttachment | null> {
       }
     : null;
 }
+
+const canvasAttentionAtom = Atom.family((key: string) => {
+  const [environmentId, running] = JSON.parse(key) as [EnvironmentId, [CanvasNodeId, ThreadId][]];
+  return Atom.make((get) => {
+    const attention = new Map<CanvasNodeId, CanvasAttention>();
+    for (const [nodeId, threadId] of running) {
+      const shell = get(
+        environmentThreadShells.quietThreadShellAtom(scopeThreadRef(environmentId, threadId)),
+      );
+      if (shell?.hasPendingApprovals || shell?.pendingSubagentRequest === "approval") {
+        attention.set(nodeId, "approval");
+      } else if (shell?.hasPendingUserInput || shell?.pendingSubagentRequest === "user_input") {
+        attention.set(nodeId, "user_input");
+      }
+    }
+    return attention;
+  });
+});
 
 export function CanvasPage({
   environmentId,
@@ -515,6 +534,7 @@ function CanvasSurface({
   const canEdit = useAtomValue(canvasEnvironment.saveGraph.permissionAtom(environmentId));
   const canRun = useAtomValue(canvasEnvironment.runPrompt.permissionAtom(environmentId));
   const canCancelRun = useAtomValue(canvasEnvironment.cancelRun.permissionAtom(environmentId));
+  const canSteerRun = useAtomValue(canvasEnvironment.steerRun.permissionAtom(environmentId));
   const canUpload = useAtomValue(persistCanvasAttachments.permissionAtom(environmentId));
   const canMintFileUpload = useAtomValue(
     attachmentEnvironment.createUploadUrl.permissionAtom(environmentId),
@@ -539,6 +559,7 @@ function CanvasSurface({
   const saveGraph = useAtomCommand(canvasEnvironment.saveGraph);
   const dispatch = useAtomCommand(canvasEnvironment.runPrompt);
   const cancelRunCommand = useAtomCommand(canvasEnvironment.cancelRun);
+  const steerRunCommand = useAtomCommand(canvasEnvironment.steerRun);
   const persistAttachments = useAtomCommand(persistCanvasAttachments);
   const actions = useCanvasBoardActions(environmentId, board);
 
@@ -676,6 +697,11 @@ function CanvasSurface({
     viewportTimer.current = undefined;
     pendingViewport.current = undefined;
   };
+  const settleToast = useRef<string | undefined>(undefined);
+  const clearSettleToast = useStableCallback(() => {
+    if (settleToast.current) toastManager.close(settleToast.current);
+    settleToast.current = undefined;
+  });
   const tidyUndo = useRef<{ input: CanvasSaveGraphInput; toastId?: string } | undefined>(undefined);
   const [tidying, setTidying] = useState(false);
   const clearTidyUndo = useStableCallback(() => {
@@ -686,6 +712,7 @@ function CanvasSurface({
     if (!canEdit) return;
     if (input.viewport) cancelViewportSave();
     if (
+      input.settle ||
       input.layout?.length ||
       input.upsertEdges ||
       input.deleteEdgeIds ||
@@ -762,12 +789,13 @@ function CanvasSurface({
   useEffect(
     () => () => {
       clearTidyUndo();
+      clearSettleToast();
       for (const timer of cancelTimers.current.values()) clearTimeout(timer);
       cancelTimers.current.clear();
       void flushLayout();
       flushViewport(true);
     },
-    [flushLayout, flushViewport, clearTidyUndo],
+    [flushLayout, flushViewport, clearTidyUndo, clearSettleToast],
   );
 
   const rollbackDiff = useStableCallback(
@@ -1738,6 +1766,22 @@ function CanvasSurface({
     return result.value.stopped;
   });
 
+  const steerRun = useStableCallback(async (nodeId: CanvasNodeId, promptText: string) => {
+    if (!canSteerRun) return false;
+    const result = await steerRunCommand({
+      environmentId,
+      input: { canvasId: board.id, nodeId, promptText },
+    });
+    if (result._tag === "Success" && result.value.steered) return true;
+    const error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
+    toastManager.add({
+      type: "error",
+      title: gt`Could not steer this run`,
+      ...(error instanceof Error && error.message ? { description: error.message } : {}),
+    });
+    return false;
+  });
+
   function capturePhoto(target?: CanvasNode) {
     setCamera(target ? { target } : {});
   }
@@ -2188,11 +2232,18 @@ function CanvasSurface({
     };
   }, [keybindings, setSidebarOpen, sidebarOpen, popupOpen]);
 
-  const { threads, looseCards, threadIdByNodeId } = deriveCanvasThreads(
+  const runningThreads = snapshot.nodes.flatMap((node) =>
+    node.runStatus === "running" && node.backingThreadId ? [[node.id, node.backingThreadId]] : [],
+  );
+  const attentionByNodeId = useAtomValue(
+    canvasAttentionAtom(JSON.stringify([environmentId, runningThreads])),
+  );
+  const { threads, settledThreads, looseCards, threadIdByNodeId } = deriveCanvasThreads(
     snapshot.nodes,
     snapshot.edges,
     runningNodes,
     unreadNodeIds,
+    attentionByNodeId,
   );
   const selectedCanvasNodeIds = new Set<CanvasNodeId>(
     visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
@@ -2262,6 +2313,65 @@ function CanvasSurface({
     if (sidebar.isMobile) setMobileSidebarOpen(false);
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     void fitNodesInVisibleCanvas([visibleTargetId], duration);
+  });
+
+  const [restoreFocus, setRestoreFocus] = useState<{
+    id: CanvasNodeId;
+    cardId?: CanvasNodeId;
+    hostId?: CanvasNodeId;
+  }>();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React Flow must measure restored cards before fitting their new bounds.
+  useEffect(() => {
+    if (!restoreFocus) return;
+    const thread = threads.find((entry) => entry.id === threadIdByNodeId.get(restoreFocus.id));
+    if (
+      !thread ||
+      !thread.nodeIds.every((id) => nodeViews.get(id)?.measured || nodesById.get(id)?.height)
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      setRestoreFocus(undefined);
+      if (restoreFocus.cardId) focusCard(restoreFocus.cardId, restoreFocus.hostId);
+      else focusThread(thread);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restoreFocus, threads, threadIdByNodeId, nodeViews, nodesById, focusCard, focusThread]);
+
+  const unsettleThread = useStableCallback(
+    async (thread: CanvasThread, cardId?: CanvasNodeId, hostId?: CanvasNodeId) => {
+      clearSettleToast();
+      if (queuedLayout.current.size && !(await flushLayout())) return;
+      const delta = await saveChanges({ settle: { nodeIds: thread.nodeIds, settled: false } });
+      if (!delta) return;
+      setHoveredThreadId(undefined);
+      setRestoreFocus({ id: thread.id, ...(cardId && { cardId }), ...(hostId && { hostId }) });
+    },
+  );
+  const settleThread = useStableCallback(async (thread: CanvasThread) => {
+    if (queuedLayout.current.size && !(await flushLayout())) return;
+    const delta = await saveChanges({ settle: { nodeIds: thread.nodeIds, settled: true } });
+    if (!delta) return;
+    setSelectedThreadId((current) => (current === thread.id ? undefined : current));
+    setHoveredThreadId((current) => (current === thread.id ? undefined : current));
+    if (
+      panel &&
+      panel.kind !== "workspaceFile" &&
+      delta.upsertNodes.some(
+        (node) =>
+          node.id === panel.sourceNodeId ||
+          node.id === panel.fileNodeId ||
+          node.id === panelDraft?.id,
+      )
+    )
+      setPanel(undefined);
+    clearSettleToast();
+    const title = thread.title || gt`Untitled prompt`;
+    settleToast.current = toastManager.add({
+      type: "success",
+      title: gt`Settled "${{ title }}"`,
+      timeout: 8000,
+      actionProps: { children: gt`Undo`, onClick: () => void unsettleThread(thread) },
+    });
   });
 
   const createThreadFromSidebar = useStableCallback(() => {
@@ -2367,6 +2477,7 @@ function CanvasSurface({
         canEdit,
         canRun: canRun && !uploading,
         canCancelRun,
+        canSteerRun,
         canUpload: canUpload && !uploading,
         canUploadFiles: canUploadFiles && !uploading,
         annotateImage: (card, pinId) => setAnnotating({ card, pinId }),
@@ -2401,6 +2512,7 @@ function CanvasSurface({
         savePrompt,
         runPrompt,
         cancelRun,
+        steerRun,
         briefCount,
         panelTargetId:
           panel && panel.kind !== "file" && panel.kind !== "workspaceFile"
@@ -2685,7 +2797,14 @@ function CanvasSurface({
                 </svg>
               </ViewportPortal>
             )}
-            <CanvasThreadFocusOverlay thread={focusedThread} nodes={nodes} />
+            <CanvasThreadFocusOverlay
+              thread={focusedThread}
+              nodes={nodes}
+              {...(focusedThread &&
+                focusedThread.id === selectedThreadId &&
+                canEdit &&
+                focusedThread.status !== "running" && { canSettle: true, onSettle: settleThread })}
+            />
             <Controls
               position="bottom-right"
               orientation="horizontal"
@@ -2701,9 +2820,13 @@ function CanvasSurface({
             projectTitle={project?.title}
             snapshot={snapshot}
             threads={threads}
+            settledThreads={settledThreads}
+            onSettleThread={settleThread}
+            onUnsettleThread={unsettleThread}
             unreadNodeIds={unreadNodeIds}
             unreadFailedNodeIds={unreadFailedNodeIds}
             onMarkAllRead={markAllRead}
+            attentionByNodeId={attentionByNodeId}
             runningNodes={runningNodes}
             onTogglePin={togglePin}
             looseCards={looseCards}

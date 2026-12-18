@@ -49,6 +49,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.canvasUpdateBrief]: "canvas",
   [WS_METHODS.canvasRunPrompt]: "canvas",
   [WS_METHODS.canvasCancelRun]: "canvas",
+  [WS_METHODS.canvasSteerRun]: "canvas",
   [WS_METHODS.canvasRollbackDiff]: "canvas",
   [WS_METHODS.canvasCollapseToZettel]: "canvas",
   [WS_METHODS.canvasExpandZettel]: "canvas",

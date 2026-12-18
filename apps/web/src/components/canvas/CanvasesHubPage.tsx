@@ -157,11 +157,13 @@ function CanvasHubItem({
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium",
-        tone === "info"
-          ? "bg-info/15 text-info-foreground"
-          : tone === "destructive"
-            ? "bg-destructive/15 text-destructive"
-            : "bg-success/15 text-success-foreground",
+        tone === "warning"
+          ? "bg-warning/15 text-warning-foreground"
+          : tone === "info"
+            ? "bg-info/15 text-info-foreground"
+            : tone === "destructive"
+              ? "bg-destructive/15 text-destructive"
+              : "bg-success/15 text-success-foreground",
       )}
     >
       {tone === "info" ? (
@@ -172,7 +174,11 @@ function CanvasHubItem({
       ) : (
         <>
           <CanvasActivityDot tone={tone} />
-          {tone === "destructive" ? gt`Failed` : gt`Done`}
+          {tone === "warning"
+            ? gt`${{ count: entry.board.pendingAttentionCount }} waiting on you`
+            : tone === "destructive"
+              ? gt`Failed`
+              : gt`Done`}
         </>
       )}
     </span>
@@ -316,13 +322,15 @@ function CanvasHubItem({
     <li
       className={cn(
         "group/canvas-card flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/20",
-        tone === "info"
-          ? "border-info/45"
-          : tone === "destructive"
-            ? "border-destructive/45"
-            : tone === "success"
-              ? "border-success/45"
-              : "border-border",
+        tone === "warning"
+          ? "border-warning/45"
+          : tone === "info"
+            ? "border-info/45"
+            : tone === "destructive"
+              ? "border-destructive/45"
+              : tone === "success"
+                ? "border-success/45"
+                : "border-border",
       )}
     >
       <Link

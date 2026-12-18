@@ -92,13 +92,16 @@ describe("tidyCanvas", () => {
       });
     for (const edge of undo.upsertEdges!)
       expect(edge).toMatchObject({ sourceHandle: "top", targetHandle: "bottom" });
-    for (const { response, diff, image, follow } of branches) {
+    for (const { prompt, response, diff, image, follow } of branches) {
+      expect(at(prompt).x + prompt.width / 2).toBe(at(response).x + response.width / 2);
+      expect(at(follow).x + follow.width / 2).toBe(at(response).x + response.width / 2);
       expect(at(image).x).toBeGreaterThan(at(response).x);
       expect(at(image).y).toBe(at(response).y);
       expect(at(diff).y).toBeGreaterThan(at(image).y);
       expect(at(follow).y).toBeGreaterThan(at(diff).y + diff.height);
       expect(at(adjacent).x).toBeGreaterThan(at(diff).x + diff.width);
     }
+    expect(at(root).x).toBe(at(branches[2]!.prompt).x);
     expect(at(branches[1]!.prompt).x).toBeLessThan(at(branches[2]!.prompt).x);
   });
 
@@ -124,8 +127,8 @@ describe("tidyCanvas", () => {
 
   it("writes only changed handles on an already positioned board", () => {
     const response = card("response");
-    const image = card("image", 348);
-    const prompt = card("prompt", 174, 268);
+    const image = card("image", 332);
+    const prompt = card("prompt", 0, 244);
     const spawn = wire(response, image, "spawn");
     const context = {
       ...wire(image, prompt),
@@ -212,5 +215,77 @@ describe("tidyCanvas", () => {
     expect(at(note).y).toBe(at(response1).y);
     expect(at(note).y).toBeGreaterThan(at(prompt1).y);
     expect(at(prompt2).y).toBeGreaterThan(at(note).y);
+    expect(at(prompt1).x).toBe(at(response1).x);
+    expect(at(prompt2).x).toBe(at(response1).x);
+  });
+
+  it("keeps a single conversation column aligned when responses spawn artifacts", () => {
+    const prompt1 = card("prompt", 200, 0, 672, 180);
+    const response1 = card("response", 10, 200, 672, 300);
+    const diff1 = card("diff", 900, 220, 920, 420);
+    const prompt2 = card("prompt", 500, 650, 672, 180);
+    const response2 = card("response", 40, 900, 672, 260);
+    const image2 = card("image", 820, 920, 440, 320);
+    const prompt3 = card("prompt", 120, 1300, 672, 180);
+    const { at } = arrange(
+      [prompt1, response1, diff1, prompt2, response2, image2, prompt3],
+      [
+        wire(prompt1, response1, "spawn"),
+        wire(response1, diff1, "spawn"),
+        wire(response1, prompt2),
+        wire(prompt2, response2, "spawn"),
+        wire(response2, image2, "spawn"),
+        wire(response2, prompt3),
+      ],
+    );
+    for (const node of [prompt1, response1, prompt2, response2, prompt3]) {
+      expect(at(node).x).toBe(at(prompt1).x);
+    }
+    expect(at(diff1).x).toBe(at(response1).x + response1.width + 32);
+    expect(at(diff1).y).toBe(at(response1).y);
+    expect(at(image2).x).toBe(at(response2).x + response2.width + 32);
+    expect(at(image2).y).toBe(at(response2).y);
+  });
+
+  it("splits branching columns cleanly without shifting alignment for outer artifacts or uneven depth", () => {
+    const rootPrompt = card("prompt", 0, 0, 672, 180);
+    const rootResponse = card("response", 0, 220, 672, 240);
+    const rootDiff = card("diff", 700, 220, 672, 240);
+    const leftPrompt = card("prompt", 0, 500, 672, 180);
+    const leftResponse = card("response", 400, 720, 672, 240);
+    const leftFollow = card("prompt", 0, 1000, 672, 180);
+    const rightPrompt = card("prompt", 200, 500, 672, 180);
+    const rightResponse = card("response", -100, 720, 672, 240);
+    const rightDiff = card("diff", 900, 720, 920, 240);
+    const { at } = arrange(
+      [
+        rootPrompt,
+        rootResponse,
+        rootDiff,
+        leftPrompt,
+        leftResponse,
+        leftFollow,
+        rightPrompt,
+        rightResponse,
+        rightDiff,
+      ],
+      [
+        wire(rootPrompt, rootResponse, "spawn"),
+        wire(rootResponse, rootDiff, "spawn"),
+        wire(rootResponse, leftPrompt),
+        wire(rootResponse, rightPrompt),
+        wire(leftPrompt, leftResponse, "spawn"),
+        wire(leftResponse, leftFollow),
+        wire(rightPrompt, rightResponse, "spawn"),
+        wire(rightResponse, rightDiff, "spawn"),
+      ],
+    );
+    expect(at(leftPrompt).x).toBe(at(leftResponse).x);
+    expect(at(leftFollow).x).toBe(at(leftResponse).x);
+    expect(at(rightPrompt).x).toBe(at(rightResponse).x);
+    expect(at(leftPrompt).x).toBeLessThan(at(rightPrompt).x);
+    expect(at(rootResponse).x).toBe((at(leftPrompt).x + at(rightPrompt).x) / 2);
+    expect(at(rootPrompt).x).toBe(at(rootResponse).x);
+    expect(at(rightDiff).x).toBe(at(rightResponse).x + rightResponse.width + 32);
   });
 });

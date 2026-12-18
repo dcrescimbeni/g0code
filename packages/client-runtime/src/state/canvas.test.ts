@@ -9,6 +9,7 @@ it("replaces running summaries on replay and drops boards deleted while disconne
     title: "Ideas",
     nodeCount: 2,
     runningCount: 1,
+    pendingAttentionCount: 0,
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
   };

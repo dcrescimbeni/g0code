@@ -147,6 +147,8 @@ export function CanvasBriefPanel({
                 </blockquote>
                 {!node ? (
                   <T>Source deleted</T>
+                ) : node.settledAt ? (
+                  <T>Source settled</T>
                 ) : !isCanvasNodeVisible(node) ? (
                   <T>Source collapsed</T>
                 ) : (

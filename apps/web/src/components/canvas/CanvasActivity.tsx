@@ -20,6 +20,7 @@ export function useCanvasActivity(label: string, excludeBoardKey?: string) {
   const seen = useUiStateStore((state) => state.canvasBoardSeenAtByKey);
   const {
     tone,
+    attentionCount: waiting,
     runningRuns: running,
     unreadBoards: unread,
   } = summarizeCanvasActivity(entries, seen, excludeBoardKey ? { excludeBoardKey } : undefined);
@@ -31,7 +32,7 @@ export function useCanvasActivity(label: string, excludeBoardKey?: string) {
         : unread
           ? gt`${{ label }} · ${{ unread }} unread`
           : label;
-  return { tone, tooltip };
+  return { tone, tooltip: waiting ? gt`${{ tooltip }} · ${{ waiting }} waiting on you` : tooltip };
 }
 
 export function CanvasActivityDot({ tone, className }: { tone: CanvasTone; className?: string }) {
@@ -41,7 +42,13 @@ export function CanvasActivityDot({ tone, className }: { tone: CanvasTone; class
       aria-hidden
       className={cn(
         "size-2 shrink-0 rounded-full",
-        tone === "info" ? "bg-info" : tone === "destructive" ? "bg-destructive" : "bg-success",
+        tone === "warning"
+          ? "bg-warning"
+          : tone === "info"
+            ? "bg-info"
+            : tone === "destructive"
+              ? "bg-destructive"
+              : "bg-success",
         className,
       )}
     />
@@ -66,7 +73,9 @@ export function CanvasBoardIndicator({
     <span
       className="inline-flex"
       role="img"
-      aria-label={tone === "destructive" ? gt`Failed` : gt`Done`}
+      aria-label={
+        tone === "warning" ? gt`Needs attention` : tone === "destructive" ? gt`Failed` : gt`Done`
+      }
     >
       <CanvasActivityDot tone={tone} />
     </span>

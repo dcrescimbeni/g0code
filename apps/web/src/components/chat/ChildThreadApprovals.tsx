@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
-import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
+import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
 import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
@@ -18,24 +18,34 @@ import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
-function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
-  const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
+export function ThreadApproval({
+  thread,
+  approval,
+  title,
+}: {
+  thread: ScopedThreadRef;
+  approval: ThreadPendingApproval;
+  title?: string;
+}) {
+  const canRespond = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const gt = useGT();
   const messages = useMessages();
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { approval } = entry;
+
   return (
     <section
-      aria-label={gt`Approval from ${{ title: entry.title }}`}
+      aria-label={title === undefined ? gt`Approval needed` : gt`Approval from ${{ title }}`}
       className="rounded-lg border border-border bg-background p-3 text-xs"
     >
-      <p className="mb-2 font-medium">
-        <T>
-          Approval needed from <Var>{entry.title}</Var>
-        </T>
-      </p>
+      {title !== undefined && (
+        <p className="mb-2 font-medium">
+          <T>
+            Approval needed from <Var>{title}</Var>
+          </T>
+        </p>
+      )}
       {approval.pushHooks ? (
         <>
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
@@ -47,7 +57,11 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
       {approval.appName ? <p className="mt-2 text-muted-foreground">{approval.appName}</p> : null}
       {approval.responseCapability !== "live" ? (
         <p className="mt-2 text-warning">
-          <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+          {title === undefined ? (
+            <T>Provider process is gone. Stop this run and try again.</T>
+          ) : (
+            <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+          )}
         </p>
       ) : null}
       {approval.reason ? <p className="mt-2 text-muted-foreground">{approval.reason}</p> : null}
@@ -58,7 +72,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         <ComposerPendingApprovalActions
-          environmentId={entry.thread.environmentId}
+          environmentId={thread.environmentId}
           requestId={approval.requestId}
           isResponding={responding}
           canRespond={approval.responseCapability === "live"}
@@ -69,8 +83,8 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
             setResponding(true);
             setError(null);
             const result = await respond({
-              environmentId: entry.thread.environmentId,
-              input: { threadId: entry.thread.threadId, requestId, decision },
+              environmentId: thread.environmentId,
+              input: { threadId: thread.threadId, requestId, decision },
             });
             if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
               const failure = squashAtomCommandFailure(result);
@@ -100,13 +114,13 @@ export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef
   return (
     <div className="mb-2 flex max-h-80 flex-col gap-2 overflow-auto">
       {approvals.map((entry) => (
-        <ChildApproval
+        <ThreadApproval
           key={JSON.stringify([
             entry.thread.environmentId,
             entry.thread.threadId,
             entry.approval.requestId,
           ])}
-          entry={entry}
+          {...entry}
         />
       ))}
     </div>

@@ -72,6 +72,7 @@ export const CanvasContext = createContext<{
   canEdit: boolean;
   canRun: boolean;
   canCancelRun: boolean;
+  canSteerRun: boolean;
   canUpload: boolean;
   canUploadFiles: boolean;
   annotateImage: (card: CanvasNode, pinId?: string) => void;
@@ -124,6 +125,7 @@ export const CanvasContext = createContext<{
     selection: ModelSelection,
   ) => Promise<string | null>;
   cancelRun: (nodeId: CanvasNodeId) => Promise<boolean>;
+  steerRun: (nodeId: CanvasNodeId, promptText: string) => Promise<boolean>;
   onNodeResizeStart: (nodeId: CanvasNodeId) => void;
   onNodeResize: (nodeId: CanvasNodeId) => void;
   onNodeResizeEnd: (

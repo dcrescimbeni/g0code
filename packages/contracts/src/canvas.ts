@@ -192,6 +192,7 @@ export const CanvasNode = Schema.Struct({
   position: CanvasPosition,
   width: Schema.optionalKey(Schema.Number),
   height: Schema.optionalKey(Schema.Number),
+  settledAt: Schema.optionalKey(Schema.String),
   collapsed: Schema.optionalKey(Schema.Boolean),
   tuckedIntoNodeId: Schema.optionalKey(CanvasNodeId),
   title: Schema.optionalKey(Schema.String),
@@ -268,6 +269,7 @@ export const CanvasBoard = Schema.Struct({
   defaultModelSelection: Schema.optionalKey(ModelSelection),
   nodeCount: Schema.Int,
   runningCount: Schema.Int,
+  pendingAttentionCount: Schema.Int,
   lastRunCompletedAt: Schema.optionalKey(Schema.String),
   lastRunFailedAt: Schema.optionalKey(Schema.String),
   createdAt: Schema.String,
@@ -601,6 +603,9 @@ const CanvasNewNode = Schema.Struct({
 });
 
 export const CanvasSaveGraphInput = Schema.Struct({
+  settle: Schema.optionalKey(
+    Schema.Struct({ nodeIds: Schema.Array(CanvasNodeId), settled: Schema.Boolean }),
+  ),
   removeBriefEntryId: Schema.optionalKey(TrimmedNonEmptyString),
   canvasId: CanvasId,
   viewport: Schema.optionalKey(CanvasViewport),
@@ -646,6 +651,19 @@ export const CanvasCancelRunResult = Schema.Struct({
   stopped: Schema.Boolean,
 });
 export type CanvasCancelRunResult = typeof CanvasCancelRunResult.Type;
+
+export const CanvasSteerRunInput = Schema.Struct({
+  canvasId: CanvasId,
+  nodeId: CanvasNodeId,
+  promptText: TrimmedNonEmptyString,
+});
+export type CanvasSteerRunInput = typeof CanvasSteerRunInput.Type;
+
+export const CanvasSteerRunResult = Schema.Struct({
+  steered: Schema.Boolean,
+  delivery: Schema.optionalKey(Schema.Literals(["steered", "restarted"])),
+});
+export type CanvasSteerRunResult = typeof CanvasSteerRunResult.Type;
 
 export const CanvasRollbackDiffInput = Schema.Struct({
   canvasId: CanvasId,

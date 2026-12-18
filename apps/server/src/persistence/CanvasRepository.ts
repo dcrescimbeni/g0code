@@ -86,6 +86,9 @@ export class CanvasRepository extends Context.Service<
     readonly list: (
       projectId?: ProjectId,
     ) => Effect.Effect<ReadonlyArray<CanvasBoard>, RepositoryError>;
+    readonly getBoard: (
+      id: CanvasId,
+    ) => Effect.Effect<Pick<CanvasSnapshot, "board" | "revision"> | undefined, RepositoryError>;
     readonly get: (
       id: CanvasId,
       only?: CanvasSelection,
@@ -127,18 +130,31 @@ const make = Effect.gen(function* () {
     SELECT b.id, b.project_id AS "projectId", b.title, b.viewport_json AS "viewport",
       b.default_model_selection_json AS "defaultModelSelection",
       b.revision, b.created_at AS "createdAt", b.updated_at AS "updatedAt",
-      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id) AS "nodeCount",
-      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id
+      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id AND json_extract(payload_json, '$.settledAt') IS NULL) AS "nodeCount",
+      (SELECT COUNT(*) FROM canvas_nodes WHERE canvas_id = b.id AND json_extract(payload_json, '$.settledAt') IS NULL
         AND json_extract(payload_json, '$.runStatus') = 'running') AS "runningCount",
+      (SELECT COUNT(*) FROM canvas_nodes n
+        WHERE n.canvas_id = b.id AND json_extract(n.payload_json, '$.runStatus') = 'running'
+          AND json_extract(n.payload_json, '$.backingThreadId') IN (
+            SELECT thread_id FROM orchestration_v2_projection_runtime_requests WHERE status = 'pending'
+            UNION ALL
+            SELECT json_extract(t.payload_json, '$.lineage.rootThreadId')
+            FROM orchestration_v2_projection_runtime_requests r
+            JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
+            WHERE r.status = 'pending' AND t.deleted_at IS NULL
+              AND json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
+          )) AS "pendingAttentionCount",
       (SELECT MAX(json_extract(payload_json, '$.runCompletedAt')) FROM canvas_nodes
-        WHERE canvas_id = b.id AND json_extract(payload_json, '$.runStatus') IN ('completed', 'failed')) AS "lastRunCompletedAt",
+        WHERE canvas_id = b.id AND json_extract(payload_json, '$.settledAt') IS NULL AND kind = 'response' AND json_extract(payload_json, '$.runStatus') IN ('completed', 'failed')) AS "lastRunCompletedAt",
       (SELECT MAX(json_extract(payload_json, '$.runCompletedAt')) FROM canvas_nodes
-        WHERE canvas_id = b.id AND json_extract(payload_json, '$.runStatus') = 'failed') AS "lastRunFailedAt"
+        WHERE canvas_id = b.id AND json_extract(payload_json, '$.settledAt') IS NULL AND kind = 'response' AND json_extract(payload_json, '$.runStatus') = 'failed') AS "lastRunFailedAt"
     FROM canvas_boards b
   `;
 
   const getBoard = Effect.fn("CanvasRepository.getBoard")(function* (id: CanvasId) {
-    const rows = yield* sql`${boardRows} WHERE b.id = ${id}`;
+    const rows = yield* sql`${boardRows} WHERE b.id = ${id}`.pipe(
+      Effect.mapError(toPersistenceSqlError("CanvasRepository.getBoard")),
+    );
     const [row] = yield* decodeBoards(rows).pipe(
       Effect.mapError(toPersistenceDecodeError("canvas board")),
     );
@@ -146,6 +162,7 @@ const make = Effect.gen(function* () {
   });
 
   return CanvasRepository.of({
+    getBoard,
     sessionIndex: Effect.fn("CanvasRepository.sessionIndex")(function* (projectId, limit) {
       const onError = toPersistenceSqlError("CanvasRepository.sessionIndex");
       // Generated spawns carry a tool summary. Imported spawns deliberately have none.

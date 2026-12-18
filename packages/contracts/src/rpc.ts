@@ -18,6 +18,8 @@ import {
   CanvasUpdateBriefInput,
   CanvasCancelRunInput,
   CanvasCancelRunResult,
+  CanvasSteerRunInput,
+  CanvasSteerRunResult,
   CanvasRunPromptInput,
   CanvasRunPromptResult,
   CanvasSaveGraphInput,
@@ -738,6 +740,7 @@ export const WS_METHODS = {
   canvasUpdateBrief: "canvas.v2.updateBrief",
   canvasRunPrompt: "canvas.v2.runPrompt",
   canvasCancelRun: "canvas.v2.cancelRun",
+  canvasSteerRun: "canvas.v2.steerRun",
   canvasRollbackDiff: "canvas.v2.rollbackDiff",
   canvasCollapseToZettel: "canvas.v2.collapseToZettel",
   canvasExpandZettel: "canvas.v2.expandZettel",
@@ -2871,6 +2874,12 @@ const WsCanvasCancelRunRpc = Rpc.make(WS_METHODS.canvasCancelRun, {
   error: CanvasRpcError,
 });
 
+const WsCanvasSteerRunRpc = Rpc.make(WS_METHODS.canvasSteerRun, {
+  payload: CanvasSteerRunInput,
+  success: CanvasSteerRunResult,
+  error: CanvasRpcError,
+});
+
 const WsCanvasRollbackDiffRpc = Rpc.make(WS_METHODS.canvasRollbackDiff, {
   payload: CanvasRollbackDiffInput,
   success: CanvasDelta,
@@ -2903,6 +2912,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsCanvasUpdateBriefRpc,
   WsCanvasRunPromptRpc,
   WsCanvasCancelRunRpc,
+  WsCanvasSteerRunRpc,
   WsCanvasRollbackDiffRpc,
   WsCanvasCollapseToZettelRpc,
   WsCanvasExpandZettelRpc,

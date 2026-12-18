@@ -8,10 +8,10 @@ import {
 
 import { canvasEdgeHandles } from "./canvasGraph";
 
-const COLUMN_GAP = 136;
-const ROW_GAP = 88;
-const SIBLING_GAP = 72;
-const SIDECAR_GAP = 48;
+const COLUMN_GAP = 96;
+const ROW_GAP = 64;
+const SIBLING_GAP = 48;
+const SIDECAR_GAP = 32;
 
 type Card = CanvasCardBox & Pick<CanvasNode, "id" | "kind">;
 type Unit = {
@@ -46,20 +46,27 @@ function groupCards(cards: Map<CanvasNodeId, Card>, edges: readonly CanvasEdge[]
       rank: 0,
     });
   }
-  for (const { sourceNodeId, targetNodeId, edgeKind } of edges) {
-    if (edgeKind !== "spawn" || parents.get(targetNodeId)?.size !== 1) continue;
-    const parent = owner.get(sourceNodeId)!;
-    const artifact = cards.get(targetNodeId)!;
-    if (
-      parent.card.id === sourceNodeId &&
-      (parent.card.kind === "prompt" || parent.card.kind === "response") &&
-      (artifact.kind === "diff" || artifact.kind === "image" || artifact.kind === "file") &&
-      owner.get(targetNodeId) !== parent
-    ) {
-      parent.sidecars.push(artifact);
-      owner.set(targetNodeId, parent);
+  const attachSidecars = (allowDiffHost: boolean) => {
+    for (const { sourceNodeId, targetNodeId, edgeKind } of edges) {
+      if (edgeKind !== "spawn" || parents.get(targetNodeId)?.size !== 1) continue;
+      const parent = owner.get(sourceNodeId)!;
+      const artifact = cards.get(targetNodeId)!;
+      const validHost = allowDiffHost
+        ? parent.card.kind === "diff" && artifact.kind !== "diff"
+        : parent.card.kind === "prompt" || parent.card.kind === "response";
+      if (
+        parent.card.id === sourceNodeId &&
+        validHost &&
+        (artifact.kind === "diff" || artifact.kind === "image" || artifact.kind === "file") &&
+        owner.get(targetNodeId) !== parent
+      ) {
+        parent.sidecars.push(artifact);
+        owner.set(targetNodeId, parent);
+      }
     }
-  }
+  };
+  attachSidecars(false);
+  attachSidecars(true);
   for (const { sourceNodeId, targetNodeId } of edges) {
     const from = owner.get(sourceNodeId)!;
     const to = owner.get(targetNodeId)!;
@@ -145,35 +152,172 @@ function rankColumn(column: Unit[]) {
   }
 }
 
+const spanMid = (values: readonly number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+const minCenterDistance = (left: Unit, right: Unit) =>
+  left.width - left.card.width / 2 + SIBLING_GAP + right.card.width / 2;
+
+function packRow(row: readonly Unit[], targets: readonly (number | undefined)[]) {
+  const offsets: number[] = [0];
+  for (let i = 1; i < row.length; i++) {
+    offsets.push(offsets[i - 1]! + minCenterDistance(row[i - 1]!, row[i]!));
+  }
+  type Block = { sum: number; weight: number; count: number };
+  const blocks: Block[] = [];
+  const blockMean = (block: Block) => (block.weight > 0 ? block.sum / block.weight : 0);
+  for (let i = 0; i < row.length; i++) {
+    const target = targets[i];
+    blocks.push(
+      target === undefined
+        ? { sum: 0, weight: 0, count: 1 }
+        : { sum: target - offsets[i]!, weight: 1, count: 1 },
+    );
+    while (blocks.length >= 2) {
+      const right = blocks.at(-1)!;
+      const left = blocks.at(-2)!;
+      if (
+        (left.weight === 0 && right.weight > 0) ||
+        (left.weight > 0 && right.weight === 0) ||
+        (left.weight > 0 && right.weight > 0 && blockMean(left) > blockMean(right))
+      ) {
+        left.sum += right.sum;
+        left.weight += right.weight;
+        left.count += right.count;
+        blocks.pop();
+      } else {
+        break;
+      }
+    }
+  }
+  const centers: number[] = [];
+  let index = 0;
+  for (const block of blocks) {
+    const z = blockMean(block);
+    for (let k = 0; k < block.count; k++) {
+      centers.push(z + offsets[index]!);
+      index++;
+    }
+  }
+  return centers;
+}
+
+function orderRow(row: readonly Unit[], parentTarget: (unit: Unit) => number | undefined) {
+  const anchored: { unit: Unit; target: number }[] = [];
+  const floating: Unit[] = [];
+  for (const unit of row) {
+    const target = parentTarget(unit);
+    if (target === undefined) floating.push(unit);
+    else anchored.push({ unit, target });
+  }
+  anchored.sort((a, b) => a.target - b.target || horizontalOrder(a.unit, b.unit));
+  if (!floating.length) return anchored.map((entry) => entry.unit);
+  if (!anchored.length) return floating.sort(horizontalOrder);
+  const buckets: Unit[][] = Array.from({ length: anchored.length + 1 }, () => []);
+  for (const unit of floating.sort(horizontalOrder)) {
+    let slot = 0;
+    for (const { unit: other } of anchored) {
+      if (horizontalOrder(other, unit) < 0) slot++;
+    }
+    buckets[slot]!.push(unit);
+  }
+  const ordered: Unit[] = [];
+  for (let i = 0; i < anchored.length; i++) {
+    ordered.push(...buckets[i]!, anchored[i]!.unit);
+  }
+  ordered.push(...buckets[anchored.length]!);
+  return ordered;
+}
+
 function arrange(units: Unit[], x: number, y: number) {
   const { columns, loose } = workstreams(units);
   const boxes = new Map<CanvasNodeId, CanvasCardBox>();
   for (const column of columns) rankColumn(column);
-  if (loose.length) columns.push(loose);
+  const isContextInput = (unit: Unit) =>
+    unit.parents.size === 0 && unit.card.kind !== "prompt" && unit.card.kind !== "response";
+  const forwardParents = (unit: Unit) => [...unit.parents].filter((p) => p.rank < unit.rank);
+  const forwardChildren = (unit: Unit) => [...unit.children].filter((c) => c.rank > unit.rank);
+  const spineParents = (unit: Unit) => {
+    const parents = forwardParents(unit);
+    const spine = parents.filter((p) => !isContextInput(p));
+    return spine.length ? spine : parents;
+  };
+  const isSideAttachment = (unit: Unit) => {
+    if (!isContextInput(unit)) return false;
+    const children = forwardChildren(unit);
+    return (
+      children.length > 0 &&
+      children.every((child) => forwardParents(child).some((parent) => !isContextInput(parent)))
+    );
+  };
+
   for (const column of columns) {
-    const rows: Unit[][] = [];
-    for (const unit of column) (rows[unit.rank] ??= []).push(unit);
-    const widths = rows.map((row) => row.reduce((w, u) => w + u.width + SIBLING_GAP, -SIBLING_GAP));
-    const width = widths.reduce((a, b) => Math.max(a, b), 0);
+    const rawRows: Unit[][] = [];
+    for (const unit of column) (rawRows[unit.rank] ??= []).push(unit);
+    const rows = rawRows.filter(Boolean);
+    const centers = new Map<Unit, number>();
+    const orderedRows: Unit[][] = [];
+    const parentTarget = (unit: Unit) => {
+      const parents = spineParents(unit);
+      return parents.length ? spanMid(parents.map((p) => centers.get(p)!)) : undefined;
+    };
+    for (const rawRow of rows) {
+      const row = orderRow(rawRow, parentTarget);
+      orderedRows.push(row);
+      const packed = packRow(row, row.map(parentTarget));
+      for (const [i, unit] of row.entries()) centers.set(unit, packed[i]!);
+    }
+    for (let r = orderedRows.length - 1; r >= 0; r--) {
+      const row = orderedRows[r]!;
+      const targets = row.map((unit) => {
+        if (isSideAttachment(unit)) return undefined;
+        const children = forwardChildren(unit);
+        return children.length ? spanMid(children.map((c) => centers.get(c)!)) : centers.get(unit)!;
+      });
+      const packed = packRow(row, targets);
+      for (const [i, unit] of row.entries()) centers.set(unit, packed[i]!);
+    }
+    let minLeft = Infinity;
+    for (const unit of column) {
+      minLeft = Math.min(minLeft, centers.get(unit)! - unit.card.width / 2);
+    }
+    const shift = x - minLeft;
+    let maxRight = x;
     let top = y;
-    for (const [index, row] of rows.entries()) {
-      if (column !== loose) row.sort(horizontalOrder);
-      let left = x + (width - widths[index]!) / 2;
+    for (const row of orderedRows) {
+      let height = 0;
+      for (const unit of row) {
+        const { card } = unit;
+        const left = centers.get(unit)! - card.width / 2 + shift;
+        boxes.set(card.id, { ...card, x: left, y: top });
+        maxRight = Math.max(maxRight, left + card.width);
+        let sideY = top;
+        for (const sidecar of unit.sidecars) {
+          const sideX = left + card.width + SIDECAR_GAP;
+          boxes.set(sidecar.id, { ...sidecar, x: sideX, y: sideY });
+          maxRight = Math.max(maxRight, sideX + sidecar.width);
+          sideY += sidecar.height + SIDECAR_GAP;
+        }
+        height = Math.max(height, unit.height);
+      }
+      top += height + ROW_GAP;
+    }
+    x = maxRight + COLUMN_GAP;
+  }
+
+  if (loose.length) {
+    const rawRows: Unit[][] = [];
+    for (const unit of loose) (rawRows[unit.rank] ??= []).push(unit);
+    let top = y;
+    for (const row of rawRows.filter(Boolean)) {
+      let left = x;
       let height = 0;
       for (const unit of row) {
         const { card } = unit;
         boxes.set(card.id, { ...card, x: left, y: top });
-        let sideY = top;
-        for (const sidecar of unit.sidecars) {
-          boxes.set(sidecar.id, { ...sidecar, x: left + card.width + SIDECAR_GAP, y: sideY });
-          sideY += sidecar.height + SIDECAR_GAP;
-        }
         left += unit.width + SIBLING_GAP;
         height = Math.max(height, unit.height);
       }
       top += height + ROW_GAP;
     }
-    x += width + COLUMN_GAP;
   }
   return boxes;
 }

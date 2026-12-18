@@ -18,6 +18,7 @@ import { cn } from "~/lib/utils";
 import { useCanvas, type CanvasResizeDirection } from "../canvasContext";
 import { CanvasPinButton } from "../CanvasPinButton";
 import { CARD_SIZE_LIMITS } from "../canvasGraph";
+import { canTrackCanvasNodeUnread } from "../canvasUnread";
 
 const EDGE_CONTROLS = [
   { position: "left", direction: "horizontal" },
@@ -46,6 +47,7 @@ export function CanvasCard({
   kind,
   selected,
   running: runningProp = false,
+  attention = false,
   explicitHeight = false,
   input = false,
   contextSource = false,
@@ -63,6 +65,7 @@ export function CanvasCard({
   kind: CanvasNode["kind"];
   selected: boolean;
   running?: boolean;
+  attention?: boolean;
   explicitHeight?: boolean;
   input?: boolean;
   contextSource?: boolean;
@@ -91,6 +94,7 @@ export function CanvasCard({
   const card = nodesById.get(nodeId);
   const running = runningProp || card?.runStatus === "running";
   const isUnread = unreadNodeIds.has(nodeId);
+  const canToggleRead = !!card && canTrackCanvasNodeUnread(card);
   const isFailed = card?.runStatus === "failed";
   const toggleLabel = isUnread ? gt`Mark as read` : gt`Mark as unread`;
   const activate = (event: { target: EventTarget }) => {
@@ -132,7 +136,8 @@ export function CanvasCard({
         !running && isUnread && (isFailed ? "border-destructive/55" : "border-success/55"),
         !running && "data-selected:ring-1 data-selected:ring-inset data-selected:ring-primary",
         running && "border-2 border-dashed",
-        running && !selected && "border-info/50 dark:border-info-foreground/45",
+        attention && "border-warning/70 ring-2 ring-warning/20",
+        running && !attention && !selected && "border-info/50 dark:border-info-foreground/45",
         explicitHeight && "flex h-full flex-col",
       )}
     >
@@ -217,13 +222,15 @@ export function CanvasCard({
         data-canvas-card-header
         className={cn(
           "flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-t-xl border-b border-border px-3 py-1",
-          running
-            ? "bg-info/10 dark:bg-info/12"
-            : isUnread
-              ? isFailed
-                ? "bg-destructive/10"
-                : "bg-success/10"
-              : "bg-muted/35",
+          attention
+            ? "bg-warning/10"
+            : running
+              ? "bg-info/10 dark:bg-info/12"
+              : isUnread
+                ? isFailed
+                  ? "bg-destructive/10"
+                  : "bg-success/10"
+                : "bg-muted/35",
         )}
       >
         <div className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</div>
@@ -245,7 +252,7 @@ export function CanvasCard({
             </span>
           )}
           {actions}
-          {!running && card?.runCompletedAt && (
+          {!running && canToggleRead && (
             <span className="inline-flex opacity-0 group-hover/canvas-card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
               <SharedTooltipTrigger
                 label={toggleLabel}

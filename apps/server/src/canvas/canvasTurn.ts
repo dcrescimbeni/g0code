@@ -1,5 +1,6 @@
 import type {
   CanvasArrowToolSummary,
+  NodeId,
   OrchestrationV2DomainEvent,
   OrchestrationV2ThreadProjection,
   OrchestrationV2Run,
@@ -99,14 +100,23 @@ export function imageChildThreadIds(
 }
 
 export function makeCanvasTurn(runId: RunId) {
-  const assistant = new Map<string, { text: string; ordinal: number }>();
-  const messageText = new Map<string, string>();
+  type Answer = { nodeId: NodeId | null; text: string };
+  const assistant = new Map<string, Answer & { ordinal: number }>();
+  const messageText = new Map<string, Answer>();
+  const nodeRoots = new Map<NodeId, NodeId>();
   const tools = new Map<string, OrchestrationV2TurnItem>();
   let status: TurnStatus = "running";
   let turnId: string = runId;
   let nativeThreadRef: string | undefined;
   let providerThreadId: string | null = null;
-  let rootNodeId: string | null = null;
+  let rootNodeId: NodeId | null = null;
+
+  // A message or item can arrive before its execution node.
+  const currentAnswer = ({ nodeId }: Answer) =>
+    rootNodeId === null ||
+    nodeId === null ||
+    nodeId === rootNodeId ||
+    nodeRoots.get(nodeId) === rootNodeId;
 
   return {
     get status() {
@@ -162,17 +172,17 @@ export function makeCanvasTurn(runId: RunId) {
       }
       return images;
     },
-    markdown: () =>
-      assistant.size
-        ? [...assistant.values()]
-            .sort((a, b) => a.ordinal - b.ordinal)
-            .map(({ text }) => text)
-            .join("\n\n")
-        : [...messageText.values()].join("\n\n"),
+    markdown() {
+      const items = [...assistant.values()].filter(currentAnswer);
+      const answers = items.length
+        ? items.sort((a, b) => a.ordinal - b.ordinal)
+        : [...messageText.values()].filter(currentAnswer);
+      return answers.map(({ text }) => text).join("\n\n");
+    },
     restore(
       records: Pick<
         OrchestrationV2ThreadProjection,
-        "runs" | "messages" | "turnItems" | "providerThreads" | "providerTurns"
+        "runs" | "nodes" | "messages" | "turnItems" | "providerThreads" | "providerTurns"
       >,
     ) {
       const run = records.runs.find((entry) => entry.id === runId);
@@ -187,6 +197,7 @@ export function makeCanvasTurn(runId: RunId) {
         if (payload.nodeId === run.rootNodeId)
           this.apply({ type: "provider-turn.updated", payload, runId });
       }
+      for (const payload of records.nodes) this.apply({ type: "node.updated", payload });
       for (const payload of records.messages) this.apply({ type: "message.updated", payload });
       for (const payload of records.turnItems) this.apply({ type: "turn-item.updated", payload });
     },
@@ -196,6 +207,15 @@ export function makeCanvasTurn(runId: RunId) {
           if (event.payload.id !== runId) return false;
           status = canvasRunStatus(event.payload.status);
           providerThreadId = event.payload.providerThreadId;
+          // Interrupt-and-restart keeps the run and its tool history, but replaces its answer.
+          if (
+            rootNodeId !== null &&
+            event.payload.rootNodeId !== null &&
+            event.payload.rootNodeId !== rootNodeId
+          ) {
+            assistant.clear();
+            messageText.clear();
+          }
           rootNodeId = event.payload.rootNodeId;
           return true;
         case "provider-thread.updated":
@@ -209,10 +229,16 @@ export function makeCanvasTurn(runId: RunId) {
           turnId = event.payload.id;
           nativeThreadRef = event.payload.nativeThreadRef?.nativeId ?? nativeThreadRef;
           return true;
+        case "node.updated": {
+          const node = event.payload;
+          if (node.runId !== runId || nodeRoots.get(node.id) === node.rootNodeId) return false;
+          nodeRoots.set(node.id, node.rootNodeId);
+          return node.kind === "assistant_message";
+        }
         case "message.updated": {
           const message = event.payload;
           if (message.runId !== runId || message.role !== "assistant") return false;
-          messageText.set(message.id, message.text);
+          messageText.set(message.id, { nodeId: message.nodeId, text: message.text });
           const item = assistant.get(message.id);
           if (item) assistant.set(message.id, { ...item, text: message.text });
           return true;
@@ -224,8 +250,11 @@ export function makeCanvasTurn(runId: RunId) {
             case "assistant_message":
               if (item.phase === "commentary" || item.delivery === "async") return false;
               assistant.set(item.messageId, {
+                nodeId: item.nodeId,
                 ordinal: item.ordinal,
-                text: item.textOmitted ? (messageText.get(item.messageId) ?? item.text) : item.text,
+                text: item.textOmitted
+                  ? (messageText.get(item.messageId)?.text ?? item.text)
+                  : item.text,
               });
               return true;
             case "command_execution":

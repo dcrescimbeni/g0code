@@ -1,7 +1,13 @@
 import type { CanvasEdge, CanvasNode, CanvasNodeId } from "@t3tools/contracts";
-import { hasUpstreamPrompt, isCanvasNodeVisible } from "@t3tools/shared/canvasGraph";
+import {
+  canvasComponents,
+  hasUpstreamPrompt,
+  isCanvasNodeVisible,
+} from "@t3tools/shared/canvasGraph";
 
 export type CanvasThreadStatus = "running" | "failed" | "done" | "idle";
+
+export type CanvasAttention = "approval" | "user_input";
 
 export type CanvasThreadItem = {
   readonly node: CanvasNode;
@@ -10,6 +16,8 @@ export type CanvasThreadItem = {
   readonly isTucked: boolean;
   readonly hostNodeId?: CanvasNodeId;
   readonly status: CanvasThreadStatus;
+  readonly attention?: CanvasAttention;
+  readonly hasAttentionDescendant: boolean;
   readonly isUnread: boolean;
   readonly hasUnreadDescendant: boolean;
   readonly hasRunningDescendant: boolean;
@@ -18,6 +26,7 @@ export type CanvasThreadItem = {
 };
 
 export type CanvasThread = {
+  readonly settledAt?: string;
   readonly id: CanvasNodeId;
   readonly anchorNodeId: CanvasNodeId;
   readonly title: string;
@@ -27,6 +36,7 @@ export type CanvasThread = {
   readonly unreadCount: number;
   readonly hasUnreadFailure: boolean;
   readonly runningCount: number;
+  readonly attentionCount: number;
   readonly rootItems: readonly CanvasThreadItem[];
   readonly items: readonly CanvasThreadItem[];
 };
@@ -131,17 +141,63 @@ function pickAnchorNode(
   return [...component].sort(compareAnchorOrder)[0]!;
 }
 
+function descendantActivity(children: readonly CanvasThreadItem[]) {
+  return {
+    hasAttentionDescendant: children.some(
+      (child) => child.attention || child.hasAttentionDescendant,
+    ),
+    hasUnreadDescendant: children.some((child) => child.isUnread || child.hasUnreadDescendant),
+    hasRunningDescendant: children.some(
+      (child) => child.status === "running" || child.hasRunningDescendant,
+    ),
+  };
+}
+
 export function deriveCanvasThreads(
   nodes: readonly CanvasNode[],
   edges: readonly CanvasEdge[],
   runningNodes: ReadonlySet<CanvasNodeId>,
   unreadNodes: ReadonlySet<CanvasNodeId> = new Set(),
-): {
-  readonly threads: readonly CanvasThread[];
-  readonly looseCards: readonly CanvasNode[];
-  readonly threadIdByNodeId: ReadonlyMap<CanvasNodeId, CanvasNodeId>;
-} {
-  const visibleNodes = nodes.filter(isCanvasNodeVisible);
+  attentionByNodeId: ReadonlyMap<CanvasNodeId, CanvasAttention> = new Map(),
+) {
+  const active = buildThreads(
+    nodes,
+    nodes.filter(isCanvasNodeVisible),
+    edges,
+    runningNodes,
+    unreadNodes,
+    attentionByNodeId,
+  );
+  const settled = buildThreads(
+    nodes,
+    nodes.filter((node) => node.settledAt && !node.collapsed && !node.tuckedIntoNodeId),
+    edges,
+    new Set(),
+    new Set(),
+    new Map(),
+  );
+  return {
+    ...active,
+    settledThreads: settled.threads.sort((a, b) =>
+      compareStrings(b.settledAt ?? "", a.settledAt ?? ""),
+    ),
+    settledThreadIdByNodeId: settled.threadIdByNodeId,
+  };
+}
+
+function buildThreads(
+  nodes: readonly CanvasNode[],
+  visibleNodes: readonly CanvasNode[],
+  edges: readonly CanvasEdge[],
+  runningNodes: ReadonlySet<CanvasNodeId>,
+  unreadNodes: ReadonlySet<CanvasNodeId>,
+  attentionByNodeId: ReadonlyMap<CanvasNodeId, CanvasAttention>,
+) {
+  const attentionFor = (id: CanvasNodeId) => {
+    const attention = attentionByNodeId.get(id);
+    return attention ? { attention } : {};
+  };
+
   const visibleById = new Map(visibleNodes.map((node) => [node.id, node]));
   const tuckedByHost = new Map<CanvasNodeId, CanvasNode[]>();
 
@@ -155,28 +211,12 @@ export function deriveCanvasThreads(
     list.sort(compareAnchorOrder);
   }
 
-  const undirected = new Map<CanvasNodeId, Set<CanvasNodeId>>();
   const incoming = new Map<CanvasNodeId, CanvasEdge[]>();
   const outgoing = new Map<CanvasNodeId, CanvasEdge[]>();
 
-  const linkUndirected = (a: CanvasNodeId, b: CanvasNodeId) => {
-    let setA = undirected.get(a);
-    if (!setA) {
-      setA = new Set();
-      undirected.set(a, setA);
-    }
-    setA.add(b);
-    let setB = undirected.get(b);
-    if (!setB) {
-      setB = new Set();
-      undirected.set(b, setB);
-    }
-    setB.add(a);
-  };
-
   for (const edge of edges) {
     if (!visibleById.has(edge.sourceNodeId) || !visibleById.has(edge.targetNodeId)) continue;
-    linkUndirected(edge.sourceNodeId, edge.targetNodeId);
+
     if (edge.edgeKind === "context" || edge.edgeKind === "spawn") {
       const inList = incoming.get(edge.targetNodeId);
       if (inList) inList.push(edge);
@@ -188,7 +228,6 @@ export function deriveCanvasThreads(
     }
   }
 
-  const visitedComponents = new Set<CanvasNodeId>();
   const rawThreads: Array<{
     anchor: CanvasNode;
     component: CanvasNode[];
@@ -196,22 +235,7 @@ export function deriveCanvasThreads(
   }> = [];
   const looseCards: CanvasNode[] = [];
 
-  for (const start of visibleNodes) {
-    if (visitedComponents.has(start.id)) continue;
-    const component: CanvasNode[] = [];
-    const queue: CanvasNodeId[] = [start.id];
-    visitedComponents.add(start.id);
-    while (queue.length > 0) {
-      const currentId = queue.shift()!;
-      const node = visibleById.get(currentId);
-      if (node) component.push(node);
-      for (const neighbor of undirected.get(currentId) ?? []) {
-        if (visitedComponents.has(neighbor)) continue;
-        visitedComponents.add(neighbor);
-        queue.push(neighbor);
-      }
-    }
-
+  for (const component of canvasComponents(visibleById, edges)) {
     const tuckedInComponent = component.flatMap((node) => tuckedByHost.get(node.id) ?? []);
     const allNodes = [...component, ...tuckedInComponent];
     const isThread = allNodes.some(
@@ -224,7 +248,7 @@ export function deriveCanvasThreads(
         runningNodes.has(node.id),
     );
 
-    if (!isThread) {
+    if (!isThread && !component[0]?.settledAt) {
       looseCards.push(...component);
       continue;
     }
@@ -242,13 +266,17 @@ export function deriveCanvasThreads(
         threadIdByNodeId.set(node.id, anchor.id);
       }
 
+      let settledAt = "";
       let unreadCount = 0;
       let hasUnreadFailure = false;
       let runningCount = 0;
+      let attentionCount = 0;
       let hasFailed = false;
       let hasCompleted = false;
       for (const node of allNodes) {
+        if (node.settledAt && node.settledAt > settledAt) settledAt = node.settledAt;
         const status = canvasNodeStatus(node, runningNodes);
+        if (attentionByNodeId.has(node.id)) attentionCount++;
         if (unreadNodes.has(node.id)) {
           unreadCount++;
           if (node.runStatus === "failed") hasUnreadFailure = true;
@@ -275,7 +303,9 @@ export function deriveCanvasThreads(
           isTucked: true,
           hostNodeId: hostId,
           status: canvasNodeStatus(tucked, runningNodes),
+          ...attentionFor(tucked.id),
           isUnread: unreadNodes.has(tucked.id),
+          hasAttentionDescendant: false,
           hasUnreadDescendant: false,
           hasRunningDescendant: false,
           label: canvasNodeLabel(tucked),
@@ -290,14 +320,10 @@ export function deriveCanvasThreads(
           depth,
           isContextInput: true,
           isTucked: false,
+          ...attentionFor(inputNode.id),
           isUnread: unreadNodes.has(inputNode.id),
           status: canvasNodeStatus(inputNode, runningNodes),
-          hasUnreadDescendant: children.some(
-            (child) => child.isUnread || child.hasUnreadDescendant,
-          ),
-          hasRunningDescendant: children.some(
-            (child) => child.status === "running" || child.hasRunningDescendant,
-          ),
+          ...descendantActivity(children),
           label: canvasNodeLabel(inputNode),
           children,
         };
@@ -398,14 +424,10 @@ export function deriveCanvasThreads(
           depth,
           isContextInput: false,
           isTucked: false,
+          ...attentionFor(node.id),
           isUnread: unreadNodes.has(node.id),
           status: canvasNodeStatus(node, runningNodes),
-          hasUnreadDescendant: children.some(
-            (child) => child.isUnread || child.hasUnreadDescendant,
-          ),
-          hasRunningDescendant: children.some(
-            (child) => child.status === "running" || child.hasRunningDescendant,
-          ),
+          ...descendantActivity(children),
           label: canvasNodeLabel(node),
           children,
         };
@@ -435,12 +457,7 @@ export function deriveCanvasThreads(
         return {
           ...first.item,
           children,
-          hasUnreadDescendant: children.some(
-            (child) => child.isUnread || child.hasUnreadDescendant,
-          ),
-          hasRunningDescendant: children.some(
-            (child) => child.status === "running" || child.hasRunningDescendant,
-          ),
+          ...descendantActivity(children),
         };
       };
 
@@ -476,12 +493,14 @@ export function deriveCanvasThreads(
 
       return {
         id: anchor.id,
+        ...(settledAt && { settledAt }),
         anchorNodeId: anchor.id,
         title: firstCleanLine(anchor.title) || canvasNodeLabel(anchor) || tuckedLabel,
         status,
         nodeIds: component.map((node) => node.id),
         cardCount: component.length,
         runningCount,
+        attentionCount,
         unreadCount,
         hasUnreadFailure,
         rootItems,

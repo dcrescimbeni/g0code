@@ -8,7 +8,36 @@ import type {
 } from "@t3tools/contracts";
 
 export function isCanvasNodeVisible(node: CanvasNode) {
-  return !node.collapsed && !node.tuckedIntoNodeId;
+  return !node.collapsed && !node.tuckedIntoNodeId && !node.settledAt;
+}
+
+export function canvasComponents(
+  nodes: ReadonlyMap<CanvasNodeId, CanvasNode>,
+  edges: readonly CanvasEdge[],
+) {
+  const neighbors = new Map<CanvasNodeId, CanvasNodeId[]>();
+  for (const id of nodes.keys()) neighbors.set(id, []);
+  for (const { sourceNodeId, targetNodeId } of edges) {
+    if (!nodes.has(sourceNodeId) || !nodes.has(targetNodeId)) continue;
+    neighbors.get(sourceNodeId)!.push(targetNodeId);
+    neighbors.get(targetNodeId)!.push(sourceNodeId);
+  }
+  const components: CanvasNode[][] = [];
+  const visited = new Set<CanvasNodeId>();
+  for (const start of nodes.values()) {
+    if (visited.has(start.id)) continue;
+    const component = [start];
+    visited.add(start.id);
+    for (const node of component) {
+      for (const id of neighbors.get(node.id)!) {
+        if (visited.has(id)) continue;
+        visited.add(id);
+        component.push(nodes.get(id)!);
+      }
+    }
+    components.push(component);
+  }
+  return components;
 }
 
 export function hasUpstreamPrompt(

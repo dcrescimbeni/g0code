@@ -6,7 +6,7 @@ import {
   type CanvasSaveGraphInput,
   type CanvasSnapshot,
 } from "@t3tools/contracts";
-import { isCanvasHandleSide } from "@t3tools/shared/canvasGraph";
+import { canvasComponents, isCanvasHandleSide } from "@t3tools/shared/canvasGraph";
 import { parsePerforatedMarkdown } from "@t3tools/shared/canvasMarkdown";
 
 export function diffSelectionEdges(snapshot: CanvasSnapshot, id: CanvasNodeId) {
@@ -61,7 +61,7 @@ function editNode(
       const { tuckedIntoNodeId: _, ...prompt } = node;
       if (edit.target === null) return prompt;
       const target = nodes.get(edit.target);
-      if (target?.kind !== "diff" && target?.kind !== "response") return;
+      if (target?.settledAt || (target?.kind !== "diff" && target?.kind !== "response")) return;
       return { ...node, tuckedIntoNodeId: edit.target };
     }
     case "generateImage":
@@ -104,6 +104,36 @@ function editNode(
   }
 }
 
+export function settlementMembers(
+  snapshot: CanvasSnapshot,
+  { nodeIds, settled }: NonNullable<CanvasSaveGraphInput["settle"]>,
+) {
+  const requested = new Set(nodeIds);
+  if (!requested.size) return;
+  const candidates = new Map(
+    snapshot.nodes
+      .filter(
+        (node) => Boolean(node.settledAt) !== settled && !node.collapsed && !node.tuckedIntoNodeId,
+      )
+      .map((node) => [node.id, node]),
+  );
+  const ids = new Set<CanvasNodeId>();
+  for (const component of canvasComponents(candidates, snapshot.edges)) {
+    if (!component.some((node) => requested.has(node.id))) continue;
+    for (const node of component) {
+      ids.add(node.id);
+      for (const child of node.zettelChildNodeIds ?? []) ids.add(child);
+    }
+  }
+  for (const node of snapshot.nodes) {
+    if (node.tuckedIntoNodeId && ids.has(node.tuckedIntoNodeId)) ids.add(node.id);
+  }
+  const members = snapshot.nodes.filter((node) => ids.has(node.id));
+  for (const node of members) requested.delete(node.id);
+  if (requested.size) return;
+  return members;
+}
+
 export function resolveCanvasChanges(
   snapshot: CanvasSnapshot,
   input: CanvasSaveGraphInput,
@@ -137,14 +167,14 @@ export function resolveCanvasChanges(
     snapshot.nodes.some(
       (node) =>
         (node.tuckedIntoNodeId && removed.has(node.tuckedIntoNodeId) && !removed.has(node.id)) ||
-        (removed.has(node.id) && node.collapsed),
+        (removed.has(node.id) && (node.collapsed || node.settledAt)),
     )
   )
     return;
   for (const id of removed) nodes.delete(id);
   for (const patch of layout ?? []) {
     const node = modified.get(patch.id) ?? nodes.get(patch.id);
-    if (!node) continue;
+    if (!node || node.settledAt) continue;
     const { height: previousHeight, ...rest } = node;
     const height = patch.height === null ? undefined : (patch.height ?? previousHeight);
     modified.set(node.id, {
@@ -158,7 +188,7 @@ export function resolveCanvasChanges(
   let changedNote: CanvasNodeId | undefined;
   if (edit) {
     const node = modified.get(edit.id) ?? nodes.get(edit.id);
-    if (!node) return;
+    if (!node || node.settledAt) return;
     const updated = editNode(node, edit, updatedAt, nodes);
     if (!updated) return;
     if (node.kind === "note" && node.markdown !== updated.markdown) changedNote = node.id;
@@ -169,6 +199,8 @@ export function resolveCanvasChanges(
   for (const edge of input.upsertEdges ?? []) {
     if (
       edge.canvasId !== input.canvasId ||
+      nodes.get(edge.sourceNodeId)?.settledAt ||
+      nodes.get(edge.targetNodeId)?.settledAt ||
       !nodes.has(edge.sourceNodeId) ||
       !nodes.has(edge.targetNodeId) ||
       (edge.sourceHandle !== undefined && !isCanvasHandleSide(edge.sourceHandle)) ||

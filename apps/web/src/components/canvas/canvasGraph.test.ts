@@ -266,6 +266,20 @@ describe("canvas context", () => {
     expect(result.threadIdByNodeId.get(followUp.id)).toBe(rootPrompt.id);
   });
 
+  it("partitions settled threads by settlement time and keeps tucked cards with their host", () => {
+    const prompt = () => makeCanvasNode(canvasId, "prompt", { x: 0, y: 0 });
+    const active = prompt();
+    const first = { ...prompt(), settledAt: "2026-01-01" };
+    const last = { ...prompt(), settledAt: "2026-01-02" };
+    const tucked = { ...prompt(), settledAt: last.settledAt, tuckedIntoNodeId: last.id };
+    const result = deriveCanvasThreads([first, active, last, tucked], [], new Set());
+    expect(result.threads.map((t) => t.id)).toEqual([active.id]);
+    expect(result.settledThreads.map((t) => t.id)).toEqual([last.id, first.id]);
+    expect(result.threadIdByNodeId.has(tucked.id)).toBe(false);
+    expect(result.settledThreadIdByNodeId.get(tucked.id)).toBe(last.id);
+    expect(result.looseCards).toEqual([]);
+  });
+
   it("keeps newest thread first by anchor creation order", () => {
     const first: CanvasNode = {
       ...makeCanvasNode(canvasId, "prompt", { x: 0, y: 0 }),
@@ -350,6 +364,7 @@ describe("canvas context", () => {
       edges,
       new Set([respA2.id]),
       new Set([diff1.id, respA1.id]),
+      new Map([[respA2.id, "approval"]]),
     );
     const thread = result.threads[0]!;
     expect(thread.rootItems.map((item) => item.node.id)).toEqual([p1.id]);
@@ -359,6 +374,9 @@ describe("canvas context", () => {
     expect(thread.hasUnreadFailure).toBe(true);
     expect(p1Item.hasUnreadDescendant).toBe(true);
     expect(p1Item.hasRunningDescendant).toBe(true);
+    expect(thread.attentionCount).toBe(1);
+    expect(p1Item.hasAttentionDescendant).toBe(true);
+    expect(thread.items.find(({ node }) => node.id === respA2.id)?.attention).toBe("approval");
     expect(p1Item.children.map((item) => item.node.id)).toEqual([r1.id]);
 
     const r1Item = p1Item.children[0]!;
@@ -379,6 +397,7 @@ describe("canvas context", () => {
 
     const branchB1Item = r1Item.children[2]!;
     expect(branchB1Item.hasRunningDescendant).toBe(false);
+    expect(branchB1Item.hasAttentionDescendant).toBe(false);
   });
 
   it("filters, sorts, and counts canvas hub entries across projects", () => {
@@ -397,6 +416,7 @@ describe("canvas context", () => {
           projectId: projA,
           title: "Zebra Architecture",
           runningCount: 0,
+          pendingAttentionCount: 0,
           nodeCount: 2,
           createdAt: "2026-01-01T00:00:01.000Z",
           updatedAt: "2026-01-01T00:00:10.000Z",
@@ -413,6 +433,7 @@ describe("canvas context", () => {
           projectId: projB,
           title: "API Sketch",
           runningCount: 0,
+          pendingAttentionCount: 0,
           nodeCount: 9,
           createdAt: "2026-01-01T00:00:02.000Z",
           updatedAt: "2026-01-01T00:00:05.000Z",

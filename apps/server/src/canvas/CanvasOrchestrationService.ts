@@ -1,3 +1,4 @@
+import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Schedule from "effect/Schedule";
@@ -65,6 +66,8 @@ import {
   type CanvasRpcError,
   type CanvasCancelRunInput,
   type CanvasCancelRunResult,
+  type CanvasSteerRunInput,
+  type CanvasSteerRunResult,
   type CanvasRunPromptInput,
   type CanvasRunPromptResult,
   type CanvasSaveGraphInput,
@@ -114,7 +117,12 @@ import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as CanvasRepository from "../persistence/CanvasRepository.ts";
-import { diffSelectionEdges, isGroupWire, resolveCanvasChanges } from "./canvasChanges.ts";
+import {
+  diffSelectionEdges,
+  isGroupWire,
+  resolveCanvasChanges,
+  settlementMembers,
+} from "./canvasChanges.ts";
 import { contextSlices, focusedDiff, incomingContext, withImageParents } from "./canvasContext.ts";
 import {
   canvasDelegation,
@@ -157,6 +165,9 @@ export class CanvasOrchestrationService extends Context.Service<
     readonly cancelRun: (
       input: CanvasCancelRunInput,
     ) => Effect.Effect<CanvasCancelRunResult, CanvasRpcError>;
+    readonly steerRun: (
+      input: CanvasSteerRunInput,
+    ) => Effect.Effect<CanvasSteerRunResult, CanvasRpcError>;
     readonly rollbackDiff: (
       input: CanvasRollbackDiffInput,
     ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
@@ -168,6 +179,22 @@ export class CanvasOrchestrationService extends Context.Service<
     ) => Effect.Effect<CanvasDelta, CanvasRpcError>;
   }
 >()("t3/canvas/CanvasOrchestrationService") {}
+
+function runningCard(snapshot: CanvasSnapshot, nodeId: CanvasNodeId) {
+  const edge = snapshot.edges.find(
+    (candidate) =>
+      candidate.toolSummary?.status === "running" &&
+      (candidate.sourceNodeId === nodeId || candidate.targetNodeId === nodeId),
+  );
+  const response = snapshot.nodes.find(
+    (candidate) =>
+      candidate.runStatus === "running" &&
+      (candidate.id === nodeId || candidate.id === edge?.targetNodeId),
+  );
+  const threadId = response?.backingThreadId ?? edge?.toolSummary?.threadId;
+  const runId = response?.latestRunId ?? edge?.toolSummary?.runId;
+  return { threadId, runId };
+}
 
 function sameStrings(a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
   return a.length === b.length && a.every((value, index) => value === b[index]);
@@ -200,6 +227,41 @@ function cardBox(node: CanvasNode) {
     width: node.width ?? CARD_WIDTH,
     height: node.height ?? estimatedNodeHeight(node.kind),
   };
+}
+
+function restoreThread(
+  snapshot: CanvasSnapshot,
+  members: readonly CanvasNode[],
+  updatedAt: string,
+) {
+  const occupied = snapshot.nodes.filter(isCanvasNodeVisible).map(cardBox);
+  const cards = members.filter((node) => !node.collapsed && !node.tuckedIntoNodeId).map(cardBox);
+  const overlaps = cards.some((a) =>
+    occupied.some(
+      (b) =>
+        a.x < b.x + b.width + 48 &&
+        b.x < a.x + a.width + 48 &&
+        a.y < b.y + b.height + 48 &&
+        b.y < a.y + a.height + 48,
+    ),
+  );
+  const dx = overlaps
+    ? Math.max(...occupied.map((b) => b.x + b.width)) + 96 - Math.min(...cards.map((b) => b.x))
+    : 0;
+  const dy = overlaps
+    ? Math.min(...occupied.map((b) => b.y)) - Math.min(...cards.map((b) => b.y))
+    : 0;
+  const move = ({ x, y }: CanvasNode["position"]) => ({ x: x + dx, y: y + dy });
+  return members.map(({ settledAt: _, ...node }) => ({
+    ...node,
+    updatedAt,
+    position: move(node.position),
+    ...(node.zettelOriginalPositions && {
+      zettelOriginalPositions: Object.fromEntries(
+        Object.entries(node.zettelOriginalPositions).map(([id, position]) => [id, move(position)]),
+      ),
+    }),
+  }));
 }
 
 function editCode(
@@ -307,6 +369,7 @@ const make = Effect.gen(function* () {
       board.title,
       board.nodeCount,
       board.runningCount,
+      board.pendingAttentionCount,
       board.lastRunCompletedAt,
       board.lastRunFailedAt,
     ]);
@@ -315,6 +378,12 @@ const make = Effect.gen(function* () {
     if (fingerprints.get(board.id) === next) return;
     fingerprints.set(board.id, next);
     yield* PubSub.publish(listEvents, { type: "upsert", board });
+  });
+  const refreshBoard = Effect.fn("CanvasOrchestrationService.refreshBoard")(function* (
+    canvasId: CanvasId,
+  ) {
+    const head = yield* repo.getBoard(canvasId);
+    if (head) yield* publishBoard(head.board);
   });
   const canvasLocks = () => RcMap.make({ lookup: (_id: CanvasId) => Semaphore.make(1) });
   const writes = yield* canvasLocks();
@@ -328,6 +397,30 @@ const make = Effect.gen(function* () {
       );
   const locked = withLock(writes);
   const activeArtifacts = new Set<CanvasNodeId>();
+  const activeBoards = new Map<ThreadId, CanvasId>();
+
+  // A child's runtime requests arrive on its own stream, outside the backing thread's observer.
+  const refreshChildRequest = Effect.fn("CanvasOrchestrationService.refreshChildRequest")(
+    function* (threadId: ThreadId) {
+      const { thread } = yield* threads.getThreadRecords(threadId, []);
+      if (thread.lineage.relationshipToParent !== "subagent") return;
+      const canvasId = activeBoards.get(thread.lineage.rootThreadId);
+      if (canvasId) yield* refreshBoard(canvasId);
+    },
+  );
+  yield* threads.streamDomainEvents.pipe(
+    Stream.filter(
+      (event) =>
+        event.type === "runtime-request.updated" &&
+        activeBoards.size > 0 &&
+        !activeBoards.has(event.threadId),
+    ),
+    Stream.runForEach((event) =>
+      refreshChildRequest(event.threadId).pipe(Effect.ignore({ log: true })),
+    ),
+    Effect.ignore({ log: true }),
+    Effect.forkIn(scope),
+  );
 
   const load = Effect.fn("CanvasOrchestrationService.load")(function* (
     canvasId: CanvasId,
@@ -660,8 +753,8 @@ const make = Effect.gen(function* () {
       turn = makeCanvasTurn(runId);
       const records = yield* threads.getThreadRecords(
         threadId,
-        ["runs", "messages", "turnItems", "providerThreads", "providerTurns"],
-        { runIds: [runId], messageRunIds: [runId], turnItemRunId: runId },
+        ["runs", "nodes", "messages", "turnItems", "providerThreads", "providerTurns"],
+        { runIds: [runId], nodeRunId: runId, messageRunIds: [runId], turnItemRunId: runId },
       );
       turn.restore(records);
     });
@@ -717,6 +810,7 @@ const make = Effect.gen(function* () {
         afterSequence = yield* threads.getThreadEventSequence(threadId);
         yield* refreshDelegation(true);
         if (!(yield* saveProgress()) || finished()) return;
+        yield* refreshBoard(canvasId);
       }
       yield* threads.streamStoredEventsFrom({ threadId, afterSequence }).pipe(
         Stream.groupedWithin(64, "120 millis"),
@@ -724,7 +818,9 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             let changed = false;
             let delegationChanged = false;
+            let requestsChanged = false;
             for (const { event } of batch) {
+              if (event.type === "runtime-request.updated") requestsChanged = true;
               if (
                 (event.type === "subagent.updated" && event.payload.origin === "app_owned") ||
                 (event.type === "message.updated" && event.payload.delegatedCompletion) ||
@@ -737,6 +833,7 @@ const make = Effect.gen(function* () {
               yield* refreshDelegation(false);
               changed = true;
             }
+            if (requestsChanged || delegationChanged) yield* refreshBoard(canvasId);
             if (!changed) return true;
             const present = yield* saveProgress();
             return present && !finished();
@@ -967,8 +1064,6 @@ const make = Effect.gen(function* () {
               ...(reuse && live.width !== undefined && { width: live.width }),
               ...(reuse && live.height !== undefined && { height: live.height }),
               imageAttachmentId: attachment.id,
-              runStatus: "completed",
-              runCompletedAt: updatedAt,
               imageName: attachment.name,
               imageMimeType: attachment.mimeType,
               latestRunId: runId,
@@ -1064,7 +1159,6 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { latestNativeThreadRef: turn.nativeThreadRef }),
               runStatus: status,
-              ...completion,
               diffVersions: [entry],
               activeDiffVersion: version,
               createdAt: updatedAt,
@@ -1087,8 +1181,9 @@ const make = Effect.gen(function* () {
             });
             return;
           }
+          const { runCompletedAt: _ignored, ...diffBase } = existing ?? outcome;
           const diff: CanvasNode = {
-            ...(existing ?? outcome),
+            ...diffBase,
             kind: "diff",
             backingThreadId: threadId,
             latestRunId: runId,
@@ -1096,7 +1191,6 @@ const make = Effect.gen(function* () {
               ? {}
               : { latestNativeThreadRef: turn.nativeThreadRef }),
             runStatus: status,
-            ...completion,
             diffVersions: [...versions, entry],
             activeDiffVersion: version,
             updatedAt,
@@ -1220,11 +1314,13 @@ const make = Effect.gen(function* () {
       ...(diffNodeId ? [diffNodeId] : []),
       ...(codeTarget ? [codeTarget.responseNodeId] : []),
     ];
+    activeBoards.set(input.threadId, input.canvasId);
     for (const id of ids) activeArtifacts.add(id);
     yield* observe(input).pipe(
       Effect.interruptible,
       Effect.ensuring(
         Effect.sync(() => {
+          activeBoards.delete(input.threadId);
           for (const id of ids) activeArtifacts.delete(id);
         }),
       ),
@@ -1553,6 +1649,7 @@ const make = Effect.gen(function* () {
           projectId: input.projectId,
           nodeCount: 0,
           runningCount: 0,
+          pendingAttentionCount: 0,
           createdAt: time,
           updatedAt: time,
         })
@@ -1601,6 +1698,7 @@ const make = Effect.gen(function* () {
       if (
         !input.createNodes?.length &&
         !input.edit &&
+        !input.settle &&
         !input.deleteNodeIds?.length &&
         !input.upsertEdges?.length &&
         !input.deleteEdgeIds?.length
@@ -1614,6 +1712,28 @@ const make = Effect.gen(function* () {
         return yield* save(changes, true);
       }
       const snapshot = yield* get({ canvasId });
+      if (input.settle) {
+        const members = settlementMembers(snapshot, input.settle);
+        if (!members)
+          return yield* new CanvasValidationError({ canvasId, reason: "invalid_graph" });
+        const ids = new Set(members.map((node) => node.id));
+        if (
+          input.settle.settled &&
+          (members.some((node) => node.runStatus === "running" || activeArtifacts.has(node.id)) ||
+            snapshot.edges.some(
+              (edge) =>
+                edge.toolSummary?.status === "running" &&
+                (ids.has(edge.sourceNodeId) || ids.has(edge.targetNodeId)),
+            ))
+        ) {
+          return yield* new CanvasValidationError({ canvasId, reason: "run_in_progress" });
+        }
+        const updatedAt = yield* nowIso;
+        const upsertNodes = input.settle.settled
+          ? members.map((node) => ({ ...node, updatedAt, settledAt: updatedAt }))
+          : restoreThread(snapshot, members, updatedAt);
+        return yield* save({ canvasId, upsertNodes });
+      }
       if (
         input.deleteNodeIds?.some((id) => activeArtifacts.has(id)) ||
         snapshot.edges.some(
@@ -1729,6 +1849,7 @@ const make = Effect.gen(function* () {
           text?.trim() || !annotations.length ? text : "Address the attached comments.";
         if (
           !promptNode ||
+          promptNode.settledAt ||
           !promptText?.trim() ||
           isProviderSignOutPrompt({ text: promptText, attachments: [] })
         ) {
@@ -2042,18 +2163,7 @@ const make = Effect.gen(function* () {
     ),
     cancelRun: Effect.fn("CanvasOrchestrationService.cancelRun")(function* ({ canvasId, nodeId }) {
       const snapshot = yield* locked(get({ canvasId }), { canvasId });
-      const edge = snapshot.edges.find(
-        (candidate) =>
-          candidate.toolSummary?.status === "running" &&
-          (candidate.sourceNodeId === nodeId || candidate.targetNodeId === nodeId),
-      );
-      const response = snapshot.nodes.find(
-        (candidate) =>
-          candidate.runStatus === "running" &&
-          (candidate.id === nodeId || candidate.id === edge?.targetNodeId),
-      );
-      const threadId = response?.backingThreadId ?? edge?.toolSummary?.threadId;
-      const runId = response?.latestRunId ?? edge?.toolSummary?.runId;
+      const { threadId, runId } = runningCard(snapshot, nodeId);
       if (!threadId || !runId) return { stopped: false };
       const work = yield* readDelegation(threadId, runId).pipe(
         Effect.mapError((cause) => new CanvasError({ operation: "cancelRun", canvasId, cause })),
@@ -2097,6 +2207,71 @@ const make = Effect.gen(function* () {
           Effect.mapError((cause) => new CanvasError({ operation: "cancelRun", canvasId, cause })),
         );
       return { stopped: result.type === "interrupt_requested" };
+    }),
+    steerRun: Effect.fn("CanvasOrchestrationService.steerRun")(function* (input) {
+      const { canvasId, nodeId } = input;
+      const text = input.promptText.trim();
+      if (!text || isProviderSignOutPrompt({ text, attachments: [] })) {
+        return yield* new CanvasValidationError({ canvasId, reason: "invalid_prompt" });
+      }
+      // The orchestrator queues slash commands as separate turns, outside this card.
+      if (isSlashCommand({ text, attachments: [] })) return { steered: false };
+      const snapshot = yield* locked(get({ canvasId }), { canvasId });
+      const { threadId, runId } = runningCard(snapshot, nodeId);
+      if (!threadId || !runId) return { steered: false };
+      const failure = (cause: unknown) =>
+        new CanvasError({ operation: "steerRun", canvasId, cause });
+      const work = yield* readDelegation(threadId, runId).pipe(Effect.mapError(failure));
+      const projectId = snapshot.board.projectId;
+      if (work.projectId !== projectId) return { steered: false };
+      const targetRunId = work.current?.id ?? runId;
+      const records = yield* threads
+        .getThreadRecords(threadId, ["runs", "providerTurns"], {
+          runIds: [targetRunId],
+          runningProviderTurnsOnly: true,
+        })
+        .pipe(Effect.mapError(failure));
+      const run = records.runs.find((candidate) => candidate.id === targetRunId);
+      if (
+        run?.status !== "running" ||
+        run.activeAttemptId === null ||
+        !records.providerTurns.some(
+          (turn) => turn.runAttemptId === run.activeAttemptId && turn.status === "running",
+        )
+      )
+        return { steered: false };
+      const sent = yield* threads
+        .sendToThread({
+          projectId,
+          commandId: CommandId.make(yield* randomUuidV4),
+          threadId,
+          messageId: MessageId.make(yield* randomUuidV4),
+          text,
+          attachments: [],
+          modelSelection: run.modelSelection,
+          mode: "steer",
+          createdBy: "user",
+          creationSource: "web",
+        })
+        .pipe(
+          Effect.catchTags({
+            ThreadManagementNoSteerableRunError: () => Effect.succeed(null),
+            ThreadManagementThreadNotFoundError: () => Effect.succeed(null),
+            ThreadManagementThreadArchivedError: () => Effect.succeed(null),
+            OrchestratorSteerBlockedByQuestionError: () => Effect.succeed(null),
+            OrchestratorDispatchError: (error) =>
+              typeof error.cause === "string" &&
+              (error.cause.endsWith("cannot be steered.") ||
+                error.cause.startsWith("Wait for context compaction") ||
+                error.cause.startsWith("No running provider turn"))
+                ? Effect.succeed(null)
+                : Effect.fail(error),
+          }),
+          Effect.mapError(failure),
+        );
+      return sent?.delivery === "steered" || sent?.delivery === "restarted"
+        ? { steered: true, delivery: sent.delivery }
+        : { steered: false };
     }),
     rollbackDiff: Effect.fn("CanvasOrchestrationService.rollbackDiff")(function* (input) {
       const { canvasId, nodeId, version, codeBlockId } = input;
@@ -2209,6 +2384,7 @@ const make = Effect.gen(function* () {
         members.some(
           (node) =>
             node.collapsed ||
+            node.settledAt ||
             node.kind === "zettel" ||
             node.runStatus === "running" ||
             activeArtifacts.has(node.id),
@@ -2306,7 +2482,8 @@ const make = Effect.gen(function* () {
       const zettel = snapshot.nodes.find(
         ({ id, kind }) => id === zettelNodeId && kind === "zettel",
       );
-      if (!zettel) return yield* new CanvasValidationError({ canvasId, reason: "invalid_zettel" });
+      if (!zettel || zettel.settledAt)
+        return yield* new CanvasValidationError({ canvasId, reason: "invalid_zettel" });
       const time = yield* nowIso;
       const children = snapshot.nodes.filter(({ id }) => zettel.zettelChildNodeIds?.includes(id));
       const restored = children.map(({ tuckedIntoNodeId: _, ...node }) => ({

@@ -15,6 +15,7 @@ await runTextEval(cases, (fixture, service, cwd, modelSelection) => {
       title: "Editor",
       nodeCount: fixture.cards.length,
       runningCount: 0,
+      pendingAttentionCount: 0,
       ...dates,
     },
     revision: 1,

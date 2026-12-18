@@ -169,6 +169,10 @@ export function createCanvasEnvironmentAtoms<R, E>(
       label: "environment-data:canvas:cancel-run",
       tag: WS_METHODS.canvasCancelRun,
     }),
+    steerRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:canvas:steer-run",
+      tag: WS_METHODS.canvasSteerRun,
+    }),
     rollbackDiff: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:canvas:rollback-diff",
       tag: WS_METHODS.canvasRollbackDiff,
