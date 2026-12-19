@@ -48,7 +48,7 @@
     ["count"],
     "."
   ],
-  "003d296d65c98d09": "Die CLI von T3 Code als `t3` in jedem Terminal ausführen.",
+  "c567d71d0090c11d": "Die CLI von g0 als `g0` in jedem Terminal ausführen.",
   "003e9be486d493a5": [
     [
       "count",
@@ -196,8 +196,8 @@
   "01b498bc46bc79d1": ["Vorschau von ", ["name"]],
   "01c39250fb1cebcd": "Viewport drehen",
   "01c4c228140e4c4d": [["name"], " verschieben"],
-  "01c6bbc1f4d6794d": [
-    "T3 Code kann deinen ",
+  "5d22eb76e764f2dc": [
+    "g0 kann deinen ",
     {
       "i": 1,
       "v": "v"
@@ -234,7 +234,7 @@
   "0237efa9069e2814": "Das Modell konnte nicht heruntergeladen werden. Prüfe die Verbindung dieser Umgebung und versuche es erneut.",
   "024ec064a9f0b185": "Leitfaden",
   "0252b24c45880c93": "Die Live-Aktivität konnte nicht beim Relay registriert werden.",
-  "0255a98cce960cf6": "T3 Code startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
+  "d0e653dc47b17756": "g0 startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
   "02580e4a29a07979": "Offen",
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
   "026237597d7cf82d": "Wartet auf einen Monitor",
@@ -371,8 +371,8 @@
   "03d3f7ee253e43a3": [["issue"], " auf ", ["provider"], " öffnen"],
   "03db396549005c5a": "Kamera",
   "03de6915d6392cf4": "Scannen",
-  "03deefc7f37055c1": [
-    "T3 Code ist noch auf ",
+  "a8e351b92c853a1d": [
+    "g0 ist noch auf ",
     ["current"],
     ". Installiere ",
     ["version"],
@@ -592,10 +592,10 @@
   "06c340c646474785": ["v", ["number"], " ansehen"],
   "06c4e05725e70fdf": [["label"], ". In der Befehlspalette suchen."],
   "06c894eff8be1d35": "App",
-  "06d1d1d6663b2bf2": [
+  "b1357d49ec789cf7": [
     "Installiert unter ",
     ["path"],
-    ", das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `t3` auszuführen."
+    ", das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `g0` auszuführen."
   ],
   "06d87201cb53cc1f": "Live-Prozessbaum",
   "06dea1c0b1c820eb": "Subagenten im Panel öffnen",
@@ -611,10 +611,10 @@
   "0711643f9d3fb731": "Das Relay hat einen abgelaufenen Nachweis zum Veröffentlichen von Agentenaktivität abgelehnt.",
   "071b8c1c6ac06f60": "Sende eine Nachricht, um abzulehnen und den Agenten umzulenken",
   "071df873d735b899": "Agent",
-  "0720c6a62e83b5b4": [
+  "f6ef292f45c39cba": [
     "Lokale Agenten und ihre Tools nutzen etwa ",
     ["usage"],
-    ". macOS kann diesen Speicher zu T3 Code zählen."
+    ". macOS kann diesen Speicher zu g0 zählen."
   ],
   "07270db046c8f717": [
     {
@@ -783,12 +783,12 @@
   "08edaeb8f59af541": ["Nicht authentifiziert · ", ["method"]],
   "08ee131f304c3cfa": "Commit",
   "08f25beb431e8577": "Geräte verbinden",
-  "08f60905277199d4": "Die Vorschau ist nur in der T3-Code-Desktop-App verfügbar.",
+  "28210310f348896e": "Die Vorschau ist nur in der g0-Desktop-App verfügbar.",
   "08f979c38ed4282d": ["Verwendet ", ["model"]],
   "08fe32f007e788f1": "Manuell konfigurieren",
   "08fe3f80641d31db": "Ausgecheckt",
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
-  "09015c1f17899798": "T3 Code liest auch alle Dateien, die diese Datei einbindet.",
+  "c0a9eae6b1cb0450": "g0 liest auch alle Dateien, die diese Datei einbindet.",
   "090e7070ddac5217": "Suche nach Updates…",
   "0917ba52475693ba": "Geräte-Host nicht überall entfernt",
   "0922aa905447181f": "Komponente",
@@ -878,8 +878,8 @@
   "09c824c2dfe2fb8c": "Benachrichtigungen",
   "09cc0b4b5cb9b64b": "Arbeitsspeicher",
   "09dcfad3da6317c4": "Diagnosezugriff wird geprüft…",
-  "09e245b0d699fee4": [
-    "T3 Code lädt Version",
+  "8dd17c108706154e": [
+    "g0 lädt Version",
     " ",
     {
       "i": 1,
@@ -955,7 +955,7 @@
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "0a9329ecdd07ae0d": "Wird gespeichert...",
   "0a998064c6134148": "Aufgenommenes Fenster aufblitzen lassen",
-  "0a9ab095e055f9f1": "Dieser Mac hat Apple Silicon, aber T3 Code läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
+  "693b46daa0d0cf3d": "Dieser Mac hat Apple Silicon, aber g0 läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
   "0aa37dcd9bafb7d8": "Nutzungsaufschlüsselung nach Zeit",
   "0aa4351f9b03a0f4": [
     "Wähle für jedes Projekt ein oder mehrere ",
@@ -1060,29 +1060,29 @@
     "Verknüpfungsnachweis der Umgebung konnte nicht abgerufen werden: ",
     ["detail"]
   ],
-  "0bbbf11cb77ddc50": [
+  "971bacdde30e3563": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Tools durchsucht",
-        "declined": "Durchsuchen von T3-Tools abgelehnt",
-        "failed": "T3-Tools konnten nicht durchsucht werden",
-        "inProgress": "T3-Tools werden durchsucht",
-        "other": "T3-Tools werden durchsucht",
-        "stopped": "Durchsuchen von T3-Tools abgebrochen"
+        "completed": "g0-Tools durchsucht",
+        "declined": "Durchsuchen von g0-Tools abgelehnt",
+        "failed": "g0-Tools konnten nicht durchsucht werden",
+        "inProgress": "g0-Tools werden durchsucht",
+        "other": "g0-Tools werden durchsucht",
+        "stopped": "Durchsuchen von g0-Tools abgebrochen"
       }
     ]
   ],
   "0bd010593ad7eac7": "Modell wählen",
   "0bd1b8f50cb4b363": "Stern auf GitHub",
-  "0bdc021cb93821d7": ["T3 Code auf ", ["host"], " hat nicht geantwortet"],
+  "409726a9f1b0eaf0": ["g0 auf ", ["host"], " hat nicht geantwortet"],
   "0bdf6ae2117b6c23": "Einstellung nicht gefunden? Lass dieses Projekt oben ausgewählt und wechsle zu einer anderen Einstellungsseite.",
   "0be6b2546df12f66": "Stoppen",
   "0be86227fb4a7c00": [["model"], " (nicht verfügbar)"],
   "0beaafddbbdc15ea": "Der Anbieter hat seine Startprüfungen nicht bestanden.",
   "0bf62ec4a057e34d": "Anmeldung fehlgeschlagen",
-  "0bf893cf81f4d690": "T3-Thread starten",
+  "fc7b0ab086b42470": "g0-Thread starten",
   "0bfd940ca0057c26": "scrollen",
   "0bfeccb3889fefd7": "Kommentieren",
   "0c026221dcd2820b": "HTTP-Kontingentquelle hinzufügen",
@@ -1154,7 +1154,7 @@
   "0c9ac171477867e2": "Dein Code",
   "0ca61af04ea4ec60": "Die Änderung wird gelesen...",
   "0cb3ef0a31d378bd": [["count"], " Std."],
-  "0cb5a221e9e13a4e": "Der Agent liest hier die Logs und den Quellcode von T3 Code und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
+  "9556e82739be3451": "Der Agent liest hier die Logs und den Quellcode von g0 und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
   "0cb6a967590dccb3": ["Name der Umgebungsvariable ", ["number"]],
   "0cba1f5dd57f69fe": "Verstanden",
   "0cc7fef8947a1735": "Installiere das Aufnahme-Hilfsprogramm neu und prüfe dann erneut.",
@@ -1382,17 +1382,17 @@
   "0f3ce8b38a3b806f": "Fehlerbehebung",
   "0f484a0f0e6fd385": ["Geplante Aufgaben auf ", ["environments"], " werden geladen"],
   "0f4950bf5da43e32": ["Installiert unter ", ["path"], ", das noch nicht in deinem PATH ist."],
-  "0f51af35ebc9e0b0": [
+  "d3886a2d4f0d3e28": [
     [
       "status",
       "select",
       {
-        "completed": "Unterbrechung eines T3-Threads angefordert",
-        "declined": "Unterbrechen eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht unterbrochen werden",
-        "inProgress": "T3-Thread wird unterbrochen",
-        "other": "T3-Thread wird unterbrochen",
-        "stopped": "Unterbrechen eines T3-Threads abgebrochen"
+        "completed": "Unterbrechung eines g0-Threads angefordert",
+        "declined": "Unterbrechen eines g0-Threads abgelehnt",
+        "failed": "g0-Thread konnte nicht unterbrochen werden",
+        "inProgress": "g0-Thread wird unterbrochen",
+        "other": "g0-Thread wird unterbrochen",
+        "stopped": "Unterbrechen eines g0-Threads abgebrochen"
       }
     ]
   ],
@@ -1442,7 +1442,7 @@
   "100e50358fc96dc1": "Lokaler Befehl",
   "100e99f08fd3ab4b": "Wird in der Anbieterliste angezeigt.",
   "10120b5d944f12a4": ["Der lokale Verbindungskatalog konnte nicht codiert werden: ", ["cause"]],
-  "1014abcc6eb046f1": "T3 Code startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
+  "c664c1b8e646a868": "g0 startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
   "10154dcb7583e239": "Melde dich über die CLI an, um dich erneut zu authentifizieren.",
   "1017e5f07acb58b8": "Schließe diese Seite und starte die Anmeldung erneut über deinen Agenten.",
   "101fae6e491fcc9e": "Wird an den Prompt für neue und neu generierte Thread-Titel angehängt.",
@@ -1617,7 +1617,7 @@
     ]
   ],
   "127d03b4d22e1c7e": ["Der letzte Versuch ist fehlgeschlagen: ", ["reason"]],
-  "127f416f5b8ac336": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von T3 Code zählen.",
+  "031d163f163b9464": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von g0 zählen.",
   "1282bdb6f825543b": "Links können in diesem Browser nicht geöffnet werden.",
   "128f0ff976464016": "ist ungleich",
   "129078f5268de503": "Relay online",
@@ -1644,11 +1644,7 @@
   "132cfb95901ed257": "Diese Aufnahme konnte nicht transkribiert werden.",
   "132e8b3bf51eaaf2": "Standard aus SSH-Konfiguration",
   "1332d1f048ab4a23": "Keine passenden ignorierten Dateien.",
-  "133b5b6c6db541b9": [
-    "T3 Code auf ",
-    ["host"],
-    " hat den Anmeldenachweis dieses Geräts abgelehnt"
-  ],
+  "47ee2c9b17b96c12": ["g0 auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
   "133d7c7d7e275e56": "Titel bearbeiten",
   "134868bb47a51f28": "Häufigste Fehler",
   "13488d9b83ff07dc": "Teilen",
@@ -1751,8 +1747,8 @@
   "14bbcad4e392e8f7": ["Erstellt ", ["path"], " auf ", ["environment"]],
   "14c0cbf099871015": "In",
   "14c2106d90e10d76": "Cloud",
-  "14c3786a3f156c23": [
-    "Unter dieser Adresse läuft jetzt eine andere T3 Code-Installation (",
+  "b0daa31ec2f9f599": [
+    "Unter dieser Adresse läuft jetzt eine andere g0-Installation (",
     ["actual"],
     ", nicht ",
     ["expected"],
@@ -2000,7 +1996,7 @@
     "."
   ],
   "16cb762620e33d30": "Das Manifest der Open-Source-Lizenzen hat ein nicht unterstütztes Format.",
-  "16cd2351d95d9dbc": "Diese Einstellung gibt es in der T3 Code-Version dieser Umgebung nicht mehr.",
+  "6a62ccdbbb3a81ad": "Diese Einstellung gibt es in der g0-Version dieser Umgebung nicht mehr.",
   "16d94435a8c5fa70": [
     [
       "total",
@@ -2098,7 +2094,7 @@
   ],
   "182883a609f139c2": "Mit ChatGPT fortfahren",
   "1837a3e6015a5ac4": "Aufnahme verwalten",
-  "184c28e16922152d": "Das ist T3 Code. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "47f5fd06c7c9aa86": "Das ist g0. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "1855d5d0f7f62b9e": "Jede Ausführung startet einen neuen Thread mit dem Arbeitsbereich und Modell unten.",
   "1856db128592c098": ["Browser-Element, ", ["label"]],
   "18592efd7024bc8e": [
@@ -2112,7 +2108,7 @@
       }
     ]
   ],
-  "18600b36873c0a35": "T3-Code-Startseite",
+  "3829951eaf9a2df3": "g0 Code Canvas-Startseite",
   "1860144bdea16f13": "Zeitüberschreitung beim Auflisten der Relay-Umgebungen.",
   "186789c94ac9930b": "Nutzung: Zeitraum: 7 Tage",
   "186de0880630db0b": "Vorschau automatisch öffnen, wenn diese Aktion läuft",
@@ -2220,7 +2216,7 @@
   "1968340fef77df87": "Aufgelöst",
   "196f10d90dcf0729": "Werkzeuge",
   "1970dd579f8318a4": "Verarbeitete Tokens",
-  "1982fcdabf3508e7": "T3 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
+  "d117df07896cb37a": "g0 meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
   "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "19951ac86bb7bbd7": "Diff-Layout",
   "19a158e0e79f75a5": "CI erneut ausführen",
@@ -2233,7 +2229,7 @@
   "19b00cde38765136": ["Rechner verknüpft · ", ["access"]],
   "19b2368587d9f9dc": ["Wert von Filter ", ["number"]],
   "19b2e495ea84d16a": "Nachrichten werden geladen...",
-  "19b48fcc52328f1a": "T3-Thread unterbrechen",
+  "db079360a260c309": "g0-Thread unterbrechen",
   "19c0dd65fb15f5dc": "Wird erstellt",
   "19c3c08757f09562": "Der Kommentar konnte nicht gespeichert werden",
   "19c7ec61f092f059": "Wähle unten eine Farbe",
@@ -2245,7 +2241,7 @@
   "19e2a9ff13a49122": "Stimme",
   "19eaab0f8c742cb5": "Die zitierte Antwort ist nicht verfügbar",
   "19eb5d33bba23381": "Das MCP-Gateway ist aus, daher nutzen Agenten diese Anmeldungen nicht.",
-  "19ec7f443ee94399": "Aktualisiere T3 Code in dieser Umgebung, um direkt zu koppeln.",
+  "eb3814fb3561cbe0": "Aktualisiere g0 in dieser Umgebung, um direkt zu koppeln.",
   "19f2cd6eba241fe0": "Branch mit dem Basis-Branch aktualisiert",
   "19f516bedbfd712b": ["Dieser Thread konnte nicht über ", ["via"], " gelesen werden"],
   "19fd1473d84aba97": "Projektsymbol auswählen",
@@ -2365,8 +2361,8 @@
   "1b8e5125412bfefb": "Mit Gast teilen",
   "1b8f492d69c748bf": "Konnte nicht im Dateibetrachter geöffnet werden",
   "1b97c33e42a717f1": "Die Umgebung des Entwurfs ist für die Transkriptbereinigung nicht verfügbar.",
-  "1b9a7ec8537ef018": [
-    "Die T3-Code-Desktop-App aktualisieren, auf der ",
+  "b68b79843bdf5d23": [
+    "Die g0-Desktop-App aktualisieren, auf der ",
     ["serverLabel"],
     " läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet."
   ],
@@ -2424,7 +2420,7 @@
   "1be5381706b2bf35": "Energie-, Leerlauf-, Sperr- und thermischer Zustand werden vom Desktop-Host geliefert. Die Prozesstelemetrie bleibt in dieser Browsersitzung voll aktiv.",
   "1be55b1db636492b": "Beendet",
   "1beaf4a85c14844b": "Kopplungscode",
-  "1c0b60942485e277": [["organization"], " verwaltet die Updates von T3 Code."],
+  "7f6b031686630f0a": [["organization"], " verwaltet die Updates von g0."],
   "1c0ea80db888744e": "Keine Modelle gefunden",
   "1c17416799e52ded": "Jedes Mal ein Fenster wählen",
   "1c1816957772651f": "Bild konnte nicht gerendert werden",
@@ -2546,10 +2542,10 @@
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "1d45e88138b4a837": "Update bereit zum Herunterladen",
   "1d487dc5b3bc2704": [["name"], " aktivieren"],
-  "1d532ae8b2574e59": [
+  "f810f3431a1ce337": [
     "Dieser Prompt ist länger als ",
     ["maxLength"],
-    " Zeichen, daher hat T3 Code ihn nicht geöffnet."
+    " Zeichen, daher hat g0 ihn nicht geöffnet."
   ],
   "1d5611cd739be5bb": "Kontextmenü des Terminals kann nicht geöffnet werden",
   "1d680532b84734ad": "Eingabefeld: Aufwand erhöhen",
@@ -2630,9 +2626,9 @@
   "1e01c8fef070fabc": ["Native ACP-Sitzung „", ["session"], "“ dauerhaft löschen?"],
   "1e04834c2ea257b5": "Mindestens ein Farbdesign dieser Erweiterung konnte nicht sicher importiert werden.",
   "1e088960607c3f2d": "Der Prompt wurde abgelegt, aber der Browserspeicher hat seine Bilder abgelehnt. Sie fehlen, wenn du neu lädst.",
-  "1e152e52e1854268": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere T3 Code dort.",
+  "44fc2c4e404b3e20": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere g0 dort.",
   "1e18736c5a0b0c8f": ["auf ", ["environment"]],
-  "1e1898a41b16669f": "Von T3 Code ausgewählt.",
+  "fc81d38473ebbbfe": "Von g0 ausgewählt.",
   "1e1c10648a3a7ecb": "Dieses Rich-Text-Dokument hat zu viel Inhalt für die Vorschau.",
   "1e2bc318e2c6a87e": "Tatsächlich passiert",
   "1e3375e17e0b0704": "Erforderlich",
@@ -2749,7 +2745,7 @@
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "1f8735dafa3ab66d": "Fehlgeschlagen",
   "1f9bc880de61009e": "Installieren",
-  "1f9cf5bf4b81c465": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte T3-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
+  "e2de388585dae1cf": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte g0-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
   "1fa14cc049b3d8bc": [["environments"], " konnte nicht aktualisiert werden."],
   "1fa5fc7da32a345d": "Open VSX hat fehlerhafte Design-Details zurückgegeben.",
   "1fa6718f54a57470": "Wartet auf Eingabe",
@@ -2903,9 +2899,9 @@
   "21d0ab2cb7685f9c": "Nicht jetzt",
   "21db41cd2ce37666": "Modelleinstellungen nicht gespeichert",
   "21dd63edce4ce9e5": [["host"], " ist über einen SSH-verwalteten Tunnel bereit."],
-  "21e392c4f60f319d": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende T3 Code, öffne es erneut und wiederhole dann den Import.",
+  "0d3d75f82c513c13": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende g0, öffne es erneut und wiederhole dann den Import.",
   "21e5f768537773a1": "Was die Ausführung berührt hat",
-  "21e94917129d1ec8": "Hinzugefügt",
+  "466f938a3ac10833": "Hinzugefügt",
   "21eb8942d936fa12": "Git-Fetch-Intervall",
   "21ed11c81a6d836a": "Anmeldelink kopieren",
   "21eea487049664c8": "In Hauptansicht öffnen",
@@ -3007,7 +3003,7 @@
   ],
   "22b64f4a5b05269d": "Wird erstellt...",
   "22bc67cd349cb76e": "Das WSL-Backend konnte nicht aktualisiert werden.",
-  "22c061bbf746d551": ["Stelle sicher, dass ", ["host"], " wach ist und T3 Code darauf läuft."],
+  "663586839d6d189f": ["Stelle sicher, dass ", ["host"], " wach ist und g0 darauf läuft."],
   "22c11a0a71dcce05": "Hier ausgecheckt",
   "22c2d1815cdc19fc": ["Im Browser von ", ["environment"], " öffnen"],
   "22cdd22bba830acc": "Löschen",
@@ -3054,7 +3050,7 @@
   ],
   "23461ee9ffbb6b52": "Die Frage konnte nicht geschlossen werden.",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
-  "2354a8fa6832f30f": [["server"], " für Agenten in T3 Code wieder aktivieren"],
+  "01f1397aba80d7ea": [["server"], " für Agenten in g0 wieder aktivieren"],
   "23556f5bd5185c9e": "Bildschirmfoto des Geräts erstellen",
   "2356c8d5dd6540f1": [
     [
@@ -3721,7 +3717,7 @@
     },
     "-Verlauf…"
   ],
-  "2b067fba95e3312b": "Systembedarf von T3",
+  "a2f1136abfa280ae": "Systembedarf von g0",
   "2b06b17fd9b66a11": [
     [
       "count",
@@ -3806,14 +3802,14 @@
   "2bccae03f036416f": "Simulator",
   "2bcccc63d8bf9734": "Threads nach Neustarts fortsetzen auf Standard zurücksetzen",
   "2bd26446508bc312": "Diese Rechneranfrage existiert nicht mehr.",
-  "2bebb2c9c65ced7b": "T3 Code kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
+  "70a36faac0dde687": "g0 kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
   "2bee8f4618e777e8": "Zurück zum Archiv",
   "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "2bf54d619b02857b": "Bild konnte nicht kopiert werden",
   "2bf559bbad7f33b2": "Einklappen",
   "2bf8adcfa47d8d6a": "Pull Request öffnen",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
-  "2c0262f6931c8c4d": ["T3 Code auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
+  "e9807d74daac8bc3": ["g0 auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
   "2c09c26cd4fce4e5": [
     [
       "status",
@@ -3877,7 +3873,7 @@
   "2cceb4a0925c8b62": "An",
   "2ccf231996dc89c2": "Keine Tracker zum Lesen",
   "2cd5344147152fed": "Verbinde die ausgewählten Checkouts oder aktualisiere ihre Umgebungen, um eine Projektüberschreibung zu speichern.",
-  "2cdb53a074eaf3e2": ["Aktualisiere T3 Code auf ", ["host"], "."],
+  "e3510540c7a78743": ["Aktualisiere g0 auf ", ["host"], "."],
   "2ce5b965862599cc": "Du hast nicht committete Änderungen. Sie werden in den anderen Branch übernommen oder blockieren den Wechsel, wenn sie kollidieren.",
   "2cf067643b7be5e5": [["target"], " verknüpft"],
   "2cf70b56d2730517": "Vollständige Trace-ID kopieren",
@@ -4042,7 +4038,7 @@
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % übrig"],
   "2e9ee41bda1ace99": "Prompt zur Verfeinerung",
   "2eadad21918d4f2e": "Vorheriges Kapitel",
-  "2eadb8e0944eeee6": "Lass T3 Code geöffnet, während der Relay-Client installiert wird.",
+  "832342ba90c2c7a3": "Lass g0 geöffnet, während der Relay-Client installiert wird.",
   "2eb4c8fb1748b5c1": ["Thread konnte nicht gespeichert werden: ", ["cause"]],
   "2eb5dc55455e0d27": "(leere Antwort)",
   "2eb72a7acdbc040b": "Die Zwischenablage-API ist beim Kopieren der Browser-URL nicht verfügbar.",
@@ -4242,8 +4238,8 @@
   "302c4be415537a44": "Auf Rechner klonen",
   "3030dbd27556b44d": "Wie Chat",
   "30337227be32fc13": "Gecachte Eingabe",
-  "303d2bfe3f92dfd1": [
-    "Starte T3 Code auf ",
+  "085da4c6a37fe437": [
+    "Starte g0 auf ",
     {
       "i": 1,
       "v": "v"
@@ -4277,7 +4273,7 @@
   "3077560fdab78024": "Geplante Aufgaben verwalten",
   "3086508951da85a5": "Dateien auschecken",
   "3086b6040d9dca6a": "Was kann die App?",
-  "308d0f4d21435be5": [["target"], " ist in T3 Code nicht online."],
+  "a383d451d8d4c10e": [["target"], " ist in g0 nicht online."],
   "308e55392bd026ba": [
     "Anhang auf",
     " ",
@@ -4512,8 +4508,8 @@
   "330a7924408d8b10": ["Aktualisiert ", ["date"]],
   "3310e10f1efdc9bd": "Symbol auswählen",
   "3316830c005e8daf": "Suchmaschine",
-  "33194f3e1b80f838": [
-    "Hol dir einen über „T3 Code in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
+  "a06057d1107613a1": [
+    "Hol dir einen über „g0 in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
     " ",
     {
       "t": "code",
@@ -4827,17 +4823,17 @@
   "3625049ca3119da9": "Skills",
   "3625557b4fc8ba68": "In der Beschreibung gefunden",
   "362df710a2391084": ["Täglich um ", ["time"], " ", ["zone"]],
-  "3632732db1ce1416": [
+  "2361d7f34a8a0753": [
     [
       "status",
       "select",
       {
-        "completed": "Auf einen T3-Thread gewartet",
-        "declined": "Warten auf einen T3-Thread abgelehnt",
-        "failed": "Warten auf einen T3-Thread fehlgeschlagen",
-        "inProgress": "Wartet auf einen T3-Thread",
-        "other": "Wartet auf einen T3-Thread",
-        "stopped": "Warten auf einen T3-Thread abgebrochen"
+        "completed": "Auf einen g0-Thread gewartet",
+        "declined": "Warten auf einen g0-Thread abgelehnt",
+        "failed": "Warten auf einen g0-Thread fehlgeschlagen",
+        "inProgress": "Wartet auf einen g0-Thread",
+        "other": "Wartet auf einen g0-Thread",
+        "stopped": "Warten auf einen g0-Thread abgebrochen"
       }
     ]
   ],
@@ -4885,7 +4881,7 @@
   "366db3049be070cc": "Auf allen Schnittstellen freigegeben.",
   "366e370da9d8b04c": "Browser öffnen",
   "366e6c777b0ab795": ["Details anzeigen: ", ["title"]],
-  "3675d866837f3ca0": "Update installieren und T3 Code neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
+  "fa35f4d0ead7b309": "Update installieren und g0 neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
   "367731ba52fe87d8": "Keins",
   "3679cb3d5dfacae3": "Optionen von einem integrierten Modell kopieren",
   "367d6eada6cd6d2e": "Automatisch erkennen",
@@ -4965,9 +4961,9 @@
     ]
   ],
   "378f789d43adaa4f": "Neuen Worktree erstellen",
-  "3790963245580be2": [
+  "170390e04fa4053e": [
     ["organization"],
-    " verwaltet die Updates von T3 Code. Nur stabile Versionen können installiert werden."
+    " verwaltet die Updates von g0. Nur stabile Versionen können installiert werden."
   ],
   "3792d438dd71b999": "pull request merge geschlossen automatisch seitenleiste",
   "379879dcccc4b8de": "Installieren, anmelden, Code einfügen.",
@@ -5000,7 +4996,7 @@
   "381447d7c9182f7e": ["Verbinde dich mit ", ["environment"], ", um Modelle zu laden."],
   "3814b232dbd559e3": "Bestätigung beim Archivieren auf Standard zurücksetzen",
   "38164fb184cc3c21": ["#", ["number"], " schließen"],
-  "3819e28f9f4791d8": ["Öffne T3 Code auf ", ["host"], " oder starte es neu."],
+  "c8575ba53dfcd4c7": ["Öffne g0 auf ", ["host"], " oder starte es neu."],
   "381a8aa201ad37bb": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln, oder verbinde eine über T3 Connect.",
   "381a989d1c911bf6": [["title"], " bearbeiten"],
   "381cb077d77f652c": "Abgebrochen",
@@ -5311,10 +5307,10 @@
   "3ab816eed991790d": "Bestätigungen",
   "3abbdc3094b1008f": "Review-Leitfaden",
   "3ac47fc45cfe7327": "Dieser Client kann Zugriff für andere Geräte erstellen oder widerrufen.",
-  "3ac5c5f3a546423a": [
+  "c824b0c87895e706": [
     "Update ",
     ["version"],
-    " installieren und T3 Code neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
+    " installieren und g0 neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
   ],
   "3ac964c639e5b2de": "Uhrzeitformat",
   "3acbd8f94b6b0560": "Checkout-Befehl kopiert",
@@ -5409,7 +5405,7 @@
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "3b890173a6021412": "Aktualisiere den Server dieser Umgebung, um aktive Threads umzusortieren.",
   "3b8cc10f6d501f5b": "Klonen fehlgeschlagen",
-  "3b8f7de77090e308": "Lass deine anderen Geräte sich über das Netzwerk mit T3 Code verbinden. Kopple Geräte, um ihnen Zugriff zu geben. T3 Code wird neu gestartet.",
+  "4aadb13ecf3d95bf": "Lass deine anderen Geräte sich über das Netzwerk mit g0 verbinden. Kopple Geräte, um ihnen Zugriff zu geben. g0 wird neu gestartet.",
   "3b91d2c532294f88": "Projekt-Checkout verwenden",
   "3b920b9d4a91546f": "Abgelaufen",
   "3b9253caa570fffe": "Aktiv",
@@ -5539,7 +5535,7 @@
   "3cbac41eddac50a5": "Monitor",
   "3cbbd60df20d4944": "Projektsymbol auswählen",
   "3cc17a9a8be985ae": [["version"], " installieren"],
-  "3cc29418bc44d000": "T3 Code startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
+  "ae5a7cbdcbea7f3b": "g0 startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
   "3cc32df61355aeb3": "Speichern und abschließen",
   "3cd02de4e4cc8443": "Zu Favoriten hinzufügen",
   "3cd3193f5c545013": "Übersicht",
@@ -5832,7 +5828,7 @@
   ],
   "3f0383fb3807f7e0": "Änderungen werden geladen...",
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
-  "3f03f3e80b3c8c28": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die T3 Code erfasst.",
+  "bfd9a15b5e9faaef": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die g0 erfasst.",
   "3f045546196dfa10": [
     [
       "term",
@@ -5857,13 +5853,13 @@
     },
     " wechseln"
   ],
-  "3f2d35c74165d3fb": [
+  "49d7c1667e4af9d2": [
     "Wir raten davon ab, mehrere ",
     {
       "i": 1,
       "v": "v"
     },
-    "-Konten in T3 Code zu verwalten.",
+    "-Konten in g0 zu verwalten.",
     " ",
     {
       "t": "a",
@@ -5892,7 +5888,6 @@
   "3f48a92617b7e6ce": "Angeheftet",
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "3f4fbbcf677e2848": [["app"], " verbinden"],
-  "3f52105f91cf7f6e": "Add a project in Chats before creating your first canvas.",
   "3f5e485e9c58c003": [
     [
       "servers",
@@ -6009,8 +6004,8 @@
     ]
   ],
   "4082cde5252183e6": "Erreichbar unter",
-  "40864ced7f2450e1": [
-    "T3 Code auf ",
+  "6ed591fe0534a63d": [
+    "g0 auf ",
     {
       "i": 1,
       "v": "v"
@@ -6114,7 +6109,7 @@
   "41997756eb5309f0": "Diff-Optionen",
   "419f0d628cf40808": "Branch",
   "41a2829acf1b4b06": ["Von ", ["source"]],
-  "41a63028636d3638": "Aktualisiere den T3-Code-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
+  "0387356b22fe711d": "Aktualisiere den g0-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
   "41b6d988e2415a3f": "Vorschau auf das erste 1 MB begrenzt. Speichere die Datei, um sie vollständig zu lesen.",
   "41c31c6ea26aba37": "Organisieren",
@@ -6602,7 +6597,7 @@
   "465f0a0a3fb6f95c": "Anhänge senden",
   "465febf92b6bed6c": "Diff wird aktualisiert…",
   "466fedece1f482ae": "Modell",
-  "4674823505f89562": "Agenten erreichen HTTP-MCP-Server über T3 Code, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
+  "89c186da3df9e45e": "Agenten erreichen HTTP-MCP-Server über g0, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "467875da50db85b7": "neuer thread projekt anbieter reasoning aufwand",
   "467c8192b9726ba6": "Erledigt aufheben",
   "4680723b6d1db669": [
@@ -6688,7 +6683,7 @@
     ]
   ],
   "471da38f91b98ad2": "Der Host hat es abgelehnt. Prüfe, ob du Schreibzugriff hast und der Branch noch existiert.",
-  "4721d7f4ca1f7953": "Ungefähre aktive CPU-Zeit des T3-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
+  "068381529071758f": "Ungefähre aktive CPU-Zeit des g0-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
   "47290c89be393cdb": [
     [
       "count",
@@ -6760,7 +6755,7 @@
   "a258b6f89b7a5919": "Canvas-Karten verbinden",
   "e9dd899c44c9f331": "Canvas-Karten fokussieren",
   "47ab21883dc618d5": "Diese Seite in einem eigenen Fenster öffnen",
-  "47ad995f980033f7": "T3 Code hat bereits einen Server mit diesem Namen.",
+  "7649f25e09884d99": "g0 hat bereits einen Server mit diesem Namen.",
   "47b0ec14afc8d78e": ", fehlgeschlagen",
   "47c140553625f808": "Auf dieser Plattform nicht unterstützt.",
   "47c6aaf52712cbf0": "Diese Zellen konnten nicht dargestellt werden.",
@@ -6805,10 +6800,10 @@
   "487cb8e319034ca3": "Zurückstellen",
   "487e4bdd845ad99f": "Issue-Pfad",
   "48810c8dab78b33a": "Geräte werden gesucht…",
-  "48914c27b7c236c1": [["host"], " verwendet eine ältere T3-Code-Version"],
+  "d2172279b642f3e1": [["host"], " verwendet eine ältere g0-Version"],
   "4892f236ea587340": [["removed"], " entfernt, ", ["kept"], " behalten"],
-  "4894cdf29cd39a41": [
-    "Aktualisiere T3 Code auf ",
+  "7aaf329b76313dd6": [
+    "Aktualisiere g0 auf ",
     {
       "i": 1,
       "v": "v"
@@ -7287,7 +7282,7 @@
   "4d05417a58dd4fc2": "Es wurden noch keine instrumentierten Anwendungs-I/O erfasst.",
   "4d102d9038bd645c": "Tabellenvorlage",
   "4d1054ac404cc03d": "Linux/WSL",
-  "4d1ac47e59ac5c68": "Verwendet SSE, das T3 Code nicht unterstützt.",
+  "b6d67d19bb899441": "Verwendet SSE, das g0 nicht unterstützt.",
   "4d1ce2c25d0cde77": "Präfix",
   "4d23b5f990f701dd": "Beidseitig",
   "4d26c41ab19b17bb": "Anweisungen für Review-Leitfäden",
@@ -7582,14 +7577,14 @@
   "506a913cf8c3de06": "Code-Oberfläche",
   "506b8c7398c3eba8": "Befehl",
   "5075aeb0d7925b4e": "Diese Arbeitsmappe enthält ungültige Zeilenkoordinaten.",
-  "507dc2d8e54de112": "Unverschlüsseltes HTTP zu einem anderen Rechner; T3 Code sendet keine Anmeldung dorthin. T3 Code ist weiterhin angemeldet.",
+  "e1fb2342a61de4c5": "Unverschlüsseltes HTTP zu einem anderen Rechner; g0 sendet keine Anmeldung dorthin. g0 ist weiterhin angemeldet.",
   "5082405bb2a3d920": "Diese Verbindung kann keine Projekte hinzufügen.",
   "50961c67ff831d25": "Abgebrochen",
   "5097e97ca9105f0b": "Versuche",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
   "50a7302620702fd1": "Feedback wird an OpenAI gesendet...",
   "50a7e9b35b0be77b": "Standard-Branch des jeweiligen Repositorys",
-  "50aa3d832d08ed63": "Wenn es weiter wartet, lade T3 Code auf diesem Gerät neu oder starte es neu.",
+  "6196e94d8171e1d4": "Wenn es weiter wartet, lade g0 auf diesem Gerät neu oder starte es neu.",
   "50abd8033ed14ca4": [
     "„",
     ["label"],
@@ -7716,7 +7711,7 @@
   ],
   "51a0a7b4979ebaaf": "Der Systemdarstellung folgen",
   "51ad61d5f3c5a30e": [["source"], "-Repository"],
-  "51ae508ed80acee6": ["T3 Code auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
+  "772c46cdabab4077": ["g0 auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
   "51b1b6bc6e23c1e5": "Aufgelöst (portabel)",
   "51b64611a8699826": "Wiederholen",
   "51b6768e2444e508": "An jeden Thread anpassen",
@@ -7735,8 +7730,8 @@
   "5207923ffaa3ba45": ["Spracheingabe · ", ["provider"]],
   "520831ba9e62761f": "Dieses Repository hat mehr Personen mit Zugriff, als hier aufgelistet sind. Frage die übrigen auf dem Host an.",
   "5211c9a084b5167e": "Git-Fetch-Intervall erhöhen",
-  "5212684812814585": [
-    "Die T3-Code-Desktop-Apps auf ",
+  "0bc2ee2b899b1084": [
+    "Die g0-Desktop-Apps auf ",
     ["servers"],
     " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
   ],
@@ -7851,7 +7846,7 @@
   ],
   "52fe31800606ec22": "Zu einem anderen Rechner hinzufügen",
   "5305bbc5e369b63b": ["Richte deine Agenten auf ", ["computer"], " ein."],
-  "530640a62cfbb735": "T3-Thread",
+  "001e506b2407ee8a": "g0-Thread",
   "530b136a993dd25b": "Backend konnte nicht entfernt werden",
   "5310e4732b9b10c4": [
     "Diese App und ",
@@ -7901,7 +7896,7 @@
   "53bacacd1fa6358a": "Melde dich in den Anbietereinstellungen bei Antigravity an, bevor du sendest.",
   "53bd5713144c647c": "Basis-Branch",
   "53d1365efb943e75": "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Melde dich bei T3 Connect an, um Gastlinks zu nutzen.",
-  "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
+  "6a204204f9c74ed8": "g0 konnte nicht entfernt werden",
   "53d6f3510e1d2505": "Bring deine Projekte mit",
   "53d86c6c1d6bd54c": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
   "53df0600313b6fc3": [
@@ -7940,13 +7935,13 @@
   "53f81ff92ff07943": "Thread-ID",
   "54012076139dd46f": "Backend konnte nicht hinzugefügt werden.",
   "5405ebf5286bcdb1": "Die Fehlermeldung konnte nicht in die Zwischenablage kopiert werden.",
-  "54088d2b7b56b87b": [
+  "d849bdd875dbcbe5": [
     "Noch ",
     ["free"],
-    " frei, wo T3 Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+    " frei, wo g0 seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
   "5409427d66947407": "Beschreibung bearbeiten",
-  "540d71acaee1e158": "T3 Code konnte keinen neuen Thread öffnen.",
+  "f6bb9700566853f6": "g0 konnte keinen neuen Thread öffnen.",
   "540fd44cfe628730": "Der WSL-Status konnte nicht geladen werden.",
   "54139af0114a2729": "Rot & Grün (Standard)",
   "5416332145a621cd": "Gerät wird geöffnet…",
@@ -7971,7 +7966,7 @@
   "5446e5374cd0f737": "Open-Source-Lizenzen durchsuchen",
   "544ca0669101a2cc": "Dieses EPUB hat kein lesbares Paket.",
   "544eb530acf27298": ["Hinweis „", ["provider"], " deaktiviert“ schließen"],
-  "54519fa37a8ba2b2": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
+  "7166b18a6e339fd0": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die g0 verwendet.",
   "54604e3f4e62f601": ["Gruppe „", ["name"], "“ loslösen?"],
   "54621b78c1154894": [
     [
@@ -8001,7 +7996,7 @@
   "547d15c444d601ac": "Das Skript wurde gespeichert, aber diese Verbindung kann keine Tastenkürzel mehr ändern.",
   "547f96861c267f10": "Datei gelesen",
   "5480cdeb9795f7a1": "Keine verbundene Umgebung kann ein Projekt hinzufügen",
-  "bcf55eaaf00a478b": "Alle Leinwände",
+  "874c416645275739": "Alle Leinwände",
   "5481d774ff388a5c": [
     "Diese App kann nicht wechseln: ihr Server ist älter als die Datenbankprüfungen; aktualisiere ihn zuerst auf ",
     ["from"],
@@ -8276,7 +8271,7 @@
   "57d7c4de71458cf4": "Dieses Dokument ist für die Vorschau zu tief verschachtelt.",
   "57d944e8e35278d2": "Host-Diagnose",
   "57dea97fc7fb406f": ["T3 Connect ist für ", ["host"], " nicht aktiviert"],
-  "57e546f4a6e5972e": "t3-Befehl",
+  "e3674da5212d27aa": "g0-Befehl",
   "57e9fd618c72e663": "Himmelblau",
   "57ea90f3b2eb4784": [
     [
@@ -8313,6 +8308,7 @@
   "58561d3d6e47f44c": "Symbol auswählen",
   "5857c3ee38447396": "Auf der Leinwand ausklappen",
   "587680cf8c576047": ["Weitere Aktionen für ", ["label"]],
+  "b3b87fb870e58948": "Loslösen",
   "588527e04795422a": "Wird markiert...",
   "5887433c45d03e78": "Thread kopiert",
   "589c483faad39d4b": [
@@ -8355,13 +8351,13 @@
   "59242bf7656eda70": "Pausiert",
   "5925b078f4b29d31": "Zum ersten Mal? Aktiviere die Anmeldung per Gerätecode in den ChatGPT-Sicherheitseinstellungen.",
   "592fa6b64e637926": "Automatische Updates sind in diesem Build nicht verfügbar.",
-  "5931f5f876e1383d": [
+  "5bf48e210b8690c2": [
     ["label"],
-    " verwendet T3 Code ",
+    " verwendet g0 ",
     ["serverVersion"],
     ", dieser Desktop aber ",
     ["appVersion"],
-    ", und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf ",
+    ", und der Server konnte die Kopplung nicht annehmen. Starte den g0-Server auf ",
     ["label"],
     " neu, damit er ",
     ["appVersion"],
@@ -8380,7 +8376,7 @@
       }
     ]
   ],
-  "5941315e5a7107f4": "Öffne T3 Code in der Desktop-App, um die App-Vorschau zu nutzen.",
+  "584cc739726ed749": "Öffne g0 in der Desktop-App, um die App-Vorschau zu nutzen.",
   "594d9397399d80fc": [
     {
       "i": 1,
@@ -8518,7 +8514,7 @@
   "5a5b5cef22274c05": "In Entwurf umwandeln",
   "5a5d9be1bd5e6980": "Befehle",
   "5a67b54b4d3b5e88": "Wähl mit einer Zahl und bestätige mit Enter, oder klick eine Option an.",
-  "5a7141d30e272792": "Installieren",
+  "884cd78b4f2a2d2a": "Installieren",
   "5a71c832489d5820": "Den Build-Cache beschleunigen",
   "5a73088ccb8d2596": ["vs. ", ["ref"]],
   "5a75006af1c51b0b": [["name"], " pausieren"],
@@ -8538,7 +8534,7 @@
   "5a8eb023f363e0d8": "Verbinde eine Umgebung, um geplante Aufgaben zu verwalten.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "5a91caa9e89d9378": "Definitionen",
-  "5aa542d96a0586e4": "Warte eine Minute. T3 Code versucht es von selbst erneut.",
+  "15a83bac9fde611d": "Warte eine Minute. g0 versucht es von selbst erneut.",
   "5aaf480417b0d0a1": "Prozesse",
   "5ab46cb99970414f": "Erfasste Terminal-Ausgabe",
   "5ab61492f25b40ff": [
@@ -8616,7 +8612,7 @@
   "5b94e4df777b5267": ["Mehrere Rechner von ", ["source"], " aus verknüpfen"],
   "5b971ee9c0fee782": ["Repositorys starten von ", ["branch"], ", sofern sie ihn haben"],
   "5b9acf8a434c232e": "Sicher gespeichert und privat gehalten",
-  "5ba39b13f1bfe4f5": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst T3 Code.",
+  "40b75323d72a2d79": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst g0.",
   "5baf27d764acc26d": "Nur ausführen, wenn alle Filter zutreffen. Andere Anfragen werden als gefiltert protokolliert. Trenne „ist eines von“-Werte mit Kommas; ein Wert darf kein Komma enthalten.",
   "5bbac0e5afeec779": "Aktueller Thread",
   "5bbacca51fb6de81": ["Die SSH-Umgebung konnte nicht vorbereitet werden: ", ["message"]],
@@ -8652,7 +8648,7 @@
   "5c08b15651d839e7": [["shortcut"], " zum Rückgängigmachen"],
   "5c0bce378e4ca231": "Projektname auf Standard zurücksetzen",
   "5c0eb4217bb673bd": "ChatGPT-Abo wird verwendet",
-  "5c0fceefa6b12b2c": "Diese Umgebung verwendet eine ältere Version von T3 Code. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
+  "d88738bf6c62084e": "Diese Umgebung verwendet eine ältere Version von g0. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "5c1087e4c251fd0e": "CURSOR_API_KEY wird verwendet. Entferne ihn aus der Umgebung dieses Anbieters, um die Browser-Anmeldung zu nutzen.",
   "5c117add7a3fb7b5": [["count"], " Karten angeordnet"],
   "5c129ab73455d5ba": "Kamera",
@@ -8693,7 +8689,7 @@
   "5c9d185d1bf7a872": "Kommentar bearbeiten",
   "5ca008b1629ffacb": ["Pull Requests: ", ["count"]],
   "5ca5c561a62a5daf": "Ignorierte Dateien werden gesucht…",
-  "5ca851d41763ed6e": "Gib T3 Code in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
+  "35342314e32c8bd8": "Gib g0 in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "5cad5a7879c8d38c": "Keine Labels gefunden",
   "5cb52026e1ff75f1": "SSH-Host oder Alias",
   "5cbab5f9826a2a0b": "Einen mit Code verknüpfen…",
@@ -8711,7 +8707,7 @@
       "v": "v"
     }
   ],
-  "5ce2e1997e265e92": "Dieser Link verweist auf einen Pull Request, den T3 Code nicht lesen kann.",
+  "9efde0191ee119bf": "Dieser Link verweist auf einen Pull Request, den g0 nicht lesen kann.",
   "5cf1711f75abaf49": "Live ansehen",
   "5cf1904d8d2547e8": "Der Office-Betrachter konnte nicht geladen werden.",
   "5cf4c79bd08492bb": "Das Relay hat Anmeldedaten für einen anderen Endpunktanbieter zurückgegeben.",
@@ -8732,8 +8728,8 @@
   "5d487cad716be4b0": "Relativer Pfad konnte nicht kopiert werden",
   "5d4ce58a69bafd3b": "Wird heruntergeladen",
   "5d5780a305e11a0b": "Snapshot der Vorschauseite erstellen",
-  "5d5c589966c37d41": [
-    "Deaktiviere die Aufnahme in T3 Code, um sie zu beenden. Entferne das Tastenkürzel aus ",
+  "90825a043a83043e": [
+    "Deaktiviere die Aufnahme in g0, um sie zu beenden. Entferne das Tastenkürzel aus ",
     {
       "i": 1,
       "v": "v"
@@ -9122,8 +9118,6 @@
   "621b9cb6cfa5b290": "Direkt koppeln",
   "621bd3cfb98d4ac9": "rot grün blau orange hinzufügungen löschungen änderungen anzahl palette farbenblind",
   "622a159ad0eabdcb": "Läuft",
-  "34ef403e58538506": "Ungelesen",
-  "01e0499110394de2": "Alle als gelesen markieren",
   "623482ca8f86ccef": "Auf die Datei konnte nicht zugegriffen werden, oder sie konnte nicht gelesen werden. Sie fehlt möglicherweise oder ist nicht zugänglich.",
   "6235ffd3f9e6e53e": "Die Zwischenablage-API ist beim Kopieren des Plans nicht verfügbar.",
   "623ede11df14bf5a": ["Erledigt ", ["time"]],
@@ -9192,7 +9186,7 @@
   "63017a5a1c6eb4e8": "Offline",
   "6312d1646e5e3217": "Übersprungen",
   "6319cbefc79efd83": "Open VSX hat eine unerwartet große Detailantwort zurückgegeben.",
-  "631ca7968ee42f73": "Wenn die Anmeldung nicht zu T3 Code zurückkehrt, füge die URL der letzten localhost-Seite ein.",
+  "7f3f0001dad45eef": "Wenn die Anmeldung nicht zu g0 zurückkehrt, füge die URL der letzten localhost-Seite ein.",
   "6321741d2a855181": "Diese Umgebung hat keinen gespeicherten Verbindungsendpunkt.",
   "63227b6956602b1e": [
     ["label"],
@@ -9366,7 +9360,7 @@
   "64a47e3d433dc74c": "Wird abgelehnt…",
   "64aa2aea38f44e73": "Schloss",
   "64b7380f4187297c": "Die Spracherkennung ist gerade beschäftigt.",
-  "64b7e0256ef5677d": "T3 Code erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
+  "0548821cc5a26ab2": "g0 erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
   "64c08ade8fee2cbe": "Diese Tabelle ist nicht verfügbar.",
   "64c54bc5fecc68d1": "Eigenes Claude-Home- und Konfigurationsverzeichnis. Hält .claude.json und .claude getrennt.",
   "64cb46f72002c126": "Fehlerhaft",
@@ -9487,7 +9481,7 @@
   "65bd4de1da736b95": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln.",
   "65be55ab7a5695a0": "Labs",
   "65c0e1f3e7dcdb5e": [["source"], " klonen ", ["hint"]],
-  "65c6ae1b8c479bd9": "T3-Threads erstellen",
+  "862d3331922d915a": "g0-Threads erstellen",
   "65c8a5ecb362f4c0": "Simulator-Unterstützung prüfen",
   "65cef200492b607e": [
     [
@@ -9524,7 +9518,7 @@
   "663b7ebb68c09c16": ["Upload von ", ["name"], " wiederholen"],
   "663df6ba60de573b": "Dokumentation öffnen",
   "663f4b255cfd45d7": "Erledigt",
-  "66436082d2f0231b": [["server"], " zu T3 Code hinzufügen"],
+  "b90f54c530b2a414": [["server"], " zu g0 hinzufügen"],
   "66466e3e705b50e2": "Vorschau: Aktualisieren",
   "664e063ad59d3538": "Spracheinstellungen",
   "6654edf7c3238f59": "Zuletzt ausgewählt",
@@ -9565,7 +9559,7 @@
   "66afbc53d179fdf9": "Keine geplanten Aufgaben",
   "66b65f235fdd01aa": "Aktionen für Codeblock",
   "66b784f787acf8c1": "Es läuft bereits eine andere Sprachaufnahme.",
-  "66be29976146fa46": "Starte T3 Code auf diesem Gerät neu.",
+  "ab3e8e8a703f82b7": "Starte g0 auf diesem Gerät neu.",
   "66c2203e8ec53f5e": "Backend konnte nicht hinzugefügt werden",
   "66c4ee40252d9dec": "Als HTML kopieren",
   "66cfa2b205f47297": "Auf die Vorschauseite warten",
@@ -9601,7 +9595,6 @@
   "6756ae8537340415": "Esc verwirft die Aufnahme",
   "67571d84e5950239": "Wird wiederhergestellt...",
   "675ace56292fd9f2": "Filter by project",
-  "03016dbf0767b028": "Keine passenden Leinwände",
   "3112979743c3f31f": "Keine Leinwände in diesem Projekt",
   "64355e242518f796": "Noch keine Leinwände",
   "67684646fd3d0740": "Skills auch im /-Befehlsmenü anzeigen. Skills erscheinen immer, wenn du $ tippst.",
@@ -9869,18 +9862,18 @@
     ["back"]
   ],
   "69ec1271f1d3fabd": "Aufnahme abspielen",
-  "69ece49dd9a80d0f": [
+  "09ac8bf90dc81ee6": [
     [
       "count",
       "plural",
       {
         "one": [
-          "T3 Code hat ",
+          "g0 hat ",
           ["count"],
           " verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
         ],
         "other": [
-          "T3 Code hat ",
+          "g0 hat ",
           ["count"],
           " versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
         ]
@@ -9900,17 +9893,17 @@
   ],
   "6a04fa75dce373d6": "Für diese Auswahl sind keine Diff-Dateiinhalte verfügbar.",
   "6a09543ad18a70db": "Der Zertifizierungsstelle wird nicht vertraut",
-  "6a0a61799496d235": [
+  "d30197dc14bc50a1": [
     [
       "status",
       "select",
       {
-        "completed": "An einen T3-Thread gesendet",
-        "declined": "Senden an einen T3-Thread abgelehnt",
-        "failed": "Senden an einen T3-Thread fehlgeschlagen",
-        "inProgress": "Wird an einen T3-Thread gesendet",
-        "other": "Wird an einen T3-Thread gesendet",
-        "stopped": "Senden an einen T3-Thread abgebrochen"
+        "completed": "An einen g0-Thread gesendet",
+        "declined": "Senden an einen g0-Thread abgelehnt",
+        "failed": "Senden an einen g0-Thread fehlgeschlagen",
+        "inProgress": "Wird an einen g0-Thread gesendet",
+        "other": "Wird an einen g0-Thread gesendet",
+        "stopped": "Senden an einen g0-Thread abgebrochen"
       }
     ]
   ],
@@ -9971,7 +9964,7 @@
   "6a7f69bef2f46ade": ["in ", ["hours"], " Std."],
   "6a89b55580e58502": "Umgebungen durchsuchen",
   "6a8b89b94e69fc3b": "Kopieren",
-  "6a8ce5846e51d3bd": [["server"], " für Agenten in T3 Code deaktivieren"],
+  "1aea865aafbc6831": [["server"], " für Agenten in g0 deaktivieren"],
   "6a8d63ab52d247dd": "Tailscale Serve verwenden, um dieses Backend über eine MagicDNS-HTTPS-URL freizugeben.",
   "6a8e01b8ad05ad37": "sprache spracheingabe bereinigung sorry vergiss das fehler korrigieren",
   "6a8eb002d70c2a5f": "Standardmodell",
@@ -10151,16 +10144,16 @@
   "6bf73d8f769e6ec7": "Öffnen mit",
   "6bfbb7478e35f0f6": "Wörterbuch",
   "6c0182b471cc57c5": ["Eine Runde mit dieser Nachricht starten (", ["shortcut"], ")"],
-  "6c0859dc1af3b156": "Jeder Agent erhält ihn über T3 Code. Die eigene Konfiguration des Agenten bleibt unverändert.",
+  "a69f07dac1da5a0f": "Jeder Agent erhält ihn über g0. Die eigene Konfiguration des Agenten bleibt unverändert.",
   "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
   "6c0a71b163b635a6": "Live-Aktivitäten",
   "6c0f36e93d8e8707": "Workflow stoppen",
   "6c11f1262e9345cf": "Frage und Optionen anzeigen",
-  "6c121f1343c70355": "Warte einen Moment. T3 Code versucht es von selbst erneut.",
+  "055dd96059308e27": "Warte einen Moment. g0 versucht es von selbst erneut.",
   "6c14b6f2efbf820c": "Prüfe das Modell für den Review-Leitfaden unter Einstellungen → Versionskontrolle & Issues.",
   "6c14f01f5493a9d3": ["Verwende höchstens ", ["max"], " Filter."],
   "6c153c606975ca7d": "Zum Ändern zugewiesener Personen ist Triage-Zugriff auf diesen Tracker nötig.",
-  "6c259b0d84925fb1": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. T3 Code hat ihn nicht geöffnet.",
+  "05c069bf6e208767": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. g0 hat ihn nicht geöffnet.",
   "6c2d0fc2a693a5d9": "Modus des Eingabefelds",
   "6c350cb3d31f0b1f": "Der Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden.",
   "6c373bba6ca49e44": "Kein Video vom Gerät empfangen. Verbinde neu, um es erneut zu versuchen.",
@@ -10258,7 +10251,7 @@
     },
     ")"
   ],
-  "6d1ddb14a32cd331": "T3-Code-Umgebung",
+  "ffccb2987fe40f7e": "g0-Umgebung",
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "6d2ebc126fb570a9": "Stack-Abfrage wiederholen",
   "6d3317b4cf8f0db7": "Auschecken",
@@ -10554,7 +10547,7 @@
   "6f7e44be914c0df1": "Keine ignorierten Dateien zum Kopieren.",
   "6f912b1f808787d4": [["name"], " anheften"],
   "6f943acc4c3b13f1": "Diff-Farben auf Standard zurücksetzen",
-  "6f99299bcc321604": "Der T3-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "d1a243b08d53b43d": "Der g0-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "6f9afd26b0a99540": "Rechner wählen…",
   "6fa695d3a822bb9e": "Bei T3 Connect anmelden",
   "6fc1033f8bf7f4ed": "Intervall",
@@ -10656,17 +10649,17 @@
   "712489f7d888b1d7": "Aufnahmeton",
   "7137f6f0bd5b92f5": ["in ", ["minutes"], " Min."],
   "713e62905a105d79": "Schnell",
-  "7143e444132a8d5a": [
+  "ef9f0c4a6e57615d": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Threads aufgelistet",
-        "declined": "Auflisten von T3-Threads abgelehnt",
-        "failed": "T3-Threads konnten nicht aufgelistet werden",
-        "inProgress": "T3-Threads werden aufgelistet",
-        "other": "T3-Threads werden aufgelistet",
-        "stopped": "Auflisten von T3-Threads abgebrochen"
+        "completed": "g0-Threads aufgelistet",
+        "declined": "Auflisten von g0-Threads abgelehnt",
+        "failed": "g0-Threads konnten nicht aufgelistet werden",
+        "inProgress": "g0-Threads werden aufgelistet",
+        "other": "g0-Threads werden aufgelistet",
+        "stopped": "Auflisten von g0-Threads abgebrochen"
       }
     ]
   ],
@@ -11199,13 +11192,13 @@
   "768644e21dec2838": "Fertig",
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
   "768f1e16f55ea307": "pausiert",
-  "7691b8f075264bbf": [
+  "bf112dabaf33cc0e": [
     [
       "count",
       "plural",
       {
-        "one": ["T3-Tools ", ["count"], "-mal durchsucht"],
-        "other": ["T3-Tools ", ["count"], "-mal durchsucht"]
+        "one": ["g0-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["g0-Tools ", ["count"], "-mal durchsucht"]
       }
     ]
   ],
@@ -11215,7 +11208,7 @@
   "76a265aaea458a65": "Automatische Aufnahme ist nicht verfügbar",
   "76a47af86c88471b": "Diese Arbeitsmappe überschreitet das Vorschaulimit: 2 Millionen Zellen oder 8 Millionen Rasterpositionen.",
   "76ade71a7c9e850a": "Ungültige TIFF-Metadaten.",
-  "76b43259ce12e1d7": "T3 Code lädt Codex für dich herunter und verwaltet es.",
+  "78b554f0b7fe9638": "g0 lädt Codex für dich herunter und verwaltet es.",
   "76b7c1e02f8274aa": ["Der Anbieter ", ["provider"], " ist nicht verfügbar."],
   "76b95046237ec3d3": ["Projekte konnten nicht geprüft werden. ", ["error"]],
   "76d0678dd81c7248": [
@@ -11262,13 +11255,13 @@
     "…"
   ],
   "770878424f70f1ce": "Thread-Konfiguration lesen",
-  "770d6036de8dbcb7": "Dieser Tab ist in der T3-Code-Desktop-App geöffnet.",
+  "30f02ff117aba2fc": "Dieser Tab ist in der g0-Desktop-App geöffnet.",
   "77160d499a814870": [["count"], " Dateien"],
   "771edf0858cc6bb7": "San Francisco",
   "77221593aa145243": "Diese Zeile oder Spalte konnte nicht skaliert werden.",
-  "7722abfa18e471c0": "T3 Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
+  "a13512051b0fce47": "g0 liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "77232d220989c075": "Ressourcentelemetrie aktualisieren",
-  "77251d338cdf52b3": "Der Zugriff ist weiterhin erforderlich. Beende T3 Code und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
+  "455475da94e98a1a": "Der Zugriff ist weiterhin erforderlich. Beende g0 und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
   "77270e69fabec88c": [
     "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf ",
     ["environment"],
@@ -11341,7 +11334,7 @@
     ]
   ],
   "77c7740b0f77268b": ["Alias für ", ["term"]],
-  "77cf0dd437e97fc8": ["T3 Code auf ", ["host"]],
+  "50424a13f8cc8984": ["g0 auf ", ["host"]],
   "77d412cf9a4857cc": "Dieses Disk-Image ist verschlüsselt.",
   "77db329b7ed9ed27": "Commit wird geladen...",
   "77dce8bc4cb85009": "Modelle nach Sprache durchsuchen",
@@ -11536,7 +11529,7 @@
   "799ec087e40f686e": "Datei",
   "79a016978deafdfc": "Es passen mehr Personen, als der Host zurückgegeben hat. Tippe weiter, um einzugrenzen.",
   "79a3055f03746fc2": "ChatGPT-Nutzungslimit erreicht",
-  "79a8700babd53540": "Bereits in T3 Code.",
+  "0c64056a5fb171e3": "Bereits in g0.",
   "79b4b9784e2e167c": "Der Link konnte nicht in die Zwischenablage kopiert werden.",
   "79bd76f73cb78738": ["Ein Wort oder eine Phrase zu ", ["label"], " hinzufügen"],
   "79be67c8885af022": "Neu verbinden",
@@ -11792,7 +11785,7 @@
     ]
   ],
   "7b7075fbefa09a51": ["Route ", ["route"], " entfernen"],
-  "7b70b87449bbc2ac": "Aktualisiere deine T3-Code-Server, um Pull Requests zu durchsuchen.",
+  "ef0c5d12c27790e6": "Aktualisiere deine g0-Server, um Pull Requests zu durchsuchen.",
   "7b87ecd5d1497d56": "die Anmeldeseite",
   "7b8a7cd89a22d822": "Als PNG kopieren",
   "7b997d0cd8ace5ec": "Vorwärts",
@@ -11986,7 +11979,7 @@
   "7d9ccc7743329c4f": "Der Browser konnte dieses Bild zum Kopieren nicht decodieren. Speichere es stattdessen.",
   "7dab178ea6843399": "Automatisch",
   "7db56829d11fb697": [["name"], " wird aktualisiert"],
-  "7db68e9926f245ec": "Pull Requests in T3 Code öffnen auf Standard zurücksetzen",
+  "c59be65f1ebd1420": "Pull Requests in g0 öffnen auf Standard zurücksetzen",
   "7dbd7e8943e8931f": "Mikrofon wird geöffnet…",
   "7dbd8301a6cf363b": "Gleichzeitige Sitzungen",
   "7dbe0ec516217751": "Seitenverhältnis entsperren",
@@ -11994,7 +11987,6 @@
   "7dd58ad67a6de5ba": "niemand",
   "7ddf4a6c388df5f9": "Einzeln",
   "7de1163e87f29054": "Zeitüberschreitung des Relays beim Kontaktieren des Endpunkts der Umgebung.",
-  "7de6cc7b1fe0d9e6": "Threads",
   "7de8abc5df9004cc": "Schließe einen Lauf in diesem Fork ab, bevor du ihn zurückführst",
   "7de91e99c8908488": "Öffne Einstellungen -> Versionskontrolle & Issues, um diesen Anbieter zu konfigurieren.",
   "7de9d2f24736adbc": "Vorschau-URL (optional)",
@@ -12009,7 +12001,7 @@
       }
     ]
   ],
-  "7df5338e0ff40aa1": "T3 Code startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
+  "6e139fc00c85522a": "g0 startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
   "7df673527a70fc21": [
     [
       "count",
@@ -12197,7 +12189,7 @@
   "80689a0dc7d82e6c": "Anweisungen für Thread-Titel",
   "8068cdcf682909e1": "Schließe die Einrichtung der Erweiterung ab, um Effekte zu aktivieren.",
   "8069bbfda001437c": "Keine kompatiblen Agenten gefunden",
-  "806f44c2bf6a1aa6": "T3 Code-Tools",
+  "7214bee740b51318": "g0-Tools",
   "8083855caa76e0e9": "Agenten-Anmeldung",
   "8085d385a04ac120": "Ohne T3 Connect gespeichert",
   "8087afe43059f793": "Für den Checkout konnte kein Thread geöffnet werden",
@@ -12360,6 +12352,9 @@
   ],
   "82803d4b15897dd5": "Speichere deine Arbeit und melde dich dann ab und wieder an. Deine Einrichtung wartet hier auf dich.",
   "828338143547df04": "Leinwand löschen",
+  "9b20df3e21a3d401": "Umbenennen",
+  "26397f57054a529f": "Gliederung",
+  "b005afa065dfdd1a": "Füge einen Prompt hinzu, um loszulegen.",
   "8298dd9ebe225f36": "Thread: Titel neu erzeugen",
   "82a09d4d33882f96": "Querformat",
   "82a09ed05494de55": "Verbindung mit diesem Backend.",
@@ -12391,7 +12386,7 @@
   ],
   "82c8341b89d7abbf": "Den Worktree auch löschen?",
   "82c8f88e739a9767": "Aufnahmeeffekte sind unter Niri nicht verfügbar.",
-  "82d18b1120d49c38": "T3-Prozess",
+  "8851a90f02ff4a8a": "g0-Prozess",
   "82d83c6a4bb63a77": ["Zurückstellen-Option ", ["number"]],
   "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
   "82e06f1c9780e8ed": [["days"], " T."],
@@ -12569,7 +12564,7 @@
   "84ec642b2291157b": "Projekt aktualisieren",
   "84f1752d64c3152e": "Von diesem Checkout deklarierte Aktionen hinzufügen, ohne sie vorher zu bearbeiten.",
   "84f1da06fe6a969e": "Open VSX hat eine unlesbare Suchantwort zurückgegeben.",
-  "84f36e855a325b37": "Agenten in T3 Code laden diesen Server nicht mehr. Die ursprüngliche Konfiguration bleibt erhalten. Unter „In deinen Agenten gefunden“ kannst du ihn wieder aktivieren.",
+  "65969ea5ee4f13c6": "Agenten in g0 laden diesen Server nicht mehr. Die ursprüngliche Konfiguration bleibt erhalten. Unter „In deinen Agenten gefunden“ kannst du ihn wieder aktivieren.",
   "84f3d2cefc8d2a74": "Vor dem Löschen eines Threads samt Chatverlauf nachfragen.",
   "84f4cf2931251360": "Sende Feedback, um diese Anfrage abzulehnen",
   "84f8299ec3ca6406": "Update verfügbar: installiere die neueste Anbieterversion.",
@@ -12679,7 +12674,7 @@
   "86dc9a1220ae0f5a": "Bestätigung beim Schließen von Terminals auf Standard zurücksetzen",
   "86df38f50d2697fb": ["CPU Ø ", ["percent"], " %"],
   "86e2b95d33827ca8": "Spracheinstellungen",
-  "86e96d05466345ab": "T3 Code registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
+  "d01a1012dd962bcc": "g0 registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
   "86ec9e3898be8799": "Projektstandards und Überschreibungen",
   "86f4e5be2bc437db": "In Entwurf umgewandelt",
   "86f5769278f5fa4d": "Über das reine Lesen hinaus kann es Threads starten, Nachrichten senden und Threads stoppen, und keiner davon kann mit mehr als dem gewählten Modus laufen.",
@@ -12710,7 +12705,7 @@
   "87116d3aa4641da2": "Standardberechtigungen",
   "8717a38de691b3cc": "Wähle ein Datum und eine Uhrzeit.",
   "8718916fbebbc891": "Sprachen durchsuchen",
-  "871c4d2ef9412bb1": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach T3 Code kopiert, ohne ihre Dateien zu ändern.",
+  "313062134e5c905a": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach g0 kopiert, ohne ihre Dateien zu ändern.",
   "8721fa7a02392088": "Nächsten Sonntag",
   "872ff6a35b52bd14": [["start"], " bis ", ["end"]],
   "8731715f1dd2fde8": "Detached HEAD",
@@ -12849,7 +12844,7 @@
   ],
   "883cb1fd1467ce6f": "Nutzung",
   "883d489d2c10e9c0": ["Für ", ["machine"], " angenommen"],
-  "883dcb0264d65bf1": "Diese Threads und alle archivierten Threads werden aus T3 Code gelöscht. Anbietersitzungen bleiben erhalten.",
+  "e7f73c0be95ebe05": "Diese Threads und alle archivierten Threads werden aus g0 gelöscht. Anbietersitzungen bleiben erhalten.",
   "88466f5a03be2419": "Umgebungsweite Einstellung. Wähle eine Umgebung, um sie zu ändern.",
   "8848060105e09176": [
     "Dadurch wird der auf ",
@@ -13085,7 +13080,7 @@
   "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
   "8aaa4a65ac8ecb40": "Fehler kopieren",
   "8ab1235557b08956": "Wähle, was angezeigt wird",
-  "8ab39dcbb580141d": ["Verwaltet von T3 Code · v", ["version"], "."],
+  "d7f5a0b28eded1d8": ["Verwaltet von g0 · v", ["version"], "."],
   "8ab5d91052fe32ad": "Nicht verfügbar",
   "8ab8ef3dc5c9ccbe": "Nur diese Änderungen werden gespeichert. Wir behalten eine Sicherung.",
   "8abb35a2b7c99f0a": "Bisherige Schritte",
@@ -13113,24 +13108,24 @@
   "8af3d20d36190e87": "Spracheingabe konnte nicht gestartet werden",
   "8af62738f800a882": "Die Änderungen können sauber gemergt werden.",
   "8b025c5face1b204": "Das Issue konnte nicht verknüpft werden",
-  "8b02d3cdb4d6ac64": "Starte T3 Code dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
+  "4be56859f56be614": "Starte g0 dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "8b0f4fd2fc72dc41": [["start"], " bis ", ["end"]],
   "8b12cec191057d09": "Der ausgewählte Text ist weiterhin in deinem Zitat gespeichert.",
   "8b13cec7d974839e": [["label"], ", ausgewählt"],
   "8b16abf8ce40a955": "Repository wird geklont",
   "8b1eae2b2d097c84": "Zeitpunkt zum Entladen des Modells konnte nicht geändert werden",
   "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
-  "8b317df13b514c87": [
+  "282f6528cdf0f585": [
     [
       "status",
       "select",
       {
-        "completed": "Metadaten des T3-Threads aktualisiert",
-        "declined": "Aktualisieren der Metadaten des T3-Threads abgelehnt",
-        "failed": "Metadaten des T3-Threads konnten nicht aktualisiert werden",
-        "inProgress": "Metadaten des T3-Threads werden aktualisiert",
-        "other": "Metadaten des T3-Threads werden aktualisiert",
-        "stopped": "Aktualisieren der Metadaten des T3-Threads abgebrochen"
+        "completed": "Metadaten des g0-Threads aktualisiert",
+        "declined": "Aktualisieren der Metadaten des g0-Threads abgelehnt",
+        "failed": "Metadaten des g0-Threads konnten nicht aktualisiert werden",
+        "inProgress": "Metadaten des g0-Threads werden aktualisiert",
+        "other": "Metadaten des g0-Threads werden aktualisiert",
+        "stopped": "Aktualisieren der Metadaten des g0-Threads abgebrochen"
       }
     ]
   ],
@@ -13253,24 +13248,24 @@
   "8c71758430c45dfe": "Verkleinere den Inhalt der Zwischenablage oder speichere einen kleineren Auszug als Datei.",
   "8c7ad7f810c97e18": "Nicht verfügbar",
   "8c7ca771b5379228": "Nicht alles konnte aktualisiert werden",
-  "8c7e8e15a62e2dea": "Wie T3 Code ihn erreicht",
+  "35aed83ec80bfa3b": "Wie g0 ihn erreicht",
   "8c80d344438840fa": "Gelb",
   "8c876bf61f962449": "Nach einer Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen, sofern der Anbieter das unterstützt. Im Web und auf dem Desktop übernimmt Tab sie, auf Mobilgeräten die Leertaste. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Offene Threads übernehmen eine Änderung eventuell erst nach einem Neustart.",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "8c93ad0dee246874": "Die ChatGPT-Anmeldung in der primären Umgebung wurde unterbrochen. Versuche es erneut.",
   "8c9cb890056dbc1b": "Thread in ein Projekt verschieben",
   "8cab6f88570418eb": "Der Browserspeicher hat die Aktualisierung abgelehnt, daher könnte dieser Eintrag nach dem Neuladen noch da sein.",
-  "8cba2374c6af2325": [
+  "06754801dff39ae4": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Thread gestartet",
-        "declined": "Starten eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht gestartet werden",
-        "inProgress": "T3-Thread wird gestartet",
-        "other": "T3-Thread wird gestartet",
-        "stopped": "Starten eines T3-Threads abgebrochen"
+        "completed": "g0-Thread gestartet",
+        "declined": "Starten eines g0-Threads abgelehnt",
+        "failed": "g0-Thread konnte nicht gestartet werden",
+        "inProgress": "g0-Thread wird gestartet",
+        "other": "g0-Thread wird gestartet",
+        "stopped": "Starten eines g0-Threads abgebrochen"
       }
     ]
   ],
@@ -13348,13 +13343,13 @@
   "8d8ea0e6429a03f8": ["#", ["number"], " mergen"],
   "8d9150851ebc6c50": "Andere gekoppelte Clients brauchen einen neuen Kopplungslink, bevor sie sich wieder verbinden.",
   "8d962e28492f3fd6": [["minutes"], " Min."],
-  "8da6d26f2524bdc3": [
+  "08c39d4fe71bda2b": [
     [
       "count",
       "plural",
       {
-        "one": ["Versucht, T3-Tools ", ["count"], "-mal zu durchsuchen"],
-        "other": ["Versucht, T3-Tools ", ["count"], "-mal zu durchsuchen"]
+        "one": ["Versucht, g0-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, g0-Tools ", ["count"], "-mal zu durchsuchen"]
       }
     ]
   ],
@@ -13409,7 +13404,6 @@
   "8e69f303e7e62311": "Drücke dein Tastenkürzel. Esc bricht ab.",
   "8e728d2eab98cf3d": "Authentifizierung fortsetzen",
   "8e73b883d41d4102": "Aus",
-  "8e757bef52493ad8": "Filter threads…",
   "8e7e8ecec78893de": "Umgebungskennzeichnung auf Standard zurücksetzen",
   "8e7ed4a9fd24edb6": "Instanz hinzufügen",
   "8e800a9dfe7f9487": "Erledigen",
@@ -13438,7 +13432,7 @@
   "8ea93270a64cab1d": "Projektinhalte durchsuchen…",
   "8eacea665a81477b": "Nicht eingerichtet",
   "8eacf69a511fca58": "Schreiben von Commits und Pull Requests auf Standard zurücksetzen",
-  "8eadb8b01f860f30": "Berechtigte Nutzung in T3 Code läuft über dein ChatGPT-Abo. Verwalte deine geteilte Nutzung und Guthabeneinstellungen in ChatGPT.",
+  "8f4611903970f6e9": "Berechtigte Nutzung in g0 läuft über dein ChatGPT-Abo. Verwalte deine geteilte Nutzung und Guthabeneinstellungen in ChatGPT.",
   "8eb707d9834e4ba3": ["Erreichbar unter ", ["url"]],
   "8eb77e1d870796b9": "Limette",
   "8ebd39a6456ca0d9": "Server wird aktualisiert",
@@ -13463,7 +13457,7 @@
   "8f3906e1adcda127": "Letzte Runde",
   "8f3d078ad0b3d58a": "Kontrast",
   "8f4547d7366e4b98": "(Detached HEAD)",
-  "8f474b265b1c1c18": "Dieser Mac hat Apple Silicon, aber T3 Code läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
+  "07496c9ba4e7747b": "Dieser Mac hat Apple Silicon, aber g0 läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
   "8f4856b31829e80b": "Darstellung des Designs",
   "8f4c3f16439debac": "Seitenleiste umschalten",
   "8f629b89edf71eeb": [
@@ -13605,8 +13599,8 @@
   "909d75a87db4ea85": "Tage",
   "909ecbe2bc11a886": "Der Kommentar konnte nicht veröffentlicht werden",
   "90a349d827d1dcf5": "Entwurf verwerfen",
-  "90aa1603550454ad": "Pull Requests in T3 Code öffnen",
-  "90ad13e5c4703e22": "T3 Desktop für automatische Rückkehr verwenden",
+  "8b44a2b8d2498dbc": "Pull Requests in g0 öffnen",
+  "a0a88b03962d6612": "g0 Desktop für automatische Rückkehr verwenden",
   "90affb45e8855742": ["Auf ", ["host"], " öffnen"],
   "90bdd3b254b5264a": "Span",
   "90c3a382ecefa0ce": "Keine passenden Befehle, Projekte oder Threads.",
@@ -13817,17 +13811,17 @@
   "933f40af3b5876b3": "Nutzung: Limits",
   "934e34d29c3f289b": ["Weiterleitung von localhost:", ["port"], " beenden"],
   "93518930036bf744": "Thread geforkt",
-  "9361a5a94ab1a281": [
+  "ef46de8f2c39b4d7": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Thread gelesen",
-        "declined": "Lesen eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht gelesen werden",
-        "inProgress": "T3-Thread wird gelesen",
-        "other": "T3-Thread wird gelesen",
-        "stopped": "Lesen eines T3-Threads abgebrochen"
+        "completed": "g0-Thread gelesen",
+        "declined": "Lesen eines g0-Threads abgelehnt",
+        "failed": "g0-Thread konnte nicht gelesen werden",
+        "inProgress": "g0-Thread wird gelesen",
+        "other": "g0-Thread wird gelesen",
+        "stopped": "Lesen eines g0-Threads abgebrochen"
       }
     ]
   ],
@@ -13994,7 +13988,7 @@
   "9540ac14fc2ed0ee": "Benutzerdefiniert (OpenAI-kompatibel)",
   "9549028c19657d3b": "Workflow",
   "9549a160004549ab": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
-  "954a6cf2ca4a8afd": "Hinzufügen",
+  "65fc11eb8b0ab9ed": "Hinzufügen",
   "954be62193f24a4c": [
     "Gib einen Pfad relativ zu",
     " ",
@@ -14057,7 +14051,7 @@
   "95dc8e41958f66ae": [["tool"], ": Version unbekannt. Details anzeigen"],
   "95e2dbc011342486": [["label"], " verringern"],
   "95e434270986b514": "Frühere Runden werden geladen…",
-  "95e47bf4ef6fd9ca": "Erlaube T3 Code, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
+  "f668333d2832a16b": "Erlaube g0, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
   "95e792b0c8b0121a": "Erstelle einen neuen Link, den du von diesem Client aus teilen kannst.",
   "95e8a42009e3e264": "Diese App kann nicht wechseln: ihr Server ist nicht verbunden, daher kann ihre Datenbank nicht geprüft werden.",
   "95e95c2913a689fd": "Diese Leinwand wurde gelöscht",
@@ -14080,7 +14074,7 @@
     ]
   ],
   "960a48b69a7e401e": "Der Status des WSL-Backends konnte nicht geladen werden.",
-  "961326a902d7b9df": [["server"], " aus T3 Code entfernen"],
+  "ce8fbc0fee3f89ac": [["server"], " aus g0 entfernen"],
   "96134ae75e3f865b": [
     [
       "status",
@@ -14097,8 +14091,8 @@
   ],
   "961568ec31c542e9": [["first"], " und ", ["second"]],
   "961b28144c57c466": "Nie",
-  "9623c035979e93f8": [
-    "T3 Code die Cookies von ",
+  "0dccd89e757d04ad": [
+    "g0 die Cookies von ",
     {
       "i": 1,
       "v": "v"
@@ -14165,9 +14159,9 @@
   "9700c9049eca60f7": "Verwandte Threads",
   "97040363f1f62ee7": "Details anzeigen",
   "97041f24cb34b781": "Das Reset-Guthaben konnte nicht verwendet werden.",
-  "9707bea3eb79cb1a": "Unverschlüsseltes HTTP zu einem anderen Rechner; T3 Code sendet keine Anmeldung dorthin.",
+  "0e5c793808790584": "Unverschlüsseltes HTTP zu einem anderen Rechner; g0 sendet keine Anmeldung dorthin.",
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
-  "971ac9e4c3a1fbad": "Verwaltet von T3 Code.",
+  "9d68f693d2dba8d5": "Verwaltet von g0.",
   "971b21465081ce11": "Wird gesendet, sobald bereit",
   "97338960aeefa5d8": "Worktree-Bereinigung",
   "9734646e5b74dc5a": "Kopplungscode abgelehnt",
@@ -14337,10 +14331,10 @@
   "98ff6ffef110f33d": "Modelle und einen Basis-Branch wählen",
   "99020a2649fd8ba8": "Gib uns einen Stern auf GitHub und lass es uns wissen!",
   "9906104070d69f39": "Trace-Diagnose",
-  "990d57f287b68a18": "Ein Klick auf einen Pull-Request-Link öffnet ihn in T3 Code. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
+  "e7605d75a6c8f6d4": "Ein Klick auf einen Pull-Request-Link öffnet ihn in g0. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
   "99143ca58211f28b": "Erfolgreiche ausblenden",
   "9915572f1f5d2fac": [["timeLeft"], " % sollten jetzt übrig sein"],
-  "991645bf3b64de7e": "T3-Threads auflisten",
+  "86ed805a41387856": "g0-Threads auflisten",
   "99176868269d7231": "Mehr",
   "9918143fb25b59c9": "Einstellungsbereiche",
   "991b6ef93df44316": "Sitzungsverlauf",
@@ -14467,7 +14461,7 @@
   "9a9813c9ac981d18": "Ein Issue einordnen",
   "9a99e1e22d33fb41": ["T3 Connect auf ", ["environment"], " kann nicht geprüft werden"],
   "9aa0f96c7dfa23e0": ["Updates von ", ["providers"], " laufen."],
-  "9aaa21da01497d8d": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte T3 Code auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
+  "93b0e6a388704b09": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte g0 auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "9aac6b5a4c32e535": "Einige Checks sind noch nicht abgeschlossen",
   "9ab86e201b2ca9e1": "hat ein Label hinzugefügt",
   "9ac6bebc42b426de": "Fortsetzen",
@@ -14774,7 +14768,7 @@
   "9dbc2a4add6ed9b7": "Video herunterladen",
   "9dbc8bb0779bb4c4": [["summary"], ". Ergebnisse pro Rechner"],
   "9dbe8b76006179c9": "Verbindung fehlgeschlagen",
-  "9dc8e988e685158a": "Der Prozess ist kein Unterprozess des T3-Servers. Er wurde möglicherweise bereits beendet.",
+  "28836147f8d63699": "Der Prozess ist kein Unterprozess des g0-Servers. Er wurde möglicherweise bereits beendet.",
   "9dcb18a39ba4ef62": "Dateien in diesem Halt",
   "9dcc6e2b130570c0": "Art",
   "9dd0cc718ce095ba": "Alphabetical",
@@ -14964,7 +14958,7 @@
   "9fb98cdaf4b1fde3": "Video wird geladen",
   "9fc74d4e879282e0": ["Wird nach ", ["machine"], " verschoben…"],
   "9fc9c45ad6a9bd17": "Thread-Aktion nicht verfügbar",
-  "9fcba6ab75be131d": "Entfernen",
+  "a4513706728e49b0": "Entfernen",
   "9fcf43f2644e7fe9": "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach.",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
   "9fd5212336a33d65": "Transkriptionsmodelle konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
@@ -15037,7 +15031,7 @@
       }
     ]
   ],
-  "a09e9567c6f08d66": ["Diese Einstellungen übernimmt T3 Code nicht: ", ["settings"], "."],
+  "61d6b2ced41ae811": ["Diese Einstellungen übernimmt g0 nicht: ", ["settings"], "."],
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "a0a687c70df01066": "Auf der Seite suchen",
   "a0ab6f156dfbd7cf": [
@@ -15052,7 +15046,7 @@
   ],
   "a0ad371da6de2f3a": "Agent",
   "a0b4a113fd4995d4": "Weitergeleitet",
-  "a0b6b4d806b5ec1a": "Starte T3 Code neu, um die Einrichtung des Tastenkürzels abzuschließen.",
+  "12dbce5e98ac2271": "Starte g0 neu, um die Einrichtung des Tastenkürzels abzuschließen.",
   "a0badd802045c16c": "Dateien im Arbeitsbereich werden indiziert…",
   "a0d101eb315155fe": "Tipp: Versuche es erneut. Wenn es weiter fehlschlägt, kann eine abweichende Uhrzeit die Ursache sein. Prüfe, ob auf beiden Geräten automatisches Datum und Uhrzeit aktiviert ist.",
   "a0d235e2e38f9a13": "Manuell",
@@ -15130,7 +15124,7 @@
       }
     ]
   ],
-  "a1c2c8fb58478ef7": "Dieser Link verweist auf ein Repository, das T3 Code nicht lesen kann.",
+  "2678afa8e5aba0f8": "Dieser Link verweist auf ein Repository, das g0 nicht lesen kann.",
   "a1c2e064ead9e88d": "Neuer Thread konnte nicht gestartet werden",
   "a1c67239ce1621a9": [
     [
@@ -15293,13 +15287,13 @@
   "a300aff809415eee": "Melde dich bei T3 Connect ab und wieder an.",
   "a304b478ac9d5bd6": "Hintergrund der Seitenleiste",
   "a30cf22729b62ba6": "Einreihen",
-  "a3129436abe86cbd": [
+  "ce9fbd65ebacc840": [
     "Um Cookies aus ",
     {
       "i": 1,
       "v": "v"
     },
-    " zu importieren, braucht T3 Code Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
+    " zu importieren, braucht g0 Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
   ],
   "a315f1af55e1949b": "Kommentare konnten nicht geladen werden.",
   "a31a6194d7041928": "Subagenten und Nebenchats öffnen in",
@@ -15346,7 +15340,7 @@
       }
     ]
   ],
-  "a34cfac991ecd766": "Führe `t3 connect link` auf dem Host aus und starte T3 Code dort neu.",
+  "b3fb05148680e80e": "Führe `t3 connect link` auf dem Host aus und starte g0 dort neu.",
   "a35015b99f6767d7": "SSH-Umgebungen sind nur in der Desktop-App verfügbar.",
   "a351ebbdcf1a3f7a": "Dieser Thread liegt in einer Umgebung, mit der diese App nicht verbunden ist.",
   "a353886ba6693ab7": "Autorisierte Clients",
@@ -15413,8 +15407,8 @@
       }
     ]
   ],
-  "a424fe10a4cfed9d": [
-    "T3 Code auf ",
+  "20eddc067d36e42a": [
+    "g0 auf ",
     ["host"],
     " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
   ],
@@ -15495,7 +15489,7 @@
   "a4de092c36888183": "Eingabefeld: Branch",
   "a4e0e1e0bad3dcd8": "Keine verknüpften Pull Requests",
   "a4e595301b3341ed": "Mikrofon",
-  "a4ec28193a956093": "An einen T3-Thread senden",
+  "710098c4920424ca": "An einen g0-Thread senden",
   "a4eda188f4f06e36": "Weitere Pull Requests laden",
   "a4f25ab910bc2f7d": [
     [
@@ -15538,7 +15532,7 @@
   "a5169b903d6a9126": "Bereich „In Arbeit“ auf Standard zurücksetzen",
   "a5177549040241b9": "Installiere das Update und melde dich dann ab und wieder an.",
   "a520461deea14bce": "Minimal",
-  "a52641d13d0ce376": "Leer lassen, damit T3 Code den Server bei Bedarf startet.",
+  "7ad4d9f88d472fab": "Leer lassen, damit g0 den Server bei Bedarf startet.",
   "a52678523d189f7b": "Diese Datenbank hat keine lesbaren Tabellen.",
   "a531a056f7856d0d": [
     [
@@ -15557,7 +15551,7 @@
   "a56008a20d8b5b26": "Weitere Kommentare laden",
   "a561a8ef08f0a255": "Leinwand konnte nicht erstellt werden",
   "a561dea696a57dbd": "T3-Code-App für iPhone und Android",
-  "a5660eb857f3a3e2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
+  "40d413cb9d59c8d6": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über g0 und senden ihn mit deiner Zustimmung an das T3-Team.",
   "a56f001b70acbcf6": "Importieren aus",
   "a57764994115b134": "Deine gespeicherten Einstellungen konnten nicht geladen werden.",
   "a58519defb2dad1b": "Die Vorschau dieses Dokuments hat zu lange gedauert. Öffne es in einer anderen App.",
@@ -15605,7 +15599,6 @@
   "a64cd4ce499fb678": "Aktiviert",
   "a64fc1719e73c34e": "Ab hier vorlesen",
   "a6528cf818473317": [["environment"], " verbindet sich neu"],
-  "a65ad03dda72be9a": "All",
   "a65b3d08581f3b91": [
     [
       "term",
@@ -15689,8 +15682,8 @@
   "a700aee698431fae": "Dieser Desktop stellt nur einen Screenshot bereit.",
   "a70213a92747bc79": [["count"], " arbeiten"],
   "a7035bda0397843c": "Das Verschieben konnte nicht abgebrochen werden",
-  "a70625f38285bc8f": [
-    "T3 Code kann den Relay-Client unter ",
+  "330a37d578d46cbb": [
+    "g0 kann den Relay-Client unter ",
     ["platform"],
     "-",
     ["arch"],
@@ -16020,7 +16013,7 @@
   "a9c9ac8d192e9ac8": "Video wird verbunden…",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "a9cf0307b74d1ead": "PNG konnte nicht vorbereitet werden. Versuche es mit einem kleineren Bild.",
-  "42daac77f74a29cd": "Alle Leinwände",
+  "256e4828e58bfa9a": "Alle Leinwände",
   "a9d12fc831bed0a8": "Menge",
   "a9d175e987c826db": "Pull Request mit Thread verknüpfen",
   "a9d4380a5bd24f74": "Geschwindigkeit: Server für diesen Benchmark aktualisieren",
@@ -16127,7 +16120,7 @@
   "aaaf9d1c347e7d96": "Thread konnte nicht angeheftet werden",
   "aaafb6a4f3355d07": "Terminal horizontal teilen",
   "aab8bd5f084d7e7c": [["terminalLabel"], " Zeile ", ["lineStart"]],
-  "aabc7679b1936396": "Metadaten des T3-Threads aktualisieren",
+  "06d00e376493e96f": "Metadaten des g0-Threads aktualisieren",
   "aabca63ff16b7016": [["count"], " angespart · läuft ab in ", ["expires"]],
   "aabd9c9f4b98dfe1": "An Breite anpassen",
   "aabe73827bb155fc": "In der Auswahl angezeigt",
@@ -16579,7 +16572,7 @@
   "af62f47adc48f93d": "Öffentlich",
   "af663e8520bb5888": "Hintergrundaktivität",
   "af6bc7ae73374c91": "Arbeitsverlauf wird geladen",
-  "af6e26f55b8534f4": ["Stelle sicher, dass T3 Code auf ", ["host"], " läuft."],
+  "a81113a3e6cf4dd6": ["Stelle sicher, dass g0 auf ", ["host"], " läuft."],
   "af78759c2937cec5": "In diesem Thread gibt es noch keine Subagenten.",
   "af7899e312a4e8a6": "Kommentar hinzufügen…",
   "af795bee65c3f591": ["Verknüpfung zu ", ["target"], " erneuern"],
@@ -16639,7 +16632,7 @@
   "afe1cc07ca4f38b9": "Laden der Modelle wiederholen",
   "afe99176d9110617": "Ab dieser Antwort forken",
   "afeb64b247fd2852": "Erstellen & klonen",
-  "aff5dac41c1f2c66": "Auf einen T3-Thread warten",
+  "75c0661143e4ac70": "Auf einen g0-Thread warten",
   "aff8be65739d9246": "Aufnahme stoppen",
   "b008411ac60dead5": "Die ausgewählte WSL-Distribution neben Windows ausführen. Projekte bleiben in ihrem aktuellen Dateisystem.",
   "b00acc791a8e0a29": "Über dem Tempo",
@@ -16675,8 +16668,8 @@
   "b0806dcbc511232c": "Pausiert Hintergrundprüfungen auch, wenn Host oder Client im Akkubetrieb sind.",
   "b081c01918943e5b": "PR-Link konnte nicht kopiert werden",
   "b0869ddd3f0cf8c2": "Diese Verbindung kann keine Dateien des Hosts lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
-  "b089e0792d542bed": [
-    "T3 Code erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
+  "6432379cc2a626bb": [
+    "g0 erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
     " ",
     {
       "t": "a",
@@ -16728,8 +16721,8 @@
   "b11af3f3da3d494e": "Die Summen sind unvollständig, während ausgewählte Umgebungen scannen.",
   "b11c890761d84354": "Liste",
   "b11d48e47593e6a3": ["Tool-Eingabe\n", ["input"]],
-  "b1212aaa86cd9e37": [
-    "T3 Code wird dort neu gestartet und ist in etwa ",
+  "6aa79e729730d78f": [
+    "g0 wird dort neu gestartet und ist in etwa ",
     ["minutes"],
     " Min. wieder da."
   ],
@@ -16755,12 +16748,12 @@
     " kommt bald."
   ],
   "b1343b62b1b140cc": "Diese Website ist nicht erreichbar",
-  "b13dfb8a465528df": [
+  "e97c56b8b284b376": [
     "Kontext vorbereiten, während der Agent mit ",
     ["providers"],
     " arbeitet. Für ",
     ["openCode"],
-    " werden Änderungen beim nächsten Start des Servers durch T3 Code wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+    " werden Änderungen beim nächsten Start des Servers durch g0 wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
   ],
   "b1452506ac0b94fd": "Füge t3code unter mcp_servers in ~/.hermes/config.yaml hinzu, mit der URL und auth: oauth.",
   "b14f3ea04823081f": "gerade eben",
@@ -17079,7 +17072,7 @@
   ],
   "b3f7379ca5d1a11e": "Wo Links im Chat und im Terminal geöffnet werden. Halte ⌘ oder Ctrl beim Klicken gedrückt, um einen Link in jedem Fall im Standardbrowser zu öffnen.",
   "b3f75956c0383b83": "Abgelaufen",
-  "b3fb340aca1c3cf1": "Verbinde dieses Gerät mit dem Internet. T3 Code verbindet sich von selbst neu.",
+  "3269515d8b7eade9": "Verbinde dieses Gerät mit dem Internet. g0 verbindet sich von selbst neu.",
   "b406fdff78ca6204": "Wiedergabegeschwindigkeit.",
   "b40c8b13dee08ca5": "Zuletzt verwendet",
   "b40e476b23c85e10": "Einen Einmal-Link erzeugen, mit dem sich ein anderes Gerät als autorisierter Client mit diesem Backend koppeln kann.",
@@ -17274,7 +17267,7 @@
       }
     }
   ],
-  "b5e89aa812a44aa8": "Falls sich T3 Code nach dem Neustart nicht wieder öffnet, öffne es erneut.",
+  "909ed226cf975659": "Falls sich g0 nach dem Neustart nicht wieder öffnet, öffne es erneut.",
   "b5efb85b6c107222": "Neues Tastenkürzel abbrechen",
   "b5f3ce16ca9e62f8": "Berechtigungen für Tastenkürzel",
   "b5fcf7e670a2760b": "Alle Checkouts",
@@ -17286,15 +17279,15 @@
   ],
   "b6153d9339da71e2": "beim Erledigen",
   "b61b6fd318d4cd4c": "Kein Präfix",
-  "b621c5f18bf15dbe": [
-    "Aktualisiere T3 Code auf ",
+  "bfa8b437133675b2": [
+    "Aktualisiere g0 auf ",
     ["host"],
     " manuell; es kann sich nicht selbst aktualisieren."
   ],
   "b62419981ad56c12": "Tabelle kopieren",
   "b625d6ba3be34a56": "Melde dich hier bei T3 Connect an und dann in der App mit demselben Konto.",
   "b628586cd575faab": [["terminal"], " schließen"],
-  "b628f596e7e9e45d": "Aktualisiere T3 Code in dieser Umgebung, um sie umzubenennen.",
+  "e3dbe60d9c247118": "Aktualisiere g0 in dieser Umgebung, um sie umzubenennen.",
   "b62fb1454a000d47": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Unter Omarchy verwende deine eigene Bindings-Datei, nicht die Standarddatei.",
   "b6475c221b0fa725": "Akzentfarbe ändern",
   "b64bad46b0393fcc": "Lauf lesen",
@@ -17391,7 +17384,7 @@
     ]
   ],
   "b76bd86598f18228": "Erreichbar",
-  "b77bc7ec08065beb": "T3 Code konnte den Pfad des Ordners nicht lesen.",
+  "6f25184d4ea1b356": "g0 konnte den Pfad des Ordners nicht lesen.",
   "b780399197ca41d0": "Einrichtung des Tastenkürzels abschließen",
   "b7820a37d8ff1918": "Repositorys in diesem Ordner gehören zum Projekt, sobald sie dort liegen. Füge einen Ordner hinzu, um eines von woanders einzubinden.",
   "b7839c9072cf0aa7": "Route hinzufügen",
@@ -17485,7 +17478,6 @@
   "b8a4f85c2d1fe38e": ["Geplante Aufgaben konnten nicht geladen werden: ", ["environments"]],
   "b8a547298ca974a4": "Rechner finden",
   "b8b564f4038a8c82": [["days"], " T. ", ["hours"], " Std."],
-  "b8b6de831bc7aa5b": "Add a prompt to start a thread.",
   "b8ba763621bcdd70": "Der Browser des Servers hat diese Seite geladen, zeichnet sie aber nicht. Lade sie neu oder öffne die Seite in einem Browser auf diesem Computer.",
   "b8ba96d6ea8437bd": [
     [
@@ -17549,7 +17541,7 @@
   "b971c34c2a6001c1": "Geschwindigkeit",
   "b9738f9cabe3e03e": "Bereich füllen",
   "b982e147a6e551d4": "Design-JSON",
-  "b98758fde5f1896b": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange T3 Code geöffnet ist.",
+  "9c4191db2345a697": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange g0 geöffnet ist.",
   "b987a78de71290c0": [
     [
       "count",
@@ -17577,7 +17569,7 @@
   "b9a547b1936fb658": "Stopp erzwingen",
   "b9a80f392159f169": "Tab stummschalten",
   "b9a9dfcbe4b1749e": [["serverLabel"], " nicht aktualisiert"],
-  "b9afdfa7a2a0bdc8": "Nur das WSL-Backend ausführen. T3 Code startet neu, wenn sich dies ändert.",
+  "d3bb26fcb3feffe4": "Nur das WSL-Backend ausführen. g0 startet neu, wenn sich dies ändert.",
   "b9b7be48a2b8f9bb": "Diese Arbeitsmappe enthält ungültige Tabellenabmessungen.",
   "b9bb3d505fb6423f": "Versionskontrolle & Issues",
   "b9bc0e4256a4f6a5": "Zoom",
@@ -17902,7 +17894,7 @@
   "bd4f319919f61b8c": "Lauf unterbrochen",
   "bd552766bcbbe3b3": "Desktop-App",
   "bd5b049b93e60696": "Pausieren, wenn der Host gesperrt ist",
-  "bd64f274f3a7c225": "Browservorschauen sind nur in der T3-Code-Desktop-App verfügbar.",
+  "acc2c1c7bfb63c4b": "Browservorschauen sind nur in der g0-Desktop-App verfügbar.",
   "bd7dc52acd6d47d5": "Terminal: Vertikal teilen",
   "bd7f1893452bbe75": "Geräteunterstützung konnte nicht gestartet werden.",
   "bd862e2901e43c32": [
@@ -17989,7 +17981,7 @@
     ]
   ],
   "be370e07948a1bd6": ["Auf ", ["machine"], " öffnen"],
-  "be40edef8eae1849": "Mit dem Aufnahme-Hilfsprogramm von T3 Code kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in T3 Code enthalten.",
+  "8280515bf1d14abc": "Mit dem Aufnahme-Hilfsprogramm von g0 kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in g0 enthalten.",
   "be40f211fbbc30c2": "SSH-Verifizierungsabfrage fehlgeschlagen.",
   "be47f6895a3c32ec": ["Option ", ["position"], " braucht eine Bezeichnung."],
   "be484be365626b36": "New York",
@@ -18223,7 +18215,7 @@
   "c0e19a02a68e78a3": "Übergroßer TIFF-Streifen.",
   "c0e287e4508ed785": "Seitenleiste umschalten",
   "c0e81fa527a62d47": ["Gestapelt auf ", ["baseBranch"]],
-  "c0e943a50a58a9bf": "Dieser Anbieter ist installiert, aber in T3 Code für neue Sitzungen deaktiviert.",
+  "9588d6daeed1d234": "Dieser Anbieter ist installiert, aber in g0 für neue Sitzungen deaktiviert.",
   "c0eb1c4b52f1ef0f": "vorschau farbschema hell dunkel system betriebssystem",
   "c0f31b9d40b4aa85": "Browser-URL kopiert",
   "c0f95819f7b40c4a": "Das Relay hat die authentifizierte Anfrage abgelehnt.",
@@ -18275,10 +18267,10 @@
   "c1870c996d00a8f9": ["Route zu ", ["environment"], " hinzufügen"],
   "c1899370994a56c8": "Anbieter",
   "c190142bc3ddfe92": "Ausweichmodell",
-  "c194e14b8355cfd1": [
-    "Ein anderes t3 unter ",
+  "b5f97fa1f86b8a80": [
+    "Ein anderes g0 unter ",
     ["path"],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von T3 Code zu verwenden."
+    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von g0 zu verwenden."
   ],
   "c197c95f5ed66584": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe T3 Connect für eine öffentliche URL.",
   "c19d0973a245b148": "Screenshot speichern",
@@ -18302,7 +18294,7 @@
   "c2214771bde36125": "Rechner verknüpft",
   "c234d189cb320d47": "Nie ausgeführt",
   "c2352604af55e610": "Im Akkubetrieb pausieren",
-  "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
+  "06b9289d0ad7ab35": "g0 in einer anderen App verwenden (MCP)",
   "c23bff417172c50d": [
     "Der Agent dieses Rechners kann „",
     ["title"],
@@ -18335,7 +18327,7 @@
   "c275e8272e382a4b": "Projekt löschen",
   "c277f3ed47d88909": "Wird neu gestartet",
   "c27bad162b9e4433": "Für den Kamerazugriff sind HTTPS oder localhost und ein unterstützter Browser erforderlich.",
-  "c28218a21b0c1bc4": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du T3 Code gegeben hast.",
+  "88813cb336d06ad3": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du g0 gegeben hast.",
   "c2879fcb4586a015": [["label"], " mit einem anderen Rechner verknüpfen"],
   "c28af7f82321f337": "Kommentar hinterlassen",
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
@@ -18568,7 +18560,7 @@
   "c5425ea5ecdf5fcf": ["Öffnet ", ["host"], " in einem neuen Tab. Füge dort deinen Code ein."],
   "c545435b9a68df44": "gleiche repositorys zusammenfassen umgebungen seitenleiste",
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
-  "c54e82dfb776c756": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tunnel wie T3 Connect oder Tailscale HTTPS funktionieren weiter. T3 Code wird neu gestartet.",
+  "ad4f9d9e73960c84": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tunnel wie T3 Connect oder Tailscale HTTPS funktionieren weiter. g0 wird neu gestartet.",
   "c5523964c6410c74": "Dünnere Graustufen-Kantenglättung statt der macOS-Standardeinstellung verwenden.",
   "c55f7505a683844c": [
     [
@@ -18615,7 +18607,7 @@
   ],
   "c5dc359ae97ce1e9": "Einrichtung nicht verfügbar",
   "c5e3b93b2b397f27": "Der Browserspeicher ist nicht verfügbar, daher wird diese Ablage nur für diese Sitzung im Arbeitsspeicher gehalten.",
-  "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
+  "9ef82906505bd4f6": "g0 konnte nicht zu PATH hinzugefügt werden",
   "c5e8abebeb78e918": [
     [
       "count",
@@ -18744,8 +18736,8 @@
   "c732b08a5fa8c3d7": "Basis-URL",
   "c739cd986a3705a2": ["Die ersten ", ["shown"], " Rechner auf der Karte zeigen"],
   "c74960bb53635836": "Code-Schrift auf Standard zurücksetzen",
-  "c74f5d4944999841": [
-    "Dieser Client benötigt einen neueren Server. Aktualisiere T3 Code auf ",
+  "684275dbf5257ea2": [
+    "Dieser Client benötigt einen neueren Server. Aktualisiere g0 auf ",
     ["host"],
     ", um dich zu verbinden."
   ],
@@ -18770,7 +18762,7 @@
   ],
   "c79b18d50cc65904": "Mit Kommentar schließen",
   "c79c264491fe6fdf": "Benutzername",
-  "c7a96a282279387e": "T3 Code auf diesem Rechner aktualisieren",
+  "1b1756903b78bfd5": "g0 auf diesem Rechner aktualisieren",
   "c7ad0565a997b609": "Nächtliche Abhängigkeitsprüfung",
   "c7b337b413a0b228": "Vorschau geschlossen.",
   "c7b7ceb884664b8e": "Diese Nachricht hat einen Anhang, der nicht wiederhergestellt werden kann.",
@@ -18861,7 +18853,7 @@
   "c8b252c8b044533a": "Stack mergen",
   "c8b4c3cf53effde3": "Vollständiges Werkzeugprotokoll konnte nicht geladen werden",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " Tokens"],
-  "c8b5aa11f271a13f": ["T3 Code auf ", ["host"], " war zu beschäftigt, um zu antworten."],
+  "44dbe10b1ed95248": ["g0 auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "c8b79ab24381d15e": [
     [
       "count",
@@ -18954,7 +18946,7 @@
   "c8e5d8e9e51be6fb": "Neu laden",
   "c8f1a564df775b96": "Umbenennen",
   "c8fa4a1b95e55b89": "Most cards",
-  "c9036646186708d6": "Aktualisiere den T3-Code-Server dieser Umgebung, um Issues zu durchsuchen.",
+  "bdac542664823b7b": "Aktualisiere den g0-Server dieser Umgebung, um Issues zu durchsuchen.",
   "c90f05b0ffda7189": [
     "synchronisiert",
     " ",
@@ -19016,7 +19008,7 @@
   "c9830652a255727f": "verbindungen server backend lokal remote zugriff administrativ berechtigungen bereich kopplungslinks qr-code autorisierte clients sitzungen widerrufen endpunkt",
   "c987a6d0235cc6c4": "Dieses Gerät kann T3 Connect nicht erreichen",
   "c9891dc3d7c338f5": "URL",
-  "c9916e8ceda11dc2": "T3 Code braucht den Relay-Client, um diese Umgebung über T3 Connect verfügbar zu machen.",
+  "9533e0559fbc7cbb": "g0 braucht den Relay-Client, um diese Umgebung über T3 Connect verfügbar zu machen.",
   "c9935012bc34de07": "Gerätesymbolleiste ausblenden",
   "c99e8d1021a90ea8": "Server konnte nicht abgemeldet werden",
   "c9a0425e19eb9812": "Der Thread konnte nicht in die Zwischenablage kopiert werden.",
@@ -19217,7 +19209,7 @@
     ]
   ],
   "cb25da6e6a0ee47f": "Aufnahme kann nicht gestartet werden",
-  "cb2d986e3d65b30a": "In T3 Code enthalten. Kein Download nötig.",
+  "355b28e3c8837560": "In g0 enthalten. Kein Download nötig.",
   "cb332e8a6e430232": [["item"], " verschieben"],
   "cb36fd455e309749": "Dienst",
   "cb42df13dee0dc91": "Geheimnisse",
@@ -19281,7 +19273,7 @@
   "cc10e21581cfcf1b": "Ungültige Altersgrenze",
   "cc12394d7d358d10": ["Remote-Version von ", ["ref"], " verwenden"],
   "cc19ede7fb92f4ed": "Laptop",
-  "cc1a9b02fe13c9a9": "Läuft auf diesem Rechner. T3 Code ist weiterhin angemeldet.",
+  "a1a8a3a099c5e72c": "Läuft auf diesem Rechner. g0 ist weiterhin angemeldet.",
   "cc1b93a186ef9ecd": "Programmdatei wird geprüft",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
   "cc2821f0c211601c": "Fehlergruppen werden geladen...",
@@ -19517,7 +19509,7 @@
   "ce5c81a41b72193a": "Neue Aufgabe",
   "ce5ca2a15e248983": "Letzte Threads: Vorheriger",
   "ce6972cd8f367f64": [["signal"], " konnte nicht gesendet werden"],
-  "ce6a3933a976ac7e": [
+  "4a3ca0876eb837ab": [
     "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
     " ",
     {
@@ -19533,7 +19525,7 @@
       "i": 2,
       "c": "Geräte"
     },
-    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. T3 Code installiert Simlock nie."
+    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. g0 installiert Simlock nie."
   ],
   "ce81a3fa832af18f": "Eigene Anweisungen für alle schreiben",
   "ce84e0c74d921247": "Verwendet dein installiertes Codex.",
@@ -19658,7 +19650,7 @@
   "cf5409d12fc3f53b": "Alle Anbieter",
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
   "cf643dc784243012": ["Neue Leinwand in ", ["project"]],
-  "cf6558acffa20924": "T3 Code bereitet diese Umgebung für den sicheren Zugriff über T3 Connect vor.",
+  "4df2e86f53a4265f": "g0 bereitet diese Umgebung für den sicheren Zugriff über T3 Connect vor.",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
   "cf752b8679a723c4": "Schließe die Anmeldung in deinem Browser ab.",
   "cf75eca753221a56": "12-Stunden-Format",
@@ -19738,7 +19730,7 @@
   "cfabc77556534791": "Keine Sprache erkannt",
   "cfb1a85746fe42a4": "Stern wird vergeben…",
   "cfb5a6c51e948b3f": "Dieser Link nennt nicht die Ausführung, aus der das stammt.",
-  "cfbb06329c48922a": [
+  "8607cea546d20d4f": [
     "Gib das Passwort oder den Verifizierungscode ein, den",
     " ",
     {
@@ -19749,7 +19741,7 @@
         "v": "v"
       }
     },
-    " verlangt. T3 Code gibt deine Antwort an den lokalen SSH-Prozess weiter und hält sie im Arbeitsspeicher, um sie für diesen Host wiederzuverwenden. T3 Code schreibt sie nicht auf die Festplatte."
+    " verlangt. g0 gibt deine Antwort an den lokalen SSH-Prozess weiter und hält sie im Arbeitsspeicher, um sie für diesen Host wiederzuverwenden. g0 schreibt sie nicht auf die Festplatte."
   ],
   "cfbbe439fd61d6dd": "Zu verbindendes ChatGPT-Konto",
   "cfbdf75fdb0c8102": "Eigenes Frontend",
@@ -19813,7 +19805,7 @@
   "d04e26fd9c37bad3": "Die Agenten-Tools sind bereit.",
   "d05857606bf42062": "Generierung gestoppt",
   "d05b9862a47ea56a": [["model"], " verwendet eine feste Sprache."],
-  "d05c902c7595fac6": "Agenten auf diesem Computer ausführen. Ausschalten, um T3 Code nur mit Remote-Umgebungen zu nutzen.",
+  "659c66d192b060c2": "Agenten auf diesem Computer ausführen. Ausschalten, um g0 nur mit Remote-Umgebungen zu nutzen.",
   "d06020f3ae92e53d": [["host"], " zeigt einen Code, wenn du fertig bist. Füge ihn hier ein."],
   "d0615e8d78797816": ["Das ", ["label"], "-Repository konnte nicht erstellt werden"],
   "d06916c7f844b313": [
@@ -19848,7 +19840,7 @@
   "d0e044944aaf0bfb": "Dieses Modell ist in einer ausgewählten Umgebung nicht verfügbar. Wähle diese Umgebung, um ihr Modell separat festzulegen.",
   "d0e96f3fe761fab8": "Eigener API-Endpunkt",
   "d0eb90f0a42166b7": "Nicht erlauben",
-  "d0f0ffdbc8828415": [
+  "767b2029349dc0ed": [
     "Gemeldet: ",
     {
       "i": 1,
@@ -19859,7 +19851,7 @@
       "i": 2,
       "v": "v"
     },
-    ", T3 Code ",
+    ", g0 ",
     {
       "i": 3,
       "v": "v"
@@ -20010,7 +20002,7 @@
   "d2c450be66287f70": "Angeheftete Projekte stehen in der Projektauswahl oben.",
   "d2c60c72dce56502": "Anmelden",
   "d2c79b84220983ed": "Kommentare filtern",
-  "d2c9a067a5175e4c": "T3 Code konnte das Projekt nicht hinzufügen.",
+  "20bb8543377822e5": "g0 konnte das Projekt nicht hinzufügen.",
   "d2da9b34a4ad54f6": "Verbinde eine Umgebung, um Limits zu sehen.",
   "d2e25f6c4e18e214": "Geändert",
   "d2e48075c05360e5": "Meine Auswahl merken",
@@ -20207,7 +20199,7 @@
   "d5028d0a82898ae7": "Review",
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "d5042c871aa6729a": "Aktiviert",
-  "d50466100b38d76a": "Verknüpfe einen anderen Rechner mit T3 Code, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
+  "2a265f8f5af1ae92": "Verknüpfe einen anderen Rechner mit g0, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
   "d506b798402041ab": "Jetzt senden",
   "d507ee6caf81d7fd": "Geschlossen",
   "d510b122f84051a0": "Als CSV kopieren",
@@ -20293,7 +20285,7 @@
   ],
   "d5d3f2346f187a20": "Vorlese-Schlüssel verwalten",
   "d5dfb268e502f3b3": "Design-Farben müssen Objekte sein.",
-  "d5e292bd317ce0f5": ["T3 Code auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
+  "19af7b8aa16d195a": ["g0 auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
   "d5e3da8fe4351191": "Ordnerpfad konnte nicht in die Zwischenablage kopiert werden.",
   "d5e49858274cf431": ["Sucht nach ", ["label"]],
   "d5e5bfb6d22434ec": "Geräte-Host nicht überall gespeichert",
@@ -20388,7 +20380,6 @@
   ],
   "d6b607cda6d4b09c": "Die Umgebung hat eine ungültige Medien-URL zurückgegeben.",
   "d6b9cc301cbf178b": "Energie-Intervall des aktiven Hosts verringern",
-  "d6bab59aa40ea0f1": "No matching threads.",
   "946196e49bad6204": "Erledigt",
   "d6bc87fc6d14aa0f": "Host & Erfassung",
   "d6c43dfe20214413": "Zum Genehmigen anmelden",
@@ -20627,7 +20618,7 @@
   "d8c6ecae71665200": "Dieses Projekt richtet Worktrees mit einem eigenen Befehl ein, den in seiner jetzigen Form niemand genehmigt hat. Über diese Verbindung lässt er sich nicht genehmigen: Genehmige ihn in einem Client, der das Terminal verwenden darf.",
   "d8db23c37e3b4683": "Worktree-Speicherort auf Standard zurücksetzen",
   "d8e7674da43f3186": "Aus der t3.json des Repositorys übernommen",
-  "d8eefaa63f4e7c6d": "Aktualisiere den T3-Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
+  "e9378e2fd0f2c744": "Aktualisiere den g0-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "d8f0cf01b570f653": [
     ["label"],
     " kann Audio nicht lokal transkribieren. Wähle ein anderes Ziel."
@@ -20637,7 +20628,7 @@
   "d8fe3e9ff7db436b": "Dein Design konnte nicht gespeichert werden",
   "d903af728ec7958b": "Eigenes CSS",
   "d9175a848697d7aa": "Arbeitsbereichspanel",
-  "d92270ccb20ba9fd": "Unterhaltungen des Agenten als T3-Threads fortsetzen.",
+  "1455d315594506d6": "Unterhaltungen des Agenten als g0-Threads fortsetzen.",
   "d931ea4a823c5243": "Rechner überlastet",
   "d932b7ebd3eaf0d5": "Verbindung mit T3 Connect",
   "d939d78e94ce6bfa": [
@@ -20745,7 +20736,7 @@
   "da0bbcbc9e959289": "Dieser Link hat eine Webseite statt eines Mediums zurückgegeben. Öffne die ursprüngliche URL.",
   "da15b6249d6f5e8c": [["title"], " aus dem Archiv holen"],
   "da1b3bc9635dcdc8": "Aktionen sind projektbezogene Befehle, die du über die obere Leiste oder Tastenkürzel ausführen kannst.",
-  "da20a85d67fc4a71": "Warte ein paar Minuten. T3 Code versucht es von selbst erneut.",
+  "10ec7519817fb1be": "Warte ein paar Minuten. g0 versucht es von selbst erneut.",
   "da213f610a6cea88": "Senden",
   "da27e07cec27dd20": "statisch semantisch präfix eigener prompt anweisungen feat fix refactor chore",
   "da2f9537da3bbaf5": [["label"], " aufgelöst"],
@@ -21097,7 +21088,7 @@
   ],
   "de5331276861cb54": "Nachricht kopieren",
   "de57709b5c104ab0": "Braucht ein Projekt und den Anbieter Replay (dev), den Dev-Server starten.",
-  "de5c52c3f47ff209": "Von T3 Code gesendet",
+  "7ff2136511f8c25a": "Von g0 gesendet",
   "de704e778acd2c95": "Terminals verwenden",
   "de72b84d2f8f75a2": "Keine Warnungen oder Fehler gefunden.",
   "de748d475a22455f": [["count"], " MB"],
@@ -21232,7 +21223,7 @@
   ],
   "dfe5565a158d0542": "Unterhaltungen, die nicht im aktuellen Diff liegen",
   "dfe66420cf2c4485": ["Kollidiert mit ", ["commands"], " und weiteren."],
-  "dfeb121b3d5b58c6": ["T3 Code auf ", ["environment"], " aktualisieren"],
+  "3b3ff6fc024fb414": ["g0 auf ", ["environment"], " aktualisieren"],
   "dfed99393c514126": "Diese Umgebungssitzung ist abgelaufen. Lade die Seite neu oder kopple dieses Gerät erneut.",
   "dff03ea9a1e7f90c": "Rechtes Panel schließen",
   "dff11c9fb579760b": "Angeheftete Threads konnten nicht neu sortiert werden",
@@ -21261,7 +21252,7 @@
   "e037b5138d879a2a": "Der Agent sieht frühere Nachrichten in diesem Thread nicht.",
   "e0481a08ad44c426": ["Der lokale Verbindungskatalog konnte nicht geöffnet werden: ", ["cause"]],
   "e051bdc6c63a0b4b": "Keine Umgebungen verbunden.",
-  "e053282fe38fdc95": "Versionskonflikt. Bringe Client und Server auf dieselbe T3-Code-Version.",
+  "0eda1b3ab8443b1f": "Versionskonflikt. Bringe Client und Server auf dieselbe g0-Version.",
   "e059497cb4d3306a": ["Thread auf ", ["machine"]],
   "e05b29979ff43021": ["Design ", ["label"], " verwenden"],
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
@@ -21317,7 +21308,7 @@
   "e1196451c6b504c9": "Morgen",
   "e119ad846ff0bd30": "Wähle deine Tasten und bestätige dann bei Bedarf die Berechtigungsabfrage.",
   "e11c623ba869d152": "Für dieses Repository ist keine Merge-Methode verfügbar.",
-  "e11e974339bb75ad": "Ein Agent untersucht ein Problem mit T3 Code und hilft beim Erstellen eines Issues",
+  "22c0a4fec2c7627b": "Ein Agent untersucht ein Problem mit g0 und hilft beim Erstellen eines Issues",
   "e124560813bfaf77": [["option"], " aus"],
   "e125d913fd8f57e3": "In diesem Projekt gibt es keine Sitzungen zum Importieren",
   "e12d120334726a46": [
@@ -21369,6 +21360,7 @@
   "e18fd44f484b3828": "Vorschau: URL fokussieren",
   "e192542627d83ad6": "Nachricht senden",
   "e192ed251cdd8015": "Create a canvas to explore ideas, run branches, and wire context visually.",
+  "87b028887f8a6d17": "Füge ein Projekt hinzu, um deine erste Leinwand zu erstellen.",
   "e19f66eb35000cb4": [
     {
       "i": 1,
@@ -21397,7 +21389,7 @@
   "e1c1bdc2166fee84": "Wähle ein OpenRouter-Modell unter Einstellungen → Spracheingabe.",
   "e1c2c3bd84d7bcd7": "Diese App ist mit keinem der ausgewählten Rechner verbunden.",
   "e1c4765720caf75a": "Bei T3 Connect anmelden",
-  "e1c877654d08f0ac": "Agenten erhalten ihn nicht mehr über T3 Code.",
+  "2aced3d8c0c510c9": "Agenten erhalten ihn nicht mehr über g0.",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d8d85e5aa14824": [
     [
@@ -21428,7 +21420,7 @@
   "e2255e49d1938b75": "Dieser Server unterstützt keine Dateianhänge.",
   "e22cc8c6ea3fcab1": "In die aktuelle Runde senden",
   "e2308f51e089a1a7": "Optional",
-  "e23483a27292247a": "T3 Code startet neu und führt wieder einen Server auf diesem Computer aus.",
+  "47b5cdb513970e9d": "g0 startet neu und führt wieder einen Server auf diesem Computer aus.",
   "e239fae7987bf83d": [
     [
       "term",
@@ -21480,7 +21472,7 @@
     ["label"],
     "“ hat keine dunkle Palette. Erstelle ein Design mit demselben Namen, um eine hinzuzufügen."
   ],
-  "e2965944edd98775": "t3 konnte nicht installiert werden",
+  "ff0b9c157c69b39b": "g0 konnte nicht installiert werden",
   "e296d3b314d1ec4c": "Auf diesen Rechner beschränkt.",
   "e2a136edc524cf3a": "Umgebung warten",
   "e2a2d76adfa84f8d": [
@@ -21521,7 +21513,7 @@
   "e2e660429c930759": "Für Chat-Apps kopieren",
   "e2e8254c030c566c": "Vor Agent verborgen",
   "e2e8d16bb34d30c9": "Sehr hoch",
-  "e2ee6e4a9f2bcaaa": "In den Einstellungen deaktiviert. T3 Code ist weiterhin angemeldet.",
+  "9430805cc0dbd00c": "In den Einstellungen deaktiviert. g0 ist weiterhin angemeldet.",
   "e2efa801a5814a3b": "Terminal vertikal teilen",
   "e2f91d4dfb703df5": "Der Host hat es abgelehnt. Prüfe, ob du Schreibzugriff auf dieses Repository hast.",
   "e2fe96d6d0d0df20": "Start fehlgeschlagen",
@@ -22147,7 +22139,7 @@
   "ea08337bcadd35b4": "Keine Schriften gefunden.",
   "ea08b989910e23f7": "Gib den vollständigen Namen im Format Besitzer/Repository ein.",
   "ea0e4080a997ec01": ["Thread konnte nicht entfernt werden: ", ["cause"]],
-  "ea18b97c64846a15": "T3 Code konnte diesen Arbeitsbereich nicht bestätigen.",
+  "30b428b7273a09c1": "g0 konnte diesen Arbeitsbereich nicht bestätigen.",
   "ea1c80c93d70dc13": [
     [
       "status",
@@ -22314,10 +22306,7 @@
     },
     " ein. Sie laufen auf dem Rechner dieser Umgebung mit deinen Berechtigungen, außerhalb jeder Agenten-Sandbox. Du wirst erneut gefragt, sobald sich ihr Text ändert."
   ],
-  "eb5348123c451d7e": [
-    ["host"],
-    " ist nicht mit einer kompatiblen T3-Code-Version zurückgekommen."
-  ],
+  "c62207f99dbefe6b": [["host"], " ist nicht mit einer kompatiblen g0-Version zurückgekommen."],
   "eb576a5feda7b535": "Öffnen",
   "eb62502ae9bd9efb": "Ein eingefügtes Bild wird noch komprimiert.",
   "eb630eef24d5c30a": "PID",
@@ -22403,7 +22392,7 @@
     " gelesen werden."
   ],
   "ec69f8d97868d1c4": "Die Design-Details von Open VSX sind nicht verfügbar.",
-  "ec72bcb7a2beb08b": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "9e5ebf69e0df7ba9": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. g0 kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "ec7623deed751c05": [
     "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert T3 Connect: Melde dich an und verknüpfe diesen Rechner unter",
     " ",
@@ -22568,7 +22557,7 @@
   "edde0b7e8a04b15b": "Commits werden geladen...",
   "ede60430012b40b4": ["CPU-Spitze ", ["percent"], " %"],
   "edf15df3ca3a5494": ["Instanz ", ["instanceId"], " löschen"],
-  "edf393ff951b533a": "Willkommen bei T3 Code",
+  "f333e271c15738fe": "Willkommen bei g0 Code Canvas",
   "edf6969e56e3b571": "Trennen fehlgeschlagen.",
   "edfb4e1dda239c75": [
     "Diese Sitzung kann die Anbieter von ",
@@ -22683,7 +22672,7 @@
   "ef14eca641b5417e": "Remote-Verbindung",
   "ef170ae189520528": "Dateivorschau kann nicht geladen werden.",
   "ef17f1556922239b": "Benachrichtigungen sind in diesem Browser nicht verfügbar. Nur Ton ist weiterhin verfügbar.",
-  "ef19ce3a31623053": ["Startet T3 Code dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
+  "ed48037dacb690a5": ["Startet g0 dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
   "ef1c3cc4ca798ef0": [
     "Das Relay hat den Nachweis für die Umgebungsverknüpfung abgelehnt (",
     ["reason"],
@@ -22788,17 +22777,17 @@
   "f063a3a6abaf3c2b": "Pull Requests auflisten",
   "f068d785016c5b55": ["Diese Nachricht von ", ["server"], " senden?"],
   "f07b905ec4f8c3cb": "CLI nicht im PATH gefunden.",
-  "f07ed192005ff2e7": [
+  "eaf0e2ccc17f95e2": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Threads erstellt",
-        "declined": "Erstellen von T3-Threads abgelehnt",
-        "failed": "T3-Threads konnten nicht erstellt werden",
-        "inProgress": "T3-Threads werden erstellt",
-        "other": "T3-Threads werden erstellt",
-        "stopped": "Erstellen von T3-Threads abgebrochen"
+        "completed": "g0-Threads erstellt",
+        "declined": "Erstellen von g0-Threads abgelehnt",
+        "failed": "g0-Threads konnten nicht erstellt werden",
+        "inProgress": "g0-Threads werden erstellt",
+        "other": "g0-Threads werden erstellt",
+        "stopped": "Erstellen von g0-Threads abgebrochen"
       }
     ]
   ],
@@ -22835,7 +22824,7 @@
     ["host"],
     " ab. Diese Seite aktualisiert sich, wenn du fertig bist."
   ],
-  "f119b08bc6441449": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen T3 Code keinen registrieren kann.",
+  "2d7da994a9608b2e": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen g0 keinen registrieren kann.",
   "f121312ffb55e385": [
     "Die Sitzung dieses Geräts auf ",
     ["host"],
@@ -23088,7 +23077,7 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
+  "21a2363f5210f330": "Agenten melden auch selbstständig Probleme mit g0, auf die sie stoßen, etwa ein fehlgeschlagenes g0-Tool.",
   "f3ccff9ed3620d1d": ["Konnte nicht in ", ["editor"], " geöffnet werden"],
   "f3cd1ab45268f350": "Lese- und Schreibzugriff auf Pull Requests und Inhalte",
   "f3d22b20bb1626fd": "Der Update-Befehl des Anbieters konnte nicht gestartet werden.",
@@ -23162,7 +23151,7 @@
   ],
   "f44a122983fb1952": "Update bereit zum Installieren",
   "f4595aabc7a61377": "Bild wird kopiert…",
-  "f463760dbdf1e4fa": ["Aktualisiere T3 Code auf diesem Computer manuell auf ", ["version"], "."],
+  "066b4a4578cac21e": ["Aktualisiere g0 auf diesem Computer manuell auf ", ["version"], "."],
   "f46ef5a6005bb954": "Server abmelden",
   "f4746c09bca05263": "warteschlange einreihen umlenken laufende runde senden standardverhalten eingabefeld",
   "f47b4c06aeb77c1c": "Workflow-Dateien werden geladen…",
@@ -23212,7 +23201,7 @@
   "f507d41f66760d83": "Anbieterstandard",
   "f50c2c167df8c59e": "T3-Connect-Daten konnten nicht geladen werden.",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
-  "f50e3d0a2b067ba7": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der T3 Code-App für Handys kann dieses Widget hinzufügen.",
+  "8c869c872af6e965": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der g0-App für Handys kann dieses Widget hinzufügen.",
   "f51ea2facbb51ec2": [
     "Zurück zu ",
     {
@@ -23223,7 +23212,7 @@
   "f52752fa2ecef485": "Aktuell",
   "f5293dc1049d47c1": "Eingabefeld",
   "f52bb55b43d2db0c": "Identität",
-  "f52e87345a345e4a": [["server"], " braucht eine Anmeldung in T3 Code"],
+  "cd61f26bb5977a99": [["server"], " braucht eine Anmeldung in g0"],
   "f53cbd95b3fd5650": "Das Modell wurde heruntergeladen, aber diese Umgebung konnte es nicht auswählen. Versuche es erneut.",
   "f5506b73a24c8877": "Du",
   "f551cf1d56d50a62": "Aktion hinzufügen",
@@ -23329,7 +23318,7 @@
     }
   ],
   "f65d50129cd76fd7": "Einschränken, was der gekoppelte Client tun darf.",
-  "f66c1ed8d17e4dd5": "Er öffnet sich in T3 Code, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
+  "743e5a4b341149d5": "Er öffnet sich in g0, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
   "f66c9318201502e0": "Vollbild öffnen",
   "f66e29b8b0fff02b": "Committen, pushen, Branches und Repositorys verwalten und Pull Requests ändern.",
   "f6729ad1815600e9": ["+", ["percent"], " % in ", ["duration"], " · ", ["time"]],
@@ -23374,10 +23363,10 @@
   "f6d06308dde2a062": "Kopieren",
   "f6d3932712b66fe8": [["label"], ", Tool-Aufruf fehlgeschlagen"],
   "f6d726d56ccfbc87": "Benutzerdefiniert zurückstellen",
-  "f6dd82054d2c8b75": [
+  "5d95324a3a6b4ade": [
     "Wenn du stoppst, sendet ",
     ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. T3 fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. g0 fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
   ],
   "f6e315143348a1ff": "Stellt diese App und jeden verbundenen Rechner um, dessen Datenbank die Ziel-Version unterstützt.",
   "f6e3eafcc1c0eaa8": [["collection"], " verwenden, Variante ", ["label"]],
@@ -23433,7 +23422,7 @@
   "f7f0a9d69c94e53c": "In ihrem Arbeitsbereich",
   "f7f2709e6c390635": "Rechner konnte nicht gewechselt werden",
   "f7f865090f468286": "Die Zwischenablage-API ist beim Kopieren des Links nicht verfügbar.",
-  "f7fa423b8e364a86": "Dieser Mac hat Apple Silicon, aber T3 Code läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
+  "f1a823c5f573cde9": "Dieser Mac hat Apple Silicon, aber g0 läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
   "f7fb3d2fbe739eec": "Fertigstellen",
   "f7fe3cc2801edda5": [
     [
@@ -23475,7 +23464,7 @@
   "f87190afbed03e8a": "Der Gerätestream empfängt kein Video mehr. Verbinde neu…",
   "f8725d62bc72896d": "Wechsle den Kanal unter Info → Update-Kanal",
   "f89100d54ae622a7": "abgebrochen",
-  "f8991a490732b907": "Alle archivierten Threads werden aus T3 Code gelöscht. Anbietersitzungen bleiben erhalten.",
+  "7dd3e230a9e5430c": "Alle archivierten Threads werden aus g0 gelöscht. Anbietersitzungen bleiben erhalten.",
   "f8abce94738017ae": "Kontext konnte nicht komprimiert werden.",
   "f8aff030f772cdeb": "Rechner, auf dem fortgesetzt wird",
   "f8b3f2e302dc515d": "Umgebungsbereich",
@@ -23531,7 +23520,6 @@
   "f9048e2ce643daba": "Versuche:",
   "f906d0b2fa139ae0": "Signatur verifiziert",
   "f908931cadd4872c": "Seitenverhältnis",
-  "f90f0350d232b28f": "Filter threads",
   "f9106424bd118ead": "Wiederholen",
   "f91296e641fed934": "Anmeldeseite öffnen",
   "f91a794e86e68a9f": ["und ", ["count"], " weitere"],
@@ -23643,7 +23631,6 @@
   "fa44b4c161a9e427": ["Gedanke (×", ["count"], ")"],
   "fa4dbbe16a2692d1": "Anhang-Upload vorbereiten",
   "fa500368c74b6c98": ["vor ", ["count"], " T."],
-  "fa506316d4a0bdb7": "Go to chats",
   "fa5e7cd6b78fa81f": "Dieses Erweiterungspaket passt nicht zum ausgewählten Open-VSX-Design.",
   "fa6f16ce77941aee": [
     "Verfügbar. ",
@@ -23753,7 +23740,7 @@
   "fb81ab8ccef840ae": "Erhöhen",
   "fb86ececef091faa": ["Aktualisiere diese Umgebung, um ", ["name"], " zu verwalten."],
   "fb8a1e48976d91c6": "Alle Repositorys",
-  "fb8af8e37b486a3b": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere T3 Code darauf oder klone das Repository über die Befehlspalette.",
+  "74f39e29e859a7cd": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere g0 darauf oder klone das Repository über die Befehlspalette.",
   "fb8b1585e3724cda": "Manuelles Update erforderlich",
   "fb8d1b27c581abb5": [
     [
@@ -23768,7 +23755,7 @@
   "fb985d2dcf1206af": "Wird gelöscht",
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "fba00de8e861f8c1": "T3-Connect-Einstellungen",
-  "fba4061567111460": "T3 Code startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
+  "413abac8d17b04a5": "g0 startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
   "fbd974b36e2fc16e": "Dunkel",
   "fbda18083a6279a9": "Gemischt. Gib Anweisungen ein, die für alle ausgewählten Ziele gelten.",
@@ -23776,7 +23763,7 @@
   "fbe4817d2282af64": ["In ", ["app"], " öffnen"],
   "fbeef3b406bf39c9": "Medien nicht verfügbar",
   "fbf55f7b88a7ed01": "Mathe-Darstellung auf Standard zurücksetzen",
-  "fbf7274fe7a1fbfe": "T3 Code startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
+  "50b9881a1873c3eb": "g0 startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
   "fc03a0237e29235f": "Mit dieser Umgebung koppeln",
   "fc03ea4f0b8998b7": "Wie /side",
   "fc05a3512bf05489": "Wird geprüft…",
@@ -23796,7 +23783,7 @@
     ]
   ],
   "fc29cdce9f0c7403": "Geplante Aufgaben konnten nicht geladen werden",
-  "fc2ffe5f298d89fa": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende T3 Code und öffne es erneut.",
+  "8374582de973fc30": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende g0 und öffne es erneut.",
   "fc37d0dc21caa8aa": [
     [
       "count",
@@ -23872,7 +23859,7 @@
   "fd17ae88c25015b1": ["Audio nicht verfügbar. ", ["name"], " erneut versuchen"],
   "fd18f75aef440ee9": "Vorschau auf 2.000 Seiten begrenzt. Speichere dieses PDF, um es vollständig zu lesen.",
   "fd1d2853467e6195": "Version kopieren",
-  "fd3ad10da61be23e": "T3-Thread lesen",
+  "2189f039d79994a8": "g0-Thread lesen",
   "fd4641ee78daf931": "Einen Rechner auf der Karte finden",
   "fd4eb211c6821a97": "Häufigste Span-Namen",
   "fd52e169100bb009": [
@@ -23975,7 +23962,7 @@
   "fdf7427f8ae3ab9f": ["In ", ["project"], " suchen"],
   "fdfb7966ab932a7c": "Eingabe nötig",
   "fe07417ad744e88c": "Agentenzugriff",
-  "fe18ba9e7509e759": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in T3 Code aber nicht verfügbar, bis du WSL erneut aktivierst.",
+  "e6bb89d38bfdaecf": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in g0 aber nicht verfügbar, bis du WSL erneut aktivierst.",
   "fe1dd442722d35a9": "Der Verknüpfungsstatus von T3 Connect konnte nicht gelesen werden.",
   "fe1fbe68bd6d5208": "Neustart nach den Servern",
   "fe215b38cb1b07f6": "Rot & Grün",
@@ -23992,7 +23979,7 @@
   "fe4d961437e66da1": "Status",
   "fe4e834cd36123fe": "Keine mobilen Clients",
   "fe5152e353840f46": "Sehr groß",
-  "fe5dae7423558ddf": ["T3 Code verwendet das bereits für „", ["command"], "“."],
+  "ff6afe540804a2ed": ["g0 verwendet das bereits für „", ["command"], "“."],
   "fe624e918c303c7f": [
     [
       "count",
@@ -24076,11 +24063,7 @@
   "ff6edf13509031be": "Worktree wird eingerichtet…",
   "ff740b9a85183f7a": "Läuft als Teil anderer Workflows",
   "ff794e5813a2d13e": "Der private DPoP-Schlüssel konnte nicht exportiert werden.",
-  "ff7dd3aab2eb7853": [
-    "Der Tunnel funktioniert, aber T3 Code auf ",
-    ["host"],
-    " hat nicht geantwortet"
-  ],
+  "20c64814ca67c1ce": ["Der Tunnel funktioniert, aber g0 auf ", ["host"], " hat nicht geantwortet"],
   "ff81197abcc7f1b3": "Die Office-Engine wurde beendet",
   "ff8499f923b0d7d6": "Thread verschoben von",
   "ff8e2084d7537432": [
@@ -24101,7 +24084,7 @@
   "ffabe82493bb2edc": "Die Auswahl ist zu lang zum Zitieren",
   "ffb70d35dc17a8fa": "Repositorys auswählen",
   "ffbf921b3789f430": "z. B. Mein lokales Modell",
-  "ffc4349140138783": "T3 Code startet das lokale Backend ohne Tailscale Serve neu.",
+  "fafcb933d88c7867": "g0 startet das lokale Backend ohne Tailscale Serve neu.",
   "ffc50cdf55ade72c": "Pullen",
   "ffcc98184d347eb2": ["Modellzuordnungen dürfen auf ", ["target"], " keinen Zyklus bilden."],
   "ffcd3b68b4fe0b17": "Spiel",
@@ -24123,5 +24106,6 @@
     ]
   ],
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
-  "fffe0c4762768026": "Alle zurücksetzen"
+  "fffe0c4762768026": "Alle zurücksetzen",
+  "f46db0136723e1da": "g0 ist ein inoffizieller Fork von T3 Code und unabhängig von T3 Tools, Inc."
 }

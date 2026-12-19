@@ -1,23 +1,21 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { CanvasBoard, EnvironmentId } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ArrowUpDownIcon,
   CheckIcon,
-  ChevronDownIcon,
   EllipsisIcon,
-  FolderIcon,
   LayoutGridIcon,
   ListIcon,
-  MessageSquareIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { openCommandPalette } from "~/commandPaletteBus";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -45,7 +43,6 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import {
   filterAndSortCanvasHubEntries,
   type CanvasHubEntry,
-  type CanvasHubProjectOption,
   type CanvasHubSort,
   type CanvasHubViewMode,
 } from "./canvasHub";
@@ -375,82 +372,105 @@ function CanvasHubItem({
 }
 
 function NewCanvasControl({
-  activeProject,
-  creatableProjects,
-  showEnvironment,
+  canCreate,
   creating,
   onCreate,
 }: {
-  readonly activeProject: CanvasHubProjectOption | null;
-  readonly creatableProjects: readonly CanvasHubProjectOption[];
-  readonly showEnvironment: boolean;
+  readonly canCreate: boolean;
   readonly creating: boolean;
-  readonly onCreate: (environmentId: EnvironmentId, projectId: CanvasBoard["projectId"]) => void;
+  readonly onCreate: () => void;
 }) {
-  if (creatableProjects.length === 0) return null;
+  if (!canCreate) return null;
 
-  const newLabel = (
-    <>
+  return (
+    <Button size="sm" disabled={creating} onClick={onCreate}>
+      <PlusIcon />
       <span className="hidden sm:inline">
         <T>New canvas</T>
       </span>
       <span className="sm:hidden">
         <T>New</T>
       </span>
-    </>
+    </Button>
   );
+}
 
-  if (activeProject?.canCreate) {
-    return (
-      <Button
-        size="sm"
-        disabled={creating}
-        onClick={() => onCreate(activeProject.environmentId, activeProject.projectId)}
-      >
-        <PlusIcon />
-        {newLabel}
-      </Button>
-    );
-  }
-
-  if (creatableProjects.length === 1) {
-    const only = creatableProjects[0]!;
-    return (
-      <Button
-        size="sm"
-        disabled={creating}
-        onClick={() => onCreate(only.environmentId, only.projectId)}
-      >
-        <PlusIcon />
-        {newLabel}
-      </Button>
-    );
-  }
+function NewCanvasHubItem({
+  viewMode,
+  creating,
+  onCreate,
+}: {
+  readonly viewMode: CanvasHubViewMode;
+  readonly creating: boolean;
+  readonly onCreate: () => void;
+}) {
+  const patternId = `canvas-hub-new-dots-${useId()}`;
 
   return (
-    <Menu>
-      <MenuTrigger render={<Button size="sm" disabled={creating} />}>
-        <PlusIcon />
-        {newLabel}
-        <ChevronDownIcon />
-      </MenuTrigger>
-      <MenuPopup align="end">
-        {creatableProjects.map((project) => (
-          <MenuItem
-            key={project.key}
-            onClick={() => onCreate(project.environmentId, project.projectId)}
-          >
-            <FolderIcon />
-            <span className="min-w-0 flex-1 truncate">{project.title}</span>
-            {showEnvironment && (
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {project.environmentLabel}
-              </span>
-            )}
-          </MenuItem>
-        ))}
-      </MenuPopup>
-    </Menu>
+    <li className={viewMode === "grid" ? "flex" : undefined}>
+      <button
+        type="button"
+        disabled={creating}
+        onClick={onCreate}
+        className={cn(
+          "group/new-canvas relative isolate flex w-full cursor-pointer items-center justify-center overflow-hidden border border-border bg-card text-foreground transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
+          viewMode === "list" ? "rounded-lg px-3 py-2" : "min-h-48 flex-1 rounded-xl p-4",
+        )}
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-background/80">
+          <svg className="absolute inset-0 size-full text-border" aria-hidden>
+            <defs>
+              <pattern id={patternId} width="14" height="14" patternUnits="userSpaceOnUse">
+                <circle cx="7" cy="7" r="1" fill="currentColor" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+          </svg>
+          {viewMode === "list" ? (
+            <svg
+              viewBox="0 0 600 48"
+              preserveAspectRatio="none"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="absolute inset-0 size-full text-info/45 opacity-80 transition-[color,opacity] duration-150 group-hover/new-canvas:text-info group-hover/new-canvas:opacity-100 group-focus-visible/new-canvas:text-info group-focus-visible/new-canvas:opacity-100"
+              aria-hidden
+            >
+              <path vectorEffect="non-scaling-stroke" d="M0 24H600" />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 224 204"
+              preserveAspectRatio="none"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="absolute inset-0 size-full text-info/45 opacity-80 transition-[color,opacity] duration-150 group-hover/new-canvas:text-info group-hover/new-canvas:opacity-100 group-focus-visible/new-canvas:text-info group-focus-visible/new-canvas:opacity-100"
+              aria-hidden
+            >
+              <path
+                vectorEffect="non-scaling-stroke"
+                d="M-4 46C23 46 3 102 33 102H191C221 102 201 158 228 158"
+              />
+            </svg>
+          )}
+        </span>
+        <span
+          className={cn(
+            "relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-foreground/15 bg-card font-semibold tracking-tight text-foreground shadow-sm transition-[border-color,box-shadow,transform] duration-150",
+            "before:pointer-events-none before:absolute before:top-1/2 before:-left-1 before:size-2 before:-translate-y-1/2 before:rounded-full before:border-2 before:border-info before:bg-card",
+            "after:pointer-events-none after:absolute after:top-1/2 after:-right-1 after:size-2 after:-translate-y-1/2 after:rounded-full after:border-2 after:border-info after:bg-card",
+            "group-hover/new-canvas:border-info group-hover/new-canvas:ring-2 group-hover/new-canvas:ring-info/20",
+            "group-focus-visible/new-canvas:border-info group-focus-visible/new-canvas:ring-2 group-focus-visible/new-canvas:ring-inset group-focus-visible/new-canvas:ring-info/20",
+            "group-active/new-canvas:scale-[0.97]",
+            viewMode === "list" ? "h-9 px-3.5 text-sm" : "h-11 px-4 text-sm",
+          )}
+        >
+          <PlusIcon className="size-4 text-info-foreground" aria-hidden />
+          <T>New canvas</T>
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -489,8 +509,20 @@ export function CanvasesHubPage() {
     writeStoredViewMode(next);
   };
 
-  const handleCreate = (environmentId: EnvironmentId, projectId: CanvasBoard["projectId"]) => {
-    void createCanvas(scopeProjectRef(environmentId, projectId));
+  const canCreate = creatableProjects.length > 0;
+  const showNewCanvasItem = canCreate && !query.trim();
+
+  const handleCreate = () => {
+    if (activeProject?.canCreate) {
+      void createCanvas(scopeProjectRef(activeProject.environmentId, activeProject.projectId));
+      return;
+    }
+    if (creatableProjects.length === 1) {
+      const only = creatableProjects[0]!;
+      void createCanvas(scopeProjectRef(only.environmentId, only.projectId));
+      return;
+    }
+    openCommandPalette({ open: "new-canvas-in" });
   };
 
   const sortLabel =
@@ -589,13 +621,7 @@ export function CanvasesHubPage() {
               </SharedTooltipTrigger>
             </div>
 
-            <NewCanvasControl
-              activeProject={activeProject}
-              creatableProjects={creatableProjects}
-              showEnvironment={showEnvironment}
-              creating={creating}
-              onCreate={handleCreate}
-            />
+            <NewCanvasControl canCreate={canCreate} creating={creating} onCreate={handleCreate} />
           </div>
         </WorkspacePageHeader>
 
@@ -612,7 +638,7 @@ export function CanvasesHubPage() {
                   : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
               )}
             >
-              <T>All canvas</T>
+              <T>All canvases</T>
             </button>
             {projectOptions.map((project) => {
               const isActive = effectiveProjectKey === project.key;
@@ -642,7 +668,7 @@ export function CanvasesHubPage() {
             <div className="mb-5 flex items-baseline justify-between gap-3">
               <div>
                 <h1 className="text-lg font-semibold text-foreground">
-                  {activeProject ? activeProject.title : <T>All canvas</T>}
+                  {activeProject ? activeProject.title : <T>All canvases</T>}
                 </h1>
                 {!loading && (
                   <p className="text-xs text-muted-foreground tabular-nums">
@@ -692,7 +718,7 @@ export function CanvasesHubPage() {
                         Create a canvas to explore ideas, run branches, and wire context visually.
                       </T>
                     ) : (
-                      <T>Add a project in Chats before creating your first canvas.</T>
+                      <T>Add a project to create your first canvas.</T>
                     )}
                   </EmptyDescription>
                 </EmptyHeader>
@@ -701,24 +727,29 @@ export function CanvasesHubPage() {
                     <Button size="sm" variant="outline" onClick={() => setQuery("")}>
                       <T>Clear search</T>
                     </Button>
-                  ) : creatableProjects.length > 0 ? (
+                  ) : canCreate ? (
                     <NewCanvasControl
-                      activeProject={activeProject}
-                      creatableProjects={creatableProjects}
-                      showEnvironment={showEnvironment}
+                      canCreate={canCreate}
                       creating={creating}
                       onCreate={handleCreate}
                     />
                   ) : (
-                    <Button size="sm" variant="outline" render={<Link to="/" />}>
-                      <MessageSquareIcon />
-                      <T>Go to chats</T>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openCommandPalette({ open: "add-project" })}
+                    >
+                      <PlusIcon />
+                      <T>Add project</T>
                     </Button>
                   )}
                 </div>
               </Empty>
             ) : viewMode === "list" ? (
               <ul className="space-y-2" aria-label={gt`Canvas`}>
+                {showNewCanvasItem && (
+                  <NewCanvasHubItem viewMode="list" creating={creating} onCreate={handleCreate} />
+                )}
                 {visibleEntries.map((entry) => (
                   <CanvasHubItem
                     key={entry.key}
@@ -733,6 +764,9 @@ export function CanvasesHubPage() {
                 className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                 aria-label={gt`Canvas`}
               >
+                {showNewCanvasItem && (
+                  <NewCanvasHubItem viewMode="grid" creating={creating} onCreate={handleCreate} />
+                )}
                 {visibleEntries.map((entry) => (
                   <CanvasHubItem
                     key={entry.key}

@@ -22,12 +22,12 @@ public struct LiveActivityAttributes: ActivityAttributes {
 }
 
 enum WidgetAppGroup {
-  static let suiteName = "group.com.t3tools.nitrotrial"
+  static let suiteName = "group.com.dinocres.g0.nitro"
 
   static var urlScheme: String {
     (Bundle.main.object(forInfoDictionaryKey: "APP_URL_SCHEME") as? String)?
       .trimmingCharacters(in: .whitespacesAndNewlines)
-      .nilIfEmpty ?? "t3nitro"
+      .nilIfEmpty ?? "g0nitro"
   }
 
   static func readJSON<T: Decodable>(_ type: T.Type, forKind kind: String) -> T? {

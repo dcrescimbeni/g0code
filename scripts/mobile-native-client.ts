@@ -145,7 +145,7 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.t3tools.t3code.dev", android: "com.t3tools.t3code.dev" },
+    bundleId: { ios: "com.dinocres.g0.dev", android: "com.dinocres.g0.dev" },
     artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
@@ -155,7 +155,7 @@ const clientApps = {
     name: "nitro",
     directory: "apps/mobile-nitro",
     packageName: "@t3tools/mobile-nitro",
-    bundleId: { ios: "com.t3tools.nitrotrial.dev", android: "com.t3tools.nitrotrial" },
+    bundleId: { ios: "com.dinocres.g0.nitro.dev", android: "com.dinocres.g0.nitro" },
     artifactNames: { ios: "ReactNitro.app", android: "app-debug.apk" },
     variant: "nitro-development",
     install: "vp run mobile:install --app nitro",
@@ -1390,7 +1390,7 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
         ...(app.name === "nitro"
           ? ["--relaunch", ...server.flatMap((argument) => ["--launch-args", argument])]
           : [
-              `t3code-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
+              `g0-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
             ]),
         ...target,
       ],

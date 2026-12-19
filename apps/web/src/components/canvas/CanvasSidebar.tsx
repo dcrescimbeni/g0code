@@ -25,12 +25,13 @@ import {
   PanelLeftOpenIcon,
   PencilIcon,
   PlusIcon,
-  SearchIcon,
+  ArrowLeftIcon,
+  EllipsisIcon,
+  PinIcon,
   SettingsIcon,
   StickyNoteIcon,
   Trash2Icon,
   TriangleAlertIcon,
-  XIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -118,7 +119,6 @@ function CanvasThreadTreeBranch({
   items,
   selectedNodeIds,
   collapsedNodes,
-  forceExpand,
   isRootLevel = false,
   onToggleCollapse,
   onTogglePin,
@@ -127,7 +127,6 @@ function CanvasThreadTreeBranch({
   items: readonly CanvasThreadItem[];
   selectedNodeIds: ReadonlySet<CanvasNodeId>;
   collapsedNodes: ReadonlySet<CanvasNodeId>;
-  forceExpand: boolean;
   isRootLevel?: boolean;
   onToggleCollapse: (nodeId: CanvasNodeId) => void;
   onTogglePin: TogglePin | undefined;
@@ -140,7 +139,7 @@ function CanvasThreadTreeBranch({
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
         const hasChildren = item.children.length > 0;
-        const isNodeExpanded = !collapsedNodes.has(item.node.id) || forceExpand;
+        const isNodeExpanded = !collapsedNodes.has(item.node.id);
         const targetId = item.hostNodeId ?? item.node.id;
         const isSelected = selectedNodeIds.has(item.node.id) || selectedNodeIds.has(targetId);
         const label = item.label || cardFallbackLabel(item.node.kind, gt);
@@ -248,7 +247,6 @@ function CanvasThreadTreeBranch({
                 items={item.children}
                 selectedNodeIds={selectedNodeIds}
                 collapsedNodes={collapsedNodes}
-                forceExpand={forceExpand}
                 onToggleCollapse={onToggleCollapse}
                 onTogglePin={onTogglePin}
                 onFocusCard={onFocusCard}
@@ -275,7 +273,6 @@ export function CanvasSidebar({
   attentionByNodeId,
   unreadNodeIds,
   unreadFailedNodeIds,
-  onMarkAllRead,
   open,
   selectedThreadId,
   selectedNodeIds,
@@ -287,7 +284,6 @@ export function CanvasSidebar({
   onRename,
   onRenameThread,
   onRemove,
-  onCreateThread,
   onHoverThread,
   onSelectThread,
   onTogglePin,
@@ -304,7 +300,6 @@ export function CanvasSidebar({
   onTogglePin: TogglePin;
   unreadNodeIds: ReadonlySet<CanvasNodeId>;
   unreadFailedNodeIds: ReadonlySet<CanvasNodeId>;
-  onMarkAllRead: () => void;
   runningNodes: ReadonlySet<CanvasNodeId>;
   attentionByNodeId: ReadonlyMap<CanvasNodeId, CanvasAttention>;
   looseCards: readonly CanvasNode[];
@@ -319,7 +314,6 @@ export function CanvasSidebar({
   onRenameThread: (thread: CanvasThread, title: string) => Promise<boolean>;
   onRename: (title: string) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
-  onCreateThread: () => void;
   onHoverThread: (threadId: CanvasNodeId | undefined) => void;
   onSelectThread: (thread: CanvasThread) => void;
   onFocusCard: (cardId: CanvasNodeId, hostCardId?: CanvasNodeId) => void;
@@ -328,16 +322,13 @@ export function CanvasSidebar({
   const navigate = useNavigate();
   const { createCanvas, creating } = useCreateCanvas();
   const canCreateCanvas = useAtomValue(canvasEnvironment.create.permissionAtom(environmentId));
-  const activity = useCanvasActivity(gt`All canvas`, canvasBoardKey(environmentId, board.id));
+  const activity = useCanvasActivity(gt`All canvases`, canvasBoardKey(environmentId, board.id));
   const boardsResult = useAtomValue(canvasEnvironment.list({ environmentId, input: {} }));
   const otherBoards = (AsyncResult.getOrElse(boardsResult, () => null)?.boards ?? [])
     .filter((entry) => entry.id !== board.id)
     .slice(0, 8);
 
   const [editingThread, setEditingThread] = useState<CanvasNodeId>();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "running" | "unread">("all");
   const [expandedThreads, setExpandedThreads] = useState<ReadonlySet<CanvasNodeId>>(
     () => new Set(threads[0] ? [threads[0].id] : []),
   );
@@ -348,29 +339,13 @@ export function CanvasSidebar({
   const unreadThreadCount = threads.filter((thread) => thread.unreadCount > 0).length;
 
   const runningThreadCount = threads.filter((thread) => thread.status === "running").length;
-  const showFilters = runningThreadCount > 0 || unreadThreadCount > 0 || filter !== "all";
-  const normalizedQuery = query.trim().toLowerCase();
-
   const [settledOpen, setSettledOpen] = useState(false);
-  const showSettled = settledOpen || !!normalizedQuery;
-  const matchesThread = (thread: CanvasThread) =>
-    !normalizedQuery ||
-    thread.title.toLowerCase().includes(normalizedQuery) ||
-    thread.items.some((item) => item.label.toLowerCase().includes(normalizedQuery));
-  const visibleSettled = filter === "all" ? settledThreads.filter(matchesThread) : [];
-  const visibleThreads = threads.filter((thread) => {
-    if (filter === "unread" && !thread.unreadCount) return false;
-    if (filter === "running" && thread.status !== "running") return false;
-    return matchesThread(thread);
-  });
 
   const threadsByAnchor = new Map(threads.map((thread) => [thread.anchorNodeId, thread]));
   const cardLabel = (card: CanvasNode) =>
     threadsByAnchor.get(card.id)?.title ||
     canvasNodeLabel(card) ||
     cardFallbackLabel(card.kind, gt);
-  const matchesQuery = (card: CanvasNode) =>
-    !normalizedQuery || cardLabel(card).toLowerCase().includes(normalizedQuery);
   const isRunning = (card: CanvasNode) =>
     runningNodes.has(card.id) ||
     card.runStatus === "running" ||
@@ -379,15 +354,7 @@ export function CanvasSidebar({
     unreadNodeIds.has(card.id) || !!threadsByAnchor.get(card.id)?.unreadCount;
   const pinnedCards = snapshot.nodes.filter((card) => card.pinnedAt && !card.settledAt);
   const pinnedIds = new Set(pinnedCards.map((card) => card.id));
-  const visiblePins = pinnedCards
-    .filter(
-      (card) =>
-        matchesQuery(card) &&
-        (filter === "all" || (filter === "running" ? isRunning(card) : isUnread(card))),
-    )
-    .sort((a, b) => b.pinnedAt!.localeCompare(a.pinnedAt!) || a.id.localeCompare(b.id));
-  const visibleLooseCards = filter === "unread" ? [] : looseCards.filter(matchesQuery);
-
+  pinnedCards.sort((a, b) => b.pinnedAt!.localeCompare(a.pinnedAt!) || a.id.localeCompare(b.id));
   const renderCardSection = (cards: readonly CanvasNode[], isPinnedSection: boolean) => {
     if (!cards.length) return null;
     const expanded = isPinnedSection ? pinnedOpen : looseOpen;
@@ -655,9 +622,10 @@ export function CanvasSidebar({
     <ul className="space-y-1">
       {entries.map((thread) => {
         const settled = !!thread.settledAt;
+        const pinned = pinnedIds.has(thread.anchorNodeId);
         const action = settled ? gt`Un-settle thread` : gt`Settle thread`;
         const isSelected = !settled && selectedThreadId === thread.id;
-        const isExpanded = expandedThreads.has(thread.id) || normalizedQuery.length > 0;
+        const isExpanded = expandedThreads.has(thread.id);
         const title = thread.title || gt`Untitled prompt`;
 
         return (
@@ -769,50 +737,44 @@ export function CanvasSidebar({
                     )}
                   </button>
                   {canEdit && (
-                    <span className="shrink-0 opacity-0 group-hover/canvas-card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-                      <SharedTooltipTrigger
-                        label={
-                          thread.status === "running" ? gt`Cannot settle while running` : action
-                        }
+                    <Menu>
+                      <MenuTrigger
                         render={
                           <Button
                             size="icon-xs"
                             variant="ghost-muted"
-                            aria-label={action}
-                            disabled={thread.status === "running"}
-                            onClick={() =>
-                              settled ? onUnsettleThread(thread) : onSettleThread(thread)
-                            }
+                            aria-label={gt`More actions for ${{ label: title }}`}
                           />
                         }
                       >
-                        {settled ? <RotateCcwIcon /> : <CircleCheckIcon />}
-                      </SharedTooltipTrigger>
-                    </span>
-                  )}
-                  {canEdit && !settled && (
-                    <CanvasPinButton
-                      nodeId={thread.anchorNodeId}
-                      pinned={pinnedIds.has(thread.anchorNodeId)}
-                      onTogglePin={onTogglePin}
-                    />
-                  )}
-                  {canEdit && !settled && (
-                    <span className="shrink-0 opacity-0 group-hover/canvas-card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-                      <SharedTooltipTrigger
-                        label={gt`Rename thread`}
-                        render={
-                          <Button
-                            size="icon-xs"
-                            variant="ghost-muted"
-                            aria-label={gt`Rename thread`}
-                            onClick={() => setEditingThread(thread.id)}
-                          />
-                        }
-                      >
-                        <PencilIcon />
-                      </SharedTooltipTrigger>
-                    </span>
+                        <EllipsisIcon />
+                      </MenuTrigger>
+                      <MenuPopup align="end">
+                        {!settled && (
+                          <>
+                            <MenuItem onClick={() => setEditingThread(thread.id)}>
+                              <PencilIcon />
+                              <T>Rename</T>
+                            </MenuItem>
+                            <MenuItem
+                              onClick={() => void onTogglePin(thread.anchorNodeId, !pinned)}
+                            >
+                              <PinIcon />
+                              {pinned ? gt`Unpin` : gt`Pin`}
+                            </MenuItem>
+                          </>
+                        )}
+                        <MenuItem
+                          disabled={thread.status === "running"}
+                          onClick={() =>
+                            settled ? onUnsettleThread(thread) : onSettleThread(thread)
+                          }
+                        >
+                          {settled ? <RotateCcwIcon /> : <CircleCheckIcon />}
+                          {thread.status === "running" ? gt`Cannot settle while running` : action}
+                        </MenuItem>
+                      </MenuPopup>
+                    </Menu>
                   )}
                 </>
               )}
@@ -824,7 +786,6 @@ export function CanvasSidebar({
                 selectedNodeIds={selectedNodeIds}
                 collapsedNodes={collapsedNodes}
                 onTogglePin={canEdit && !settled ? onTogglePin : undefined}
-                forceExpand={normalizedQuery.length > 0}
                 isRootLevel
                 onToggleCollapse={toggleNodeCollapsed}
                 onFocusCard={
@@ -851,206 +812,84 @@ export function CanvasSidebar({
         topOffsetClass,
       )}
     >
-      <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-2">
-        <SharedTooltipTrigger
-          label={activity.tooltip}
-          side="bottom"
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost-muted"
-              aria-label={activity.tooltip}
-              render={<Link to="/canvases" />}
-            />
-          }
-        >
-          <span className="relative inline-flex">
-            <LayoutGridIcon className="size-4" />
-            <CanvasActivityDot
-              tone={activity.tone}
-              className="absolute -right-1 -top-1 ring-2 ring-card"
-            />
-          </span>
-        </SharedTooltipTrigger>
+      <header className="shrink-0 border-b border-border p-2">
+        <div className="flex items-center justify-between">
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            aria-label={activity.tooltip}
+            render={<Link to="/canvases" />}
+          >
+            <ArrowLeftIcon />
+            <T>All canvases</T>
+            <CanvasActivityDot tone={activity.tone} />
+          </Button>
+          <div className="flex items-center">
+            <SharedTooltipTrigger
+              label={gt`Settings`}
+              side="bottom"
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Settings`}
+                  render={<Link to="/settings" />}
+                />
+              }
+            >
+              <SettingsIcon />
+            </SharedTooltipTrigger>
 
+            <SharedTooltipTrigger
+              label={gt`Collapse sidebar`}
+              side="bottom"
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Collapse sidebar`}
+                  onClick={() => onOpenChange(false)}
+                />
+              }
+            >
+              <PanelLeftCloseIcon />
+            </SharedTooltipTrigger>
+          </div>
+        </div>
         {renderTitleMenu(false)}
-
-        <SharedTooltipTrigger
-          label={gt`Settings`}
-          side="bottom"
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost-muted"
-              aria-label={gt`Settings`}
-              render={<Link to="/settings" />}
-            />
-          }
-        >
-          <SettingsIcon />
-        </SharedTooltipTrigger>
-
-        <SharedTooltipTrigger
-          label={gt`Collapse sidebar`}
-          side="bottom"
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost-muted"
-              aria-label={gt`Collapse sidebar`}
-              onClick={() => onOpenChange(false)}
-            />
-          }
-        >
-          <PanelLeftCloseIcon />
-        </SharedTooltipTrigger>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-1.5 px-2.5 pt-2.5 pb-1.5">
           <h2 className="text-xs font-semibold text-foreground">
-            <T>Threads</T>
+            <T>Outline</T>
           </h2>
           <span className="text-xs text-muted-foreground tabular-nums">{threads.length}</span>
-          <div className="ml-auto flex items-center gap-1">
-            <SharedTooltipTrigger
-              label={gt`Filter threads`}
-              side="bottom"
-              render={
-                <Button
-                  size="icon-xs"
-                  variant={searchOpen || query ? "secondary" : "ghost-muted"}
-                  aria-label={gt`Filter threads`}
-                  aria-pressed={searchOpen}
-                  onClick={() => {
-                    if (searchOpen) {
-                      setSearchOpen(false);
-                      setQuery("");
-                    } else {
-                      setSearchOpen(true);
-                    }
-                  }}
-                />
-              }
-            >
-              {searchOpen ? <XIcon /> : <SearchIcon />}
-            </SharedTooltipTrigger>
-            <Button size="xs" variant="outline" disabled={!canEdit} onClick={onCreateThread}>
-              <PlusIcon />
-              <T>New</T>
-            </Button>
-          </div>
         </div>
-
-        {(searchOpen || showFilters) && (
-          <div className="shrink-0 space-y-1.5 border-b border-border/70 px-2.5 pb-2">
-            {searchOpen && (
-              <Input
-                size="compact"
-                autoFocus
-                aria-label={gt`Filter threads`}
-                placeholder={gt`Filter threads…`}
-                value={query}
-                onChange={(event) => setQuery(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.stopPropagation();
-                    setQuery("");
-                    setSearchOpen(false);
-                  }
-                }}
-              />
-            )}
-            {showFilters && (
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  aria-pressed={filter === "all"}
-                  onClick={() => setFilter("all")}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                    filter === "all"
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                  )}
-                >
-                  <T>All</T>
-                </button>
-                {(runningThreadCount > 0 || filter === "running") && (
-                  <button
-                    type="button"
-                    aria-pressed={filter === "running"}
-                    onClick={() => setFilter("running")}
-                    className={cn(
-                      "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                      filter === "running"
-                        ? "bg-info/15 text-info-foreground"
-                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                    )}
-                  >
-                    <span className="inline-flex shrink-0 text-info" aria-hidden="true">
-                      <Spinner size="xs" aria-hidden="true" role="presentation" />
-                    </span>
-                    <T>Running</T>
-                    <span className="tabular-nums">{runningThreadCount}</span>
-                  </button>
-                )}
-                {(unreadThreadCount > 0 || filter === "unread") && (
-                  <button
-                    type="button"
-                    aria-pressed={filter === "unread"}
-                    onClick={() => setFilter("unread")}
-                    className={cn(
-                      "flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium transition-colors",
-                      filter === "unread"
-                        ? "bg-success/15 text-success-foreground"
-                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                    )}
-                  >
-                    <CanvasActivityDot tone="success" />
-                    <T>Unread</T>
-                    <span className="tabular-nums">{unreadThreadCount}</span>
-                  </button>
-                )}
-                {unreadNodeIds.size > 0 && (
-                  <Button size="xs" variant="ghost-muted" onClick={onMarkAllRead}>
-                    <T>Mark all read</T>
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
         <div
           className="min-h-0 flex-1 overflow-y-auto px-1.5 py-2"
           onMouseLeave={() => onHoverThread(undefined)}
         >
-          {renderCardSection(visiblePins, true)}
-          {visibleThreads.length === 0 ? (
-            visibleSettled.length ? null : (
-              <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                {threads.length === 0 ? (
-                  <T>Add a prompt to start a thread.</T>
-                ) : (
-                  <T>No matching threads.</T>
-                )}
-              </p>
-            )
-          ) : (
-            renderThreads(visibleThreads)
-          )}
-
-          {renderCardSection(visibleLooseCards, false)}
-          {visibleSettled.length > 0 && (
+          {renderCardSection(pinnedCards, true)}
+          {threads.length
+            ? renderThreads(threads)
+            : !settledThreads.length &&
+              !looseCards.length &&
+              !pinnedCards.length && (
+                <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+                  <T>Add a prompt to get started.</T>
+                </p>
+              )}
+          {renderCardSection(looseCards, false)}
+          {settledThreads.length > 0 && (
             <div className="mt-3 border-t border-border/70 pt-2">
               <button
                 type="button"
-                aria-expanded={showSettled}
-                onClick={() => setSettledOpen(!showSettled)}
+                aria-expanded={settledOpen}
+                onClick={() => setSettledOpen(!settledOpen)}
                 className="flex w-full items-center gap-1 rounded px-1.5 py-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
               >
-                {showSettled ? (
+                {settledOpen ? (
                   <ChevronDownIcon className="size-3" aria-hidden />
                 ) : (
                   <ChevronRightIcon className="size-3" aria-hidden />
@@ -1058,9 +897,9 @@ export function CanvasSidebar({
                 <span className="flex-1 text-left">
                   <T>Settled</T>
                 </span>
-                <span className="tabular-nums">{visibleSettled.length}</span>
+                <span className="tabular-nums">{settledThreads.length}</span>
               </button>
-              {showSettled && renderThreads(visibleSettled)}
+              {settledOpen && renderThreads(settledThreads)}
             </div>
           )}
         </div>

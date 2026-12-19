@@ -88,7 +88,7 @@ const childEnv = { ...process.env };
 delete childEnv.ELECTRON_RUN_AS_NODE;
 const devProtocolClient = resolveDevProtocolClient();
 if (devProtocolClient) {
-  childEnv.T3CODE_DESKTOP_APP_USER_MODEL_ID = devProtocolClient.appBundleId;
+  childEnv.G0_DESKTOP_APP_USER_MODEL_ID = devProtocolClient.appBundleId;
   childEnv.T3CODE_DESKTOP_PROTOCOL_REGISTRATION_MANAGED = "1";
 }
 
@@ -197,17 +197,17 @@ async function restartAfterUnexpectedExit(reason) {
   }
   const holderNote =
     holders.length > 0
-      ? `; T3 Code (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
+      ? `; g0 Code Canvas (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
       : "";
   if (quickExits >= maxQuickExits) {
     log(
-      `T3 Code (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
+      `g0 Code Canvas (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
         "Not relaunching until the next rebuild.",
     );
     return;
   }
   const delay = quickExitBackoffMs * 2 ** (quickExits - 1);
-  log(`T3 Code (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
+  log(`g0 Code Canvas (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
   scheduleRestart(delay);
 }
 

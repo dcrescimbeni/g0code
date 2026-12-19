@@ -37,12 +37,13 @@ import {
   managedUpdatesDenial,
   managedUpdatesMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import { desktopDownloadPage, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { DESKTOP_RELEASES_PAGE_URL, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+import { G0Wordmark } from "../G0Wordmark";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
@@ -313,9 +314,7 @@ function AboutVersionSection() {
         <Button
           size="xs"
           variant="link"
-          onClick={() =>
-            void ensureLocalApi().shell.openExternal(desktopDownloadPage(updateState.channel))
-          }
+          onClick={() => void ensureLocalApi().shell.openExternal(DESKTOP_RELEASES_PAGE_URL)}
         >
           <T>Open downloads</T>
         </Button>
@@ -2621,6 +2620,10 @@ export function AboutSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="about" title={gt`App`}>
+        <SettingsRow
+          title={<G0Wordmark className="h-7" />}
+          description={gt`g0 is an unofficial fork of T3 Code. It is independent of T3 Tools, Inc.`}
+        />
         {primaryPolicy ? (
           <SettingsRow
             title={gt`Organization`}
@@ -2675,7 +2678,7 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
+              ? gt`How we handle your data, including the pseudonymous product usage data g0 collects.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={
@@ -2690,7 +2693,7 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by g0.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

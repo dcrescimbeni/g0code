@@ -44,7 +44,7 @@ const withTempHome = <A, E>(
           runningUnderArm64Translation: false,
         }).pipe(
           Layer.provide(
-            Layer.mergeAll(NodeServices.layer, DesktopConfig.layerTest({ T3CODE_HOME: home })),
+            Layer.mergeAll(NodeServices.layer, DesktopConfig.layerTest({ G0_HOME: home })),
           ),
         ),
       ),
@@ -197,19 +197,19 @@ describe("DesktopHomeOwner.awaitHomeAvailable", () => {
 });
 
 describe("DesktopHomeOwner.homeOwnedMessage", () => {
-  it("gives a background service owner a stop command that names the T3 home", () => {
+  it("gives a background service owner a stop command that names the g0 home", () => {
     const message = DesktopHomeOwner.homeOwnedMessage(
       Option.some({ pid: 24684, port: 3773, serviceManaged: true, serverVersion: "0.1.16" }),
-      "C:\\Users\\me\\.t3",
+      "C:\\Users\\me\\.g0",
     );
-    assert.match(message, /t3 service uninstall --base-dir \S+/);
-    assert.include(message, 't3 service uninstall --base-dir "C:\\Users\\me\\.t3"');
+    assert.match(message, /g0 service uninstall --base-dir \S+/);
+    assert.include(message, 'g0 service uninstall --base-dir "C:\\Users\\me\\.g0"');
   });
 
   it("names a known home when no owner is recorded, and stays generic when the home is unknown", () => {
     assert.include(
-      DesktopHomeOwner.unknownHomeOwnerMessage("/home/me/.t3"),
-      '`--base-dir "/home/me/.t3"`',
+      DesktopHomeOwner.unknownHomeOwnerMessage("/home/me/.g0"),
+      '`--base-dir "/home/me/.g0"`',
     );
     assert.notInclude(DesktopHomeOwner.unknownHomeOwnerMessage(null), '--base-dir "');
   });

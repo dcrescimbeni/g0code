@@ -130,8 +130,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           yield* encodeUnknownJson({
             version: 1,
             pid,
-            port: 3773,
-            origin: "http://127.0.0.1:3773",
+            port: 3873,
+            origin: "http://127.0.0.1:3873",
             startedAt: "2026-10-01T00:00:00.000Z",
           }),
         );
@@ -190,14 +190,14 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       yield* owner.publish({
         version: 1,
         pid: child.pid,
-        port: 3773,
-        origin: "http://127.0.0.1:3773",
+        port: 3873,
+        origin: "http://127.0.0.1:3873",
         startedAt: "2026-10-01T00:00:00.000Z",
       });
       const cwd = path.join(baseDir, "project");
       const result = yield* resolveManualWebLaunch(baseDir, cwd);
       assert(Result.isFailure(result));
-      expect(result.failure).toContain("A T3 Code server is already running");
+      expect(result.failure).toContain("A g0 server is already running");
       expect(result.failure).toContain(`pid ${child.pid}`);
       expect(yield* fs.exists(cwd)).toBe(false);
     }),
@@ -220,8 +220,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             version: 1,
             pid: child.pid,
             ownerId: "4ec9f94a-0000-4000-8000-000000000000",
-            port: 3773,
-            origin: "http://127.0.0.1:3773",
+            port: 3873,
+            origin: "http://127.0.0.1:3873",
             startedAt: "2026-10-01T00:00:00.000Z",
           }),
         );
@@ -321,7 +321,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
                 env: {
                   T3CODE_MODE: "web",
                   T3CODE_BOOTSTRAP_FD: String(fd),
-                  T3CODE_HOME: baseDir,
+                  G0_HOME: baseDir,
                   T3CODE_NO_BROWSER: "true",
                   T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "true",
                   T3CODE_LOG_WS_EVENTS: "true",
@@ -364,7 +364,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       const resolved = yield* resolveServerConfig(
         {
           mode: Option.some("web"),
-          port: Option.some(3773),
+          port: Option.some(3873),
           host: Option.none(),
           baseDir: Option.some(NodePath.join(NodeOS.tmpdir(), "t3-cli-config-trailing-base")),
           cwd: Option.none(),
@@ -400,7 +400,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       const resolved = yield* resolveServerConfig(
         {
           mode: Option.some("web"),
-          port: Option.some(3773),
+          port: Option.some(3873),
           host: Option.none(),
           baseDir: Option.some(baseDir),
           cwd: Option.none(),
@@ -437,7 +437,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         logLevel: "Info",
         ...defaultObservabilityConfig,
         mode: "web",
-        port: 3773,
+        port: 3873,
         cwd: process.cwd(),
         baseDir,
         ...derivedPaths,
@@ -457,7 +457,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
 
   const minimalWebFlags = (baseDir: string) => ({
     mode: Option.some("web" as const),
-    port: Option.some(3773),
+    port: Option.some(3873),
     host: Option.none<string>(),
     baseDir: Option.some(baseDir),
     cwd: Option.none<string>(),
@@ -532,13 +532,13 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         50_123,
       );
       expect(selected).toEqual([
-        [3773, undefined],
-        [3773, "100.64.0.7"],
+        [3873, undefined],
+        [3873, "100.64.0.7"],
       ]);
       expect(yield* resolvePort({ port: Option.some(8788) })).toBe(8788);
       expect(
         yield* resolvePort({ mode: Option.some("desktop" as const), port: Option.none() }),
-      ).toBe(3773);
+      ).toBe(3873);
       expect(selected).toHaveLength(2);
     }),
   );

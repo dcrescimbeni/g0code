@@ -1,4 +1,4 @@
-import { SidebarTabs, CanvasSidebarContent } from "./sidebar/SidebarTabs";
+import { CanvasSidebarContent } from "./sidebar/SidebarTabs";
 import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
 import { useCanvasCreationEnvironments, useCreateCanvas } from "./canvas/useCreateCanvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -3748,7 +3748,6 @@ function ThreadSidebarContent({ routeReveal }: { routeReveal: SidebarRouteReveal
         )}
         fixedHeader={
           <SidebarGroup className="z-[1]">
-            <SidebarTabs canvas={false} />
             <SidebarThreadHeader
               hasProjects={projectGroups.length > 0}
               projectScope={

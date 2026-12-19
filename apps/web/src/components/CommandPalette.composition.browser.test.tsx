@@ -3,7 +3,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
@@ -239,6 +239,22 @@ it("rejects a picked POSIX folder whose name ends in a space instead of adding i
   expect(scopes.openDraft).not.toHaveBeenCalled();
 });
 
+it("selects a newly added project in the canvas library without opening a draft", async () => {
+  setup();
+  await using screen = await render(<CommandPalette>{null}</CommandPalette>, {
+    router: "/canvases",
+  });
+  await submitProjectAdd("Local folder", "/workspace/new-project");
+  const projectId = scopes.addProject.mock.calls[0]![0]!.input.projectId;
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.search.project).toBe(
+      scopedProjectKey(scopeProjectRef(environmentId, projectId)),
+    ),
+  );
+  expect(screen.router!.state.location.pathname).toBe("/canvases");
+  expect(scopes.openDraft).not.toHaveBeenCalled();
+});
+
 it.each([
   {
     submits: ["next", "right"],
@@ -258,7 +274,9 @@ it.each([
     await reply.promise;
     return { _tag: "Success", value: { id: command.input.projectId } };
   });
-  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>, {
+    router: "/threads",
+  });
   const [first, ...rest] = row.submits;
   await submitProjectAdd("Local folder", `/workspace/${first}`);
   for (const name of rest) {

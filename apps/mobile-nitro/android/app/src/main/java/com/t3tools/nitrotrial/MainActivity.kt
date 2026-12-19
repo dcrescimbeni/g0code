@@ -74,11 +74,11 @@ class MainActivity : NitroActivity() {
     val url = intent.dataString
     if (url != null) {
       if (
-        url.startsWith("t3nitro://") ||
-        url.startsWith("t3nitro-dev://") ||
-        url.startsWith("t3code://") ||
-        url.startsWith("t3code-dev://") ||
-        url.startsWith("t3code-preview://") ||
+        url.startsWith("g0nitro://") ||
+        url.startsWith("g0nitro-dev://") ||
+        url.startsWith("g0://") ||
+        url.startsWith("g0-dev://") ||
+        url.startsWith("g0-preview://") ||
         url.startsWith("https://app.t3.codes")
       ) {
         HybridT3Platform.handleOpenURL(url)

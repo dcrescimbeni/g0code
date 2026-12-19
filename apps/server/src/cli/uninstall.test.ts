@@ -58,9 +58,9 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
       yield* fs.writeFileString(
         unitPath,
         BootService.renderBootServiceUnit({
-          program: ["/home/me/.t3/runtime/versions/1.0.0/t3", "__service-launcher"],
-          baseDir: "/home/me/.t3",
-          logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+          program: ["/home/me/.g0/runtime/versions/1.0.0/t3", "__service-launcher"],
+          baseDir: "/home/me/.g0",
+          logPath: "/home/me/.g0/userdata/logs/boot-service.log",
           unitPath,
         }),
       );
@@ -96,7 +96,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
           ),
         ),
       );
-      assert.include(output, "--base-dir '/home/me/.t3'");
+      assert.include(output, "--base-dir '/home/me/.g0'");
     }),
   );
 
@@ -107,7 +107,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-cli-test-" });
-        const baseDir = path.join(home, ".t3");
+        const baseDir = path.join(home, ".g0");
         const entry = (version: string) => path.join(baseDir, "runtime/versions", version, "t3");
         const installed = entry("0.1.0");
         for (const executable of [installed, entry(packageJson.version)]) {
@@ -266,7 +266,7 @@ it.layer(NodeServices.layer)("t3 uninstall launcher", (it) => {
       const cmdThroughAlias = path.join(root, "bin/t3-alias.cmd");
       const aliasExe = path.join(root, "alias/runtime/versions/1.0.0/t3");
       yield* fs.writeFileString(cmd, `@echo off\r\n"${exe}" %*`);
-      yield* fs.writeFileString(edited, `@echo off\r\nset "T3CODE_HOME=D:\\other"\r\n"${exe}" %*`);
+      yield* fs.writeFileString(edited, `@echo off\r\nset "G0_HOME=D:\\other"\r\n"${exe}" %*`);
       yield* fs.writeFileString(cmdThroughAlias, `@echo off\r\n"${aliasExe}" %*`);
       yield* fs.writeFileString(
         path.join(root, "runtime/launchers"),

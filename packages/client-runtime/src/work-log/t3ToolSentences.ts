@@ -598,103 +598,103 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Create\nCreating\nCreated\nT3 threads",
+    "Create\nCreating\nCreated\ng0 threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Creating T3 threads",
-            completed: "Created T3 threads",
-            failed: "Failed to create T3 threads",
-            declined: "Declined to create T3 threads",
-            stopped: "Stopped creating T3 threads",
-            other: "Creating T3 threads",
+            inProgress: "Creating g0 threads",
+            completed: "Created g0 threads",
+            failed: "Failed to create g0 threads",
+            declined: "Declined to create g0 threads",
+            stopped: "Stopped creating g0 threads",
+            other: "Creating g0 threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\na T3 thread",
+    "Start\nStarting\nStarted\na g0 thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting a T3 thread",
-            completed: "Started a T3 thread",
-            failed: "Failed to start a T3 thread",
-            declined: "Declined to start a T3 thread",
-            stopped: "Stopped starting a T3 thread",
-            other: "Starting a T3 thread",
+            inProgress: "Starting a g0 thread",
+            completed: "Started a g0 thread",
+            failed: "Failed to start a g0 thread",
+            declined: "Declined to start a g0 thread",
+            stopped: "Stopped starting a g0 thread",
+            other: "Starting a g0 thread",
           },
         )}`,
     },
   ],
   [
-    "List\nListing\nListed\nT3 threads",
+    "List\nListing\nListed\ng0 threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Listing T3 threads",
-            completed: "Listed T3 threads",
-            failed: "Failed to list T3 threads",
-            declined: "Declined to list T3 threads",
-            stopped: "Stopped listing T3 threads",
-            other: "Listing T3 threads",
+            inProgress: "Listing g0 threads",
+            completed: "Listed g0 threads",
+            failed: "Failed to list g0 threads",
+            declined: "Declined to list g0 threads",
+            stopped: "Stopped listing g0 threads",
+            other: "Listing g0 threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\na T3 thread",
+    "Read\nReading\nRead\na g0 thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading a T3 thread",
-            completed: "Read a T3 thread",
-            failed: "Failed to read a T3 thread",
-            declined: "Declined to read a T3 thread",
-            stopped: "Stopped reading a T3 thread",
-            other: "Reading a T3 thread",
+            inProgress: "Reading a g0 thread",
+            completed: "Read a g0 thread",
+            failed: "Failed to read a g0 thread",
+            declined: "Declined to read a g0 thread",
+            stopped: "Stopped reading a g0 thread",
+            other: "Reading a g0 thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto a T3 thread",
+    "Send\nSending\nSent\nto a g0 thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to a T3 thread",
-            completed: "Sent to a T3 thread",
-            failed: "Failed to send to a T3 thread",
-            declined: "Declined to send to a T3 thread",
-            stopped: "Stopped sending to a T3 thread",
-            other: "Sending to a T3 thread",
+            inProgress: "Sending to a g0 thread",
+            completed: "Sent to a g0 thread",
+            failed: "Failed to send to a g0 thread",
+            declined: "Declined to send to a g0 thread",
+            stopped: "Stopped sending to a g0 thread",
+            other: "Sending to a g0 thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a T3 thread",
+    "Wait\nWaiting\nWaited\nfor a g0 thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for a T3 thread",
-            completed: "Waited for a T3 thread",
-            failed: "Failed to wait for a T3 thread",
-            declined: "Declined to wait for a T3 thread",
-            stopped: "Stopped waiting for a T3 thread",
-            other: "Waiting for a T3 thread",
+            inProgress: "Waiting for a g0 thread",
+            completed: "Waited for a g0 thread",
+            failed: "Failed to wait for a g0 thread",
+            declined: "Declined to wait for a g0 thread",
+            stopped: "Stopped waiting for a g0 thread",
+            other: "Waiting for a g0 thread",
           },
         )}`,
     },
@@ -734,18 +734,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na g0 thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting a T3 thread",
-            completed: "Requested an interrupt of a T3 thread",
-            failed: "Failed to interrupt a T3 thread",
-            declined: "Declined to interrupt a T3 thread",
-            stopped: "Stopped interrupting a T3 thread",
-            other: "Interrupting a T3 thread",
+            inProgress: "Interrupting a g0 thread",
+            completed: "Requested an interrupt of a g0 thread",
+            failed: "Failed to interrupt a g0 thread",
+            declined: "Declined to interrupt a g0 thread",
+            stopped: "Stopped interrupting a g0 thread",
+            other: "Interrupting a g0 thread",
           },
         )}`,
     },
@@ -1533,18 +1533,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Update\nUpdating\nUpdated\nT3 thread metadata",
+    "Update\nUpdating\nUpdated\ng0 thread metadata",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Updating T3 thread metadata",
-            completed: "Updated T3 thread metadata",
-            failed: "Failed to update T3 thread metadata",
-            declined: "Declined to update T3 thread metadata",
-            stopped: "Stopped updating T3 thread metadata",
-            other: "Updating T3 thread metadata",
+            inProgress: "Updating g0 thread metadata",
+            completed: "Updated g0 thread metadata",
+            failed: "Failed to update g0 thread metadata",
+            declined: "Declined to update g0 thread metadata",
+            stopped: "Stopped updating g0 thread metadata",
+            other: "Updating g0 thread metadata",
           },
         )}`,
     },
@@ -2009,18 +2009,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Search\nSearching\nSearched\nT3 tools",
+    "Search\nSearching\nSearched\ng0 tools",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Searching T3 tools",
-            completed: "Searched T3 tools",
-            failed: "Failed to search T3 tools",
-            declined: "Declined to search T3 tools",
-            stopped: "Stopped searching T3 tools",
-            other: "Searching T3 tools",
+            inProgress: "Searching g0 tools",
+            completed: "Searched g0 tools",
+            failed: "Failed to search g0 tools",
+            declined: "Declined to search g0 tools",
+            stopped: "Stopped searching g0 tools",
+            other: "Searching g0 tools",
           },
         )}`,
     },

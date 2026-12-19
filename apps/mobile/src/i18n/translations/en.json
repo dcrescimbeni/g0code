@@ -274,12 +274,12 @@
   "82bcca755b3375da": "The preview tunnel is off there, so its local servers only open in the streamed browser.",
   "02149a5e94cf92b9": "This device can't open localhost pages",
   "01e9eeba94f16e47": [["reason"], " You can still use the streamed browser for this tab."],
-  "dfeb121b3d5b58c6": ["Update T3 Code on ", ["environment"]],
+  "3b3ff6fc024fb414": ["Update g0 on ", ["environment"]],
   "75468727bc97f171": ["Not connected to ", ["environment"]],
   "ef0966762e0bc8a2": ["Can't reach ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "bbc08f43dc13c9b7": [
     ["environment"],
-    " runs a version of T3 Code that can't open its localhost pages on this device. Update it there, then try again."
+    " runs a version of g0 that can't open its localhost pages on this device. Update it there, then try again."
   ],
   "e0024a2eaf9b5531": [
     "Pages on ",
@@ -336,13 +336,13 @@
       }
     ]
   ],
-  "dc169b011b0738a6": [
+  "43ef35ca5bab7467": [
     ["device"],
     " connected through ",
     ["product"],
-    ". If this was not you, remove it in Settings → Access in T3 Code on that computer."
+    ". If this was not you, remove it in Settings → Access in g0 on that computer."
   ],
-  "c8b9648b261cadc6": [
+  "c5e08685e21848b0": [
     [
       "count",
       "plural",
@@ -353,15 +353,15 @@
     ],
     " connected through ",
     ["product"],
-    ". If this was not you, remove them in Settings → Access in T3 Code on that computer."
+    ". If this was not you, remove them in Settings → Access in g0 on that computer."
   ],
-  "264a434905bff2fe": [
+  "cba6963a217747ed": [
     ["device"],
     " connected through ",
     ["product"],
-    ". If this was not you, remove it in Settings → Access in T3 Code on each computer."
+    ". If this was not you, remove it in Settings → Access in g0 on each computer."
   ],
-  "6d9f3fb9c7f97392": [
+  "3d6c9d46a2f5a728": [
     [
       "count",
       "plural",
@@ -372,7 +372,7 @@
     ],
     " connected through ",
     ["product"],
-    ". If this was not you, remove them in Settings → Access in T3 Code on each computer."
+    ". If this was not you, remove them in Settings → Access in g0 on each computer."
   ],
   "1b724aa461039271": "Deny",
   "24cb27df6ff1c9fc": "Approve",
@@ -626,9 +626,9 @@
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
-  "54088d2b7b56b87b": [
+  "d849bdd875dbcbe5": [
     ["free"],
-    " left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " left where g0 keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
@@ -886,7 +886,7 @@
   "06f372b474ad4cc7": "Environment offline",
   "d499607681259951": "Reconnect to load issues.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
-  "129754340233135d": "Update the environment's T3 Code server to browse issues.",
+  "36409e1380ff65fb": "Update the environment's g0 server to browse issues.",
   "a20baba0c6f9c47f": "Connect an environment",
   "6302509a41c43566": "Add an environment in Settings to browse its issues.",
   "ee07a37a7d4fa36f": "The next page failed.",
@@ -2405,7 +2405,7 @@
   "67b629d0f2dcabdb": "When I ask",
   "0c642bfe7530bfda": "When you ask, you see a short report and send it if you approve.",
   "7649181bd2173f19": "Automatic",
-  "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
+  "089497454134f52f": "Agents also report g0 problems they hit on their own.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Fast worktree checkout",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
@@ -3602,7 +3602,7 @@
   "08ace06c89b1257e": "Finish sign-in",
   "702686f194689cec": "Don't ask again",
   "688280f8a1e75025": "Turn off",
-  "6a8ce5846e51d3bd": ["Turn off ", ["server"], " for agents in T3 Code"],
+  "1aea865aafbc6831": ["Turn off ", ["server"], " for agents in g0"],
   "2f534072153fe558": "Turned off",
   "a10f79215faceff5": [["preview"], ", turned off"],
   "9fe86c1eda93d28b": ["Image unavailable. ", ["detail"]],
@@ -3623,7 +3623,7 @@
   "6d49600afc9dede2": "No messages waiting in this queue.",
   "509a461bc24d0107": "Attachments",
   "7ac271fd763812bc": "Queued message",
-  "202218c66cf95127": "Sent by T3 Code",
+  "78efbc922dd6d1e5": "Sent by g0",
   "79dc8f0e03d92a29": "Editing",
   "a4a5a4c55a65e00d": ["Actions for queued message ", ["number"]],
   "30acc752519ca54c": "Send now",
@@ -4446,10 +4446,10 @@
   "ece7c59acc26a52f": "Resolving deltas",
   "72ff7998c0bc5796": "Checking out files",
   "f999afca00c8768e": "Stalled",
-  "1c0b60942485e277": [["organization"], " manages T3 Code updates."],
-  "3790963245580be2": [
+  "7f6b031686630f0a": [["organization"], " manages g0 updates."],
+  "170390e04fa4053e": [
     ["organization"],
-    " manages T3 Code updates. Only stable releases can be installed."
+    " manages g0 updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " limits threads to Supervised."],
   "3d01047596ba4f86": [["organization"], " limits threads to Auto-accept edits."],
@@ -4471,12 +4471,12 @@
     ["organization"],
     "'s policy does not allow project worktree layout commands."
   ],
-  "b13dfb8a465528df": [
+  "e97c56b8b284b376": [
     "Prepare context while the agent works with ",
     ["providers"],
     ". For ",
     ["openCode"],
-    ", changes apply the next time T3 Code starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    ", changes apply the next time g0 starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
@@ -4485,7 +4485,7 @@
   "173fdc5b4643db9d": "Not installed on this machine.",
   "844111bf06abda7b": "Needs Keychain access to read its cookies.",
   "5200d1e06ba2b6af": "No encryption key in your Keychain. Sign in to that browser once, then retry.",
-  "5ca851d41763ed6e": "Give T3 Code Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "35342314e32c8bd8": "Give g0 Full Disk Access in System Settings → Privacy & Security, then retry.",
   "0014fd338f658c7e": "Quit the browser first so its cookie database can be read.",
   "a9c9b92f663fa340": "Importing from this browser isn't possible on this platform.",
   "d8429a8868b599d8": "The system keyring could not be accessed. Make sure your desktop keyring is running and unlocked, then retry.",
@@ -4631,11 +4631,11 @@
   "883d489d2c10e9c0": ["Accepted for ", ["machine"]],
   "9438f05ee269d191": "Declined",
   "d507ee6caf81d7fd": "Closed",
-  "127f416f5b8ac336": "macOS can include local agents and their tools in T3 Code’s memory total.",
-  "0720c6a62e83b5b4": [
+  "031d163f163b9464": "macOS can include local agents and their tools in g0’s memory total.",
+  "f6ef292f45c39cba": [
     "Local agents and their tools use about ",
     ["usage"],
-    ". macOS can include this in T3 Code’s memory total."
+    ". macOS can include this in g0’s memory total."
   ],
   "cd1f04ec5213bc69": ["closed this as ", ["reason"]],
   "37e7b53aa3d58048": "closed this",
@@ -7106,23 +7106,23 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "This client requires a newer server. Update T3 Code on ",
+  "684275dbf5257ea2": [
+    "This client requires a newer server. Update g0 on ",
     ["host"],
     " to connect."
   ],
   "061db4286660c980": "This device is offline",
   "7ada273df5553bca": "This device is still loading its T3 Connect sign-in",
   "bc1e9f13486ec3a5": [["host"], " is waiting for someone to approve this device"],
-  "48914c27b7c236c1": [["host"], " runs an older T3 Code"],
+  "d2172279b642f3e1": [["host"], " runs an older g0"],
   "1264a8595d7f54c0": "This device's clock is off",
   "7f1fbbeca06af652": [["host"], " is not linked to your T3 Connect account"],
   "a74cb03733de05dd": "T3 Connect returned an error",
   "9cb566bb725d2984": [["host"], "'s tunnel is still being set up"],
   "57dea97fc7fb406f": ["T3 Connect is not turned on for ", ["host"]],
   "ec84381209552a7a": [["host"], "'s tunnel is offline"],
-  "ff7dd3aab2eb7853": ["Tunnel works, but T3 Code on ", ["host"], " did not answer"],
-  "d5e292bd317ce0f5": ["T3 Code on ", ["host"], " sent an unexpected answer"],
+  "20c64814ca67c1ce": ["Tunnel works, but g0 on ", ["host"], " did not answer"],
+  "19af7b8aa16d195a": ["g0 on ", ["host"], " sent an unexpected answer"],
   "1eaee247ae41504e": [["host"], "'s tunnel address did not resolve"],
   "e10f24b8aaffb6cc": ["Secure connection to ", ["host"], "'s tunnel failed"],
   "89afd6fd3f7e1da0": [["host"], "'s tunnel refused the connection"],
@@ -7132,16 +7132,16 @@
   "c987a6d0235cc6c4": "This device can't reach T3 Connect",
   "8f820ec6dbabefd2": ["This device can't reach ", ["host"], "'s tunnel"],
   "5ec39810fe974f5c": ["T3 Connect could not reach ", ["host"], "'s tunnel"],
-  "51ae508ed80acee6": ["T3 Code on ", ["host"], " did not accept this device"],
-  "0bdc021cb93821d7": ["T3 Code on ", ["host"], " did not answer"],
+  "772c46cdabab4077": ["g0 on ", ["host"], " did not accept this device"],
+  "409726a9f1b0eaf0": ["g0 on ", ["host"], " did not answer"],
   "bb54c41bcdcd711b": [
     "On ",
     ["host"],
     ", check Settings > Sharing & access or run `t3 connect status`."
   ],
-  "b3fb340aca1c3cf1": "Connect this device to the internet. T3 Code reconnects on its own.",
-  "6c121f1343c70355": "Wait a moment. T3 Code retries on its own.",
-  "50aa3d832d08ed63": "If it keeps waiting, reload or restart T3 Code on this device.",
+  "3269515d8b7eade9": "Connect this device to the internet. g0 reconnects on its own.",
+  "055dd96059308e27": "Wait a moment. g0 retries on its own.",
+  "6196e94d8171e1d4": "If it keeps waiting, reload or restart g0 on this device.",
   "d8acbd125d2486c5": [
     "On a device already connected to ",
     ["host"],
@@ -7155,7 +7155,7 @@
     ", open Settings > Sharing & access and approve this device."
   ],
   "f3e316ff9ac84c8f": ["Or run `t3 auth connect-device approve ", ["code"], "` on ", ["host"], "."],
-  "2cdb53a074eaf3e2": ["Update T3 Code on ", ["host"], "."],
+  "e3510540c7a78743": ["Update g0 on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Turn on automatic date and time on this device and on ",
     ["host"],
@@ -7167,18 +7167,18 @@
     ["host"],
     ", open Settings > Sharing & access and turn T3 Connect on."
   ],
-  "5aa542d96a0586e4": "Wait a minute. T3 Code retries on its own.",
-  "da20a85d67fc4a71": "Wait a few minutes. T3 Code retries on its own.",
+  "15a83bac9fde611d": "Wait a minute. g0 retries on its own.",
+  "10ec7519817fb1be": "Wait a few minutes. g0 retries on its own.",
   "e3f82d69d5f4af68": "If it keeps failing, copy the diagnostics and report it.",
-  "22c061bbf746d551": ["Make sure ", ["host"], " is awake and T3 Code is running on it."],
+  "663586839d6d189f": ["Make sure ", ["host"], " is awake and g0 is running on it."],
   "39eb7a38b5f05efa": [
     "A VPN or Tailscale exit node on ",
     ["host"],
     " can block the tunnel (port 7844). Turn it off or allow the tunnel."
   ],
-  "3819e28f9f4791d8": ["Open or restart T3 Code on ", ["host"], "."],
+  "c8575ba53dfcd4c7": ["Open or restart g0 on ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Make sure ", ["host"], " is awake and online."],
-  "66be29976146fa46": "Restart T3 Code on this device.",
+  "ab3e8e8a703f82b7": "Restart g0 on this device.",
   "a06bdd94d9a766d7": [
     "If it keeps failing, remove ",
     ["host"],
@@ -7196,10 +7196,10 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Make sure T3 Code is running on ", ["host"], "."],
+  "a81113a3e6cf4dd6": ["Make sure g0 is running on ", ["host"], "."],
   "908211dc25baaa25": "Retry. If it keeps failing, copy the diagnostics.",
   "febd60fc49e52e52": [["host"], " tunnel"],
-  "77cf0dd437e97fc8": ["T3 Code on ", ["host"]],
+  "50424a13f8cc8984": ["g0 on ", ["host"]],
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "HTTP status",
   "5097e97ca9105f0b": "Attempts",
@@ -7213,8 +7213,8 @@
   "1a0b465bc6ae14a6": [["host"], " did not answer on any saved route."],
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "1b71a62f4551088c": ["Connection credential ", ["connectionId"], " is unavailable."],
-  "14c3786a3f156c23": [
-    "This address now runs a different T3 Code install (",
+  "b0daa31ec2f9f599": [
+    "This address now runs a different g0 install (",
     ["actual"],
     ", not ",
     ["expected"],
@@ -7241,7 +7241,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code on ", ["host"], " was too busy to answer."],
+  "44dbe10b1ed95248": ["g0 on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "The pairing details are invalid.",
   "f0d1a3ad1f6a872f": [
     "That address reaches ",
@@ -7251,8 +7251,8 @@
   "9e0bfb0117e752dd": "The environment URL is invalid.",
   "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
-  "b621c5f18bf15dbe": ["Update T3 Code on ", ["host"], " manually; it cannot update itself."],
-  "eb5348123c451d7e": [["host"], " did not come back on a compatible T3 Code version."],
+  "bfa8b437133675b2": ["Update g0 on ", ["host"], " manually; it cannot update itself."],
+  "c62207f99dbefe6b": [["host"], " did not come back on a compatible g0 version."],
   "967e098b5f1cd486": "Available",
   "e5178e2feb17b236": "Connecting...",
   "fc6c336587b4276a": "Waiting for approval on the host",
@@ -7374,7 +7374,7 @@
   "95690dfe04bff138": ["Relay encountered an internal error (", ["reason"], ")."],
   "451052f59781a678": "Relay timed out before it finished the request (HTTP 504). Try again in a few minutes. If it keeps failing, copy the trace ID when you report it.",
   "cd1b7f7fe4209f60": ["Relay returned an unexpected HTTP ", ["status"], "."],
-  "9aaa21da01497d8d": "Offline for a while, so its T3 Connect tunnel was removed. Start T3 Code on that computer and update it to the latest version to reconnect.",
+  "93b0e6a388704b09": "Offline for a while, so its T3 Connect tunnel was removed. Start g0 on that computer and update it to the latest version to reconnect.",
   "2047a3b7ca77f365": "Could not load relay DPoP proof key.",
   "9516251633488486": "Relay DPoP access token exchange timed out.",
   "1860144bdea16f13": "Relay environment listing timed out.",
@@ -7503,7 +7503,7 @@
   "805d4132c9755233": "Versions have not been checked. Reconnect the host and check versions.",
   "ee8f10f9673d9aa2": "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback.",
   "97ecf466ac79272d": "Required tools are installed automatically when needed. Checking versions does not install or start anything.",
-  "6f99299bcc321604": "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "d1a243b08d53b43d": "This environment's g0 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
   "eb6ece736b73c30b": "No DPoP signer is available to authorize the environment request.",
   "1cc3606699b32265": "Could not create the environment request authorization proof.",
   "b99d23b1147d1483": "No relay authorization service is available for the environment request.",
@@ -7745,12 +7745,12 @@
   "94e485621988ab44": ["Path: ", ["path"]],
   "ff56417bdb195448": ["Environment: ", ["environment"]],
   "d4c2ae84e841347e": ["This removes ", ["count"], " grouped project entries."],
-  "883dcb0264d65bf1": "Those threads and any archived threads are deleted from T3 Code. Provider sessions are kept.",
-  "f8991a490732b907": "Any archived threads are deleted from T3 Code. Provider sessions are kept.",
+  "e7f73c0be95ebe05": "Those threads and any archived threads are deleted from g0. Provider sessions are kept.",
+  "7dd3e230a9e5430c": "Any archived threads are deleted from g0. Provider sessions are kept.",
   "bebcd316dae945d9": "This removes only the project entries, not the files on disk.",
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "0e54bead1984a4c7": "This action cannot be undone.",
-  "fc2ffe5f298d89fa": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen T3 Code.",
+  "8374582de973fc30": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen g0.",
   "f35ed412353e4761": "The environment did not respond to the PR request.",
   "fbd8f6c6e68baa18": "The environment was removed.",
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
@@ -7812,7 +7812,7 @@
     "."
   ],
   "bea831d808c58a30": "Server update failed:",
-  "806f44c2bf6a1aa6": "T3 Code tools",
+  "7214bee740b51318": "g0 tools",
   "4794fd5ae2302a97": [["count"], " always allowed"],
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "1f18ce565b54190e": [
@@ -7994,7 +7994,7 @@
   "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
-  "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+  "9e5ebf69e0df7ba9": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. g0 can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
     [
       "count",
@@ -8767,87 +8767,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "eaf0e2ccc17f95e2": [
     [
       "status",
       "select",
       {
-        "completed": "Created T3 threads",
-        "declined": "Declined to create T3 threads",
-        "failed": "Failed to create T3 threads",
-        "inProgress": "Creating T3 threads",
-        "other": "Creating T3 threads",
-        "stopped": "Stopped creating T3 threads"
+        "completed": "Created g0 threads",
+        "declined": "Declined to create g0 threads",
+        "failed": "Failed to create g0 threads",
+        "inProgress": "Creating g0 threads",
+        "other": "Creating g0 threads",
+        "stopped": "Stopped creating g0 threads"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "06754801dff39ae4": [
     [
       "status",
       "select",
       {
-        "completed": "Started a T3 thread",
-        "declined": "Declined to start a T3 thread",
-        "failed": "Failed to start a T3 thread",
-        "inProgress": "Starting a T3 thread",
-        "other": "Starting a T3 thread",
-        "stopped": "Stopped starting a T3 thread"
+        "completed": "Started a g0 thread",
+        "declined": "Declined to start a g0 thread",
+        "failed": "Failed to start a g0 thread",
+        "inProgress": "Starting a g0 thread",
+        "other": "Starting a g0 thread",
+        "stopped": "Stopped starting a g0 thread"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "ef9f0c4a6e57615d": [
     [
       "status",
       "select",
       {
-        "completed": "Listed T3 threads",
-        "declined": "Declined to list T3 threads",
-        "failed": "Failed to list T3 threads",
-        "inProgress": "Listing T3 threads",
-        "other": "Listing T3 threads",
-        "stopped": "Stopped listing T3 threads"
+        "completed": "Listed g0 threads",
+        "declined": "Declined to list g0 threads",
+        "failed": "Failed to list g0 threads",
+        "inProgress": "Listing g0 threads",
+        "other": "Listing g0 threads",
+        "stopped": "Stopped listing g0 threads"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "ef46de8f2c39b4d7": [
     [
       "status",
       "select",
       {
-        "completed": "Read a T3 thread",
-        "declined": "Declined to read a T3 thread",
-        "failed": "Failed to read a T3 thread",
-        "inProgress": "Reading a T3 thread",
-        "other": "Reading a T3 thread",
-        "stopped": "Stopped reading a T3 thread"
+        "completed": "Read a g0 thread",
+        "declined": "Declined to read a g0 thread",
+        "failed": "Failed to read a g0 thread",
+        "inProgress": "Reading a g0 thread",
+        "other": "Reading a g0 thread",
+        "stopped": "Stopped reading a g0 thread"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "d30197dc14bc50a1": [
     [
       "status",
       "select",
       {
-        "completed": "Sent to a T3 thread",
-        "declined": "Declined to send to a T3 thread",
-        "failed": "Failed to send to a T3 thread",
-        "inProgress": "Sending to a T3 thread",
-        "other": "Sending to a T3 thread",
-        "stopped": "Stopped sending to a T3 thread"
+        "completed": "Sent to a g0 thread",
+        "declined": "Declined to send to a g0 thread",
+        "failed": "Failed to send to a g0 thread",
+        "inProgress": "Sending to a g0 thread",
+        "other": "Sending to a g0 thread",
+        "stopped": "Stopped sending to a g0 thread"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "2361d7f34a8a0753": [
     [
       "status",
       "select",
       {
-        "completed": "Waited for a T3 thread",
-        "declined": "Declined to wait for a T3 thread",
-        "failed": "Failed to wait for a T3 thread",
-        "inProgress": "Waiting for a T3 thread",
-        "other": "Waiting for a T3 thread",
-        "stopped": "Stopped waiting for a T3 thread"
+        "completed": "Waited for a g0 thread",
+        "declined": "Declined to wait for a g0 thread",
+        "failed": "Failed to wait for a g0 thread",
+        "inProgress": "Waiting for a g0 thread",
+        "other": "Waiting for a g0 thread",
+        "stopped": "Stopped waiting for a g0 thread"
       }
     ]
   ],
@@ -8879,17 +8879,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "d3886a2d4f0d3e28": [
     [
       "status",
       "select",
       {
-        "completed": "Requested an interrupt of a T3 thread",
-        "declined": "Declined to interrupt a T3 thread",
-        "failed": "Failed to interrupt a T3 thread",
-        "inProgress": "Interrupting a T3 thread",
-        "other": "Interrupting a T3 thread",
-        "stopped": "Stopped interrupting a T3 thread"
+        "completed": "Requested an interrupt of a g0 thread",
+        "declined": "Declined to interrupt a g0 thread",
+        "failed": "Failed to interrupt a g0 thread",
+        "inProgress": "Interrupting a g0 thread",
+        "other": "Interrupting a g0 thread",
+        "stopped": "Stopped interrupting a g0 thread"
       }
     ]
   ],
@@ -9537,17 +9537,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "282f6528cdf0f585": [
     [
       "status",
       "select",
       {
-        "completed": "Updated T3 thread metadata",
-        "declined": "Declined to update T3 thread metadata",
-        "failed": "Failed to update T3 thread metadata",
-        "inProgress": "Updating T3 thread metadata",
-        "other": "Updating T3 thread metadata",
-        "stopped": "Stopped updating T3 thread metadata"
+        "completed": "Updated g0 thread metadata",
+        "declined": "Declined to update g0 thread metadata",
+        "failed": "Failed to update g0 thread metadata",
+        "inProgress": "Updating g0 thread metadata",
+        "other": "Updating g0 thread metadata",
+        "stopped": "Stopped updating g0 thread metadata"
       }
     ]
   ],
@@ -10021,19 +10021,19 @@
   "b6696b946a92478c": [["name"], " (setup, on settle)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (on settle)"],
-  "1d532ae8b2574e59": [
+  "f810f3431a1ce337": [
     "This prompt is longer than ",
     ["maxLength"],
-    " characters, so T3 Code did not open it."
+    " characters, so g0 did not open it."
   ],
-  "6c259b0d84925fb1": "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.",
-  "5ce2e1997e265e92": "This link names a pull request T3 Code cannot read.",
+  "05c069bf6e208767": "This prompt had only hidden characters, so it may be malicious. g0 did not open it.",
+  "9efde0191ee119bf": "This link names a pull request g0 cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
-  "a1c2c8fb58478ef7": "This link names a repository T3 Code cannot read.",
-  "f6dd82054d2c8b75": [
+  "2678afa8e5aba0f8": "This link names a repository g0 cannot read.",
+  "5d95324a3a6b4ade": [
     "After you stop, ",
     ["environment"],
-    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. T3 requests zero data retention; your OpenRouter account may allow safety retention."
+    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. g0 requests zero data retention; your OpenRouter account may allow safety retention."
   ],
   "3dddfb8a85fbfab9": [
     "After you stop, ",
@@ -10078,15 +10078,15 @@
   "40c8e225eed10ca7": "Update a scheduled task",
   "0e50139ae52e8574": "Delete a scheduled task",
   "426e688beafeafb5": "Ask for a secret",
-  "65c6ae1b8c479bd9": "Create T3 threads",
-  "0bf893cf81f4d690": "Start a T3 thread",
-  "991645bf3b64de7e": "List T3 threads",
-  "fd3ad10da61be23e": "Read a T3 thread",
-  "a4ec28193a956093": "Send to a T3 thread",
-  "aff5dac41c1f2c66": "Wait for a T3 thread",
+  "862d3331922d915a": "Create g0 threads",
+  "fc7b0ab086b42470": "Start a g0 thread",
+  "86ed805a41387856": "List g0 threads",
+  "2189f039d79994a8": "Read a g0 thread",
+  "710098c4920424ca": "Send to a g0 thread",
+  "75c0661143e4ac70": "Wait for a g0 thread",
   "6c0f36e93d8e8707": "Stop a workflow",
   "ad9eee7524568002": "Update background waits",
-  "19b48fcc52328f1a": "Interrupt a T3 thread",
+  "db079360a260c309": "Interrupt a g0 thread",
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
   "d27ed5407327d529": "Get thread worktree status",
   "fc504215ae399b8d": "Get preview browser status",
@@ -10133,7 +10133,7 @@
   "b8f026420851a65e": "Search thread content",
   "5f92fd5ae0997594": "Read thread transfers",
   "51dba0dc3fafe4af": "Organize a thread",
-  "aabc7679b1936396": "Update T3 thread metadata",
+  "06d00e376493e96f": "Update g0 thread metadata",
   "bfe15d7f26aa7012": "List workspace branches",
   "509b376752a0aaac": "List preview tabs",
   "289a225a6b746ff3": "Close a preview tab",
@@ -10276,7 +10276,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Preview",
   "72204cfcf2944f48": "Mobile control surface for your live coding environments",
-  "4dff75c6cde64b6e": "T3 Code, Threads",
+  "02690d76ed036534": "g0, Threads",
   "fef8fba3d31d6e90": ["Retry uploading ", ["name"]],
   "c487d01b5d9e8bf4": ["Uploading ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Open ", ["name"]],
@@ -12961,7 +12961,7 @@
   ],
   "1f8486f9b5a75976": "Could not save usage access",
   "411d9136c9e0dae3": "Show agent usage?",
-  "b8621dc367f22530": "T3 Code reads these from each agent, system-wide. Pick which agents to allow.",
+  "605230e78377e7c6": "g0 reads these from each agent, system-wide. Pick which agents to allow.",
   "16d1331d666983ae": "You can change this for each agent in web or desktop Settings → Providers.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Allow",
@@ -13113,7 +13113,7 @@
   "7b24d6356be51736": "Start dictation",
   "6cd19936ba9f9f89": "Retry dictation",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
-  "8aa3e3ac3bbc5255": "Update T3 Code to transcribe on an environment.",
+  "b57269017e607802": "Update g0 to transcribe on an environment.",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "5609160185fd6322": [
     "asked",
@@ -13462,9 +13462,9 @@
   "d026e4c5624bd14c": ["Pin ", ["title"]],
   "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
   "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
-  "2c0262f6931c8c4d": ["T3 Code on ", ["host"], " did not receive this device's sign-in"],
+  "e9807d74daac8bc3": ["g0 on ", ["host"], " did not receive this device's sign-in"],
   "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
-  "133b5b6c6db541b9": ["T3 Code on ", ["host"], " rejected this device's sign-in proof"],
+  "47ee2c9b17b96c12": ["g0 on ", ["host"], " rejected this device's sign-in proof"],
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "f121312ffb55e385": [
     "This device's session on ",
@@ -13517,8 +13517,8 @@
     ["host"],
     " that grants the needed permissions."
   ],
-  "a424fe10a4cfed9d": [
-    "T3 Code on ",
+  "20eddc067d36e42a": [
+    "g0 on ",
     ["host"],
     " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
   ],
@@ -13596,7 +13596,7 @@
   "06159fe223ae0433": "Skip code blocks",
   "95be9183d2878d55": "Stop preview",
   "92d17671e6a4dff8": "Play preview",
-  "184c28e16922152d": "This is T3 Code. Your agent’s response is ready to read aloud.",
+  "47f5fd06c7c9aa86": "This is g0. Your agent’s response is ready to read aloud.",
   "8ed56457c94b3078": "Runs on the selected environment, so replies are read without leaving it.",
   "635dac88b4f0e978": ["Cancel ", ["name"], " download"],
   "f3df412f1662e110": [["percent"], "% downloaded"],
@@ -13834,12 +13834,12 @@
   "3191668c53a48a74": "Stop recording video",
   "b3e9819921187846": "Could not open the camera.",
   "ee904ce2d9eb12e8": "This image could not be loaded.",
-  "3b4425712658dc07": "Allow T3 Code to add photos in Settings.",
+  "e3e7da51e9f6bdae": "Allow g0 to add photos in Settings.",
   "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
   "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
   "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
   "3706b4712aa54731": "Connect to this environment before pairing directly.",
-  "19ec7f443ee94399": "Update T3 Code on this environment to pair directly.",
+  "eb3814fb3561cbe0": "Update g0 on this environment to pair directly.",
   "2f27f3ecb9bf8c15": ["The environment could not issue a pairing code: ", ["cause"]],
   "fdf05ae83a79abfe": "This environment is no longer saved.",
   "515cd49a93147b17": "This device could not sign the pairing request.",
@@ -13972,8 +13972,8 @@
   "36f90da0385c22bf": ["Connecting to ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " has not approved this device yet."],
   "9a0dec0467a9d35e": ["Could not connect to ", ["target"], "."],
-  "308d0f4d21435be5": [["target"], " is not online in T3 Code."],
-  "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code.",
+  "a383d451d8d4c10e": [["target"], " is not online in g0."],
+  "4be56859f56be614": "Start g0 there, then reconnect to link without a pairing code.",
   "652e3e4292197762": "Only when a thread needs you",
   "c484a6192b725afd": "Approvals, questions and failures. Finished turns stay quiet.",
   "733b1f24386eec96": "Couldn't update notifications",
@@ -14061,45 +14061,45 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "bf112dabaf33cc0e": [
     [
       "count",
       "plural",
       {
-        "one": ["Searched T3 tools ", ["count"], " time"],
-        "other": ["Searched T3 tools ", ["count"], " times"]
+        "one": ["Searched g0 tools ", ["count"], " time"],
+        "other": ["Searched g0 tools ", ["count"], " times"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "08c39d4fe71bda2b": [
     [
       "count",
       "plural",
       {
-        "one": ["Tried to search T3 tools ", ["count"], " time"],
-        "other": ["Tried to search T3 tools ", ["count"], " times"]
+        "one": ["Tried to search g0 tools ", ["count"], " time"],
+        "other": ["Tried to search g0 tools ", ["count"], " times"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "971bacdde30e3563": [
     [
       "status",
       "select",
       {
-        "completed": "Searched T3 tools",
-        "declined": "Declined to search T3 tools",
-        "failed": "Failed to search T3 tools",
-        "inProgress": "Searching T3 tools",
-        "other": "Searching T3 tools",
-        "stopped": "Stopped searching T3 tools"
+        "completed": "Searched g0 tools",
+        "declined": "Declined to search g0 tools",
+        "failed": "Failed to search g0 tools",
+        "inProgress": "Searching g0 tools",
+        "other": "Searching g0 tools",
+        "stopped": "Stopped searching g0 tools"
       }
     ]
   ],
-  "5743338afcf5b9ca": "Ask an agent in T3 Code to make a widget",
+  "4a5258c67671cf6b": "Ask an agent in g0 to make a widget",
   "16c8e9fab922a117": "This widget was deleted",
   "78ec8705c8d14b46": "Updated {time}",
   "90edb9eecfedfd91": "Home Screen widgets",
-  "ae51556a21bc11d2": "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the T3 Code widget to your Home Screen and pick it.",
+  "c8acc7fd5f8ec0d1": "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the g0 widget to your Home Screen and pick it.",
   "c543325e531ea56f": "The connection dropped before the widgets loaded.",
   "4d7489f5c0d58939": "This environment's server does not support Home Screen widgets yet.",
   "1a6d5148c6afc7b2": "Loading widgets…",
@@ -14183,23 +14183,23 @@
   ],
   "6310de4b0aa9e385": ["Started a chat in ", ["project"], "."],
   "af14d98ea14638ce": ["Started ", ["title"], "."],
-  "96443cf98fb8d972": "T3 Code couldn't do that.",
-  "d1ff4e050cceab22": "That took too long, so T3 Code didn't do it. Try again.",
-  "62fbb03140bb2a52": "T3 Code couldn't read the project's branches. Try again.",
+  "4bedaf65a89a5ef0": "g0 couldn't do that.",
+  "9e56d93dfeb8205f": "That took too long, so g0 didn't do it. Try again.",
+  "5baa149b98cc70d5": "g0 couldn't read the project's branches. Try again.",
   "f4b11cba3f95acdb": "Home Screen widget",
   "3de27c47288a73e8": "Loading widget…",
   "79660b93d914e497": "This widget was deleted.",
   "c9dfe145a351c5d0": "Home Screen widget",
   "2c8c9a369371dbc7": "Home Screen widgets aren't supported in this app.",
   "6759f4c70136add9": "Add to Home Screen",
-  "24efeff49e81ac53": [
-    "Touch and hold an empty spot on your Home Screen, tap Edit, then Add Widget. Search for T3 Code and add Custom Widget. Then touch and hold it, tap Edit Widget, and choose “",
+  "07bcd3724b672223": [
+    "Touch and hold an empty spot on your Home Screen, tap Edit, then Add Widget. Search for g0 and add Custom Widget. Then touch and hold it, tap Edit Widget, and choose “",
     ["title"],
     "”."
   ],
   "4db0f99622091c2c": "This widget couldn't load. Check that its environment is connected.",
-  "443675ffe9650859": [
-    "Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from T3 Code. Then choose “",
+  "2d15f99d5b03fdab": [
+    "Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from g0. Then choose “",
     ["title"],
     "”."
   ],
@@ -14209,5 +14209,6 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "f46db0136723e1da": "g0 is an unofficial fork of T3 Code. It is independent of T3 Tools, Inc."
 }

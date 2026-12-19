@@ -1026,7 +1026,7 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
   }
 }
 
-/// apps/mobile's CompactBrandTitle: the T3 wordmark (15 pt tall), "Code" in 21 pt medium, and the
+/// apps/mobile's CompactBrandTitle: the g0 mark, name and
 /// build's stage badge, wrapped for iOS 26 UINavigationItem.titleView AutoLayout + scroll-edge fade.
 private final class BrandTitleView: UIView {
   private let stack = UIStackView()
@@ -1066,13 +1066,13 @@ private final class BrandTitleView: UIView {
     mark.contentMode = .scaleAspectFit
     mark.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
-      mark.heightAnchor.constraint(equalToConstant: 15),
-      mark.widthAnchor.constraint(equalToConstant: 15 * 94.3941 / 56.96),
+      mark.heightAnchor.constraint(equalToConstant: 21),
+      mark.widthAnchor.constraint(equalToConstant: 21),
     ])
 
     let suffix = UILabel()
     suffix.attributedText = NSAttributedString(
-      string: "Code",
+      string: "g0",
       attributes: [
         .font: UIFont.systemFont(ofSize: 21, weight: .medium),
         .foregroundColor: UIColor.secondaryLabel,

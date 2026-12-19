@@ -1,3 +1,4 @@
+import { isCanvasHubPage } from "./sidebar/mainAppLocation";
 import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
 import { useCanvasCreationEnvironments, useCreateCanvas } from "./canvas/useCreateCanvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -8,6 +9,7 @@ import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-r
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import {
+  scopedProjectKey,
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
@@ -724,6 +726,8 @@ function OpenCommandPaletteDialog(props: {
     }
     return true;
   };
+  const openCanvasProject = (projectRef: ScopedProjectRef) =>
+    navigate({ to: "/canvases", search: { project: scopedProjectKey(projectRef) } });
   const openProjectNewThread = (projectRef: ScopedProjectRef) => {
     const group =
       addProjectDraftId === null
@@ -739,7 +743,8 @@ function OpenCommandPaletteDialog(props: {
     if (!projectOpen.isCurrent()) return;
     if (project !== null && (await moveDraftToAddedProject(project, projectOpen.pathname))) return;
     if (router.latestLocation.pathname === projectOpen.pathname) {
-      await openProjectNewThread(projectRef);
+      if (isCanvasHubPage(projectOpen.pathname)) await openCanvasProject(projectRef);
+      else await openProjectNewThread(projectRef);
     }
   };
   const openAddedProject = async (
@@ -1592,7 +1597,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:open-canvases",
     searchTerms: ["canvas", "canvases", "hub", "boards", "all canvases"],
-    title: gt`All canvas`,
+    title: gt`All canvases`,
     icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/canvases" });
@@ -1672,7 +1677,7 @@ function OpenCommandPaletteDialog(props: {
       value: "action:triage",
       searchTerms: ["triage", "bug", "issue", "report", "broken", "debug", "help", "support"],
       title: gt`Triage an issue`,
-      description: gt`An agent investigates a T3 Code problem and helps file an issue`,
+      description: gt`An agent investigates a g0 problem and helps file an issue`,
       icon: <BugIcon className={ITEM_ICON_CLASS} />,
       run: () => startTriage(triageEnvironmentId),
     });
@@ -2100,7 +2105,7 @@ function OpenCommandPaletteDialog(props: {
       "openclaw",
       "hermes",
     ],
-    title: gt`Use T3 Code in another app (MCP)`,
+    title: gt`Use g0 in another app (MCP)`,
     icon: <PlugIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openUseInAnotherApp(
@@ -2462,6 +2467,11 @@ function OpenCommandPaletteDialog(props: {
         );
       }
       if (await moveDraftToAddedProject(existing, router.latestLocation.pathname)) {
+        closeProjectView();
+        return;
+      }
+      if (isCanvasHubPage(router.latestLocation.pathname)) {
+        await openCanvasProject(scopeProjectRef(existing.environmentId, existing.id));
         closeProjectView();
         return;
       }

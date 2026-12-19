@@ -112,7 +112,7 @@ function project(id: string): Project {
   };
 }
 
-it("switches between thread and canvas navigation and clears the hub project filter", async () => {
+it("opens Add project and clears the canvas library project filter", async () => {
   vi.mocked(useProjects).mockReturnValue([project("example")]);
   await using screen = await render(
     <SidebarProvider>
@@ -120,19 +120,15 @@ it("switches between thread and canvas navigation and clears the hub project fil
     </SidebarProvider>,
     { router: "/canvases" },
   );
-  await expect
-    .element(screen.getByRole("tab", { name: "Canvas" }))
-    .toHaveAttribute("aria-selected", "true");
+  await expect.element(screen.getByRole("tablist")).not.toBeInTheDocument();
+  await expect.element(screen.getByLabelText("Search canvas")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Add project" }));
+  expect(openCommandPalette).toHaveBeenCalledWith({ open: "add-project" });
   await expect.element(screen.getByLabelText("Search threads")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: /example/ }));
   await vi.waitFor(() => expect(screen.router!.state.location.search.project).toBeTruthy());
-  await userEvent.click(screen.getByRole("button", { name: /All canvas/ }));
+  await userEvent.click(screen.getByRole("button", { name: /All canvases/ }));
   await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/canvases"));
-  await userEvent.click(screen.getByRole("tab", { name: "Threads" }));
-  await expect.element(screen.getByLabelText("Search threads")).toBeInTheDocument();
-  await expect.element(screen.getByLabelText("Search canvas")).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("tab", { name: "Canvas" }));
-  await expect.element(screen.getByLabelText("Search canvas")).toBeInTheDocument();
 });
 
 describe("sidebar header new thread", () => {
@@ -168,6 +164,7 @@ describe("sidebar header new thread", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
 
     await userEvent.click(screen.getByRole("button", { name: "New thread", exact: true }), {
@@ -220,6 +217,7 @@ describe("sidebar numbered jumps", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
     const draftRow = screen.getByTestId("sidebar-draft-row");
     await expect.element(draftRow).toBeInTheDocument();
@@ -294,6 +292,7 @@ describe("sidebar render isolation", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
     await expect.element(screen.getByText("Thread 4").first()).toBeInTheDocument();
     const rowRenders = () => vi.mocked(SortableThreadRow).mock.calls.length;
@@ -383,6 +382,7 @@ describe("sidebar render isolation", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,
+      { router: "/threads" },
     );
     await expect.element(screen.getByText("Thread 3").first()).toBeInTheDocument();
 
@@ -642,7 +642,7 @@ describe("sidebar settle sweep", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
-      { router: "/" },
+      { router: "/threads" },
     );
     const rowAt = (index: number) =>
       screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${keys[index]}"]`)!;
@@ -773,6 +773,7 @@ describe("sidebar settled pagination", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
     const shelf = screen.container.querySelector<HTMLElement>(
       '[data-sidebar-row="shelf:settled"]',
@@ -837,6 +838,7 @@ describe("sidebar settled pagination", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
     const shelf = screen.container.querySelector<HTMLElement>(
       '[data-sidebar-row="shelf:settled"]',
@@ -877,6 +879,7 @@ describe("sidebar settled placement", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
     const shelf = () =>
       screen.container.querySelector<HTMLElement>('[data-sidebar-row="shelf:settled"]');
@@ -1223,6 +1226,7 @@ describe("sidebar thread card layout", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,
+      { router: "/threads" },
     );
     const working = screen.getByRole("button", { name: "Working 1" });
     if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
@@ -1389,6 +1393,7 @@ describe("sidebar thread card layout", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,
+      { router: "/threads" },
     );
 
     const workingToggle = screen.getByRole("button", { name: /^Working\s*2$/ });
@@ -1471,6 +1476,7 @@ describe("sidebar thread group collapse", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,
+      { router: "/threads" },
     );
 
     const heading = (section: string) =>
@@ -1501,6 +1507,7 @@ describe("sidebar thread hover card", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </SidebarProvider>
       </SharedTooltipProvider>,
+      { router: "/threads" },
     );
 
     await userEvent.hover(screen.getByText("Thread 0").first());
@@ -1547,6 +1554,7 @@ describe("sidebar thread project name", () => {
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
+      { router: "/threads" },
     );
 
     await expect.element(screen.getByText("Thread 0").first()).toBeVisible();

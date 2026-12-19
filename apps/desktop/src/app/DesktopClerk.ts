@@ -1,3 +1,4 @@
+import { DesktopAppStageLabelSchema } from "@t3tools/contracts";
 import { createClerkBridge } from "@clerk/electron";
 import * as NodeURL from "node:url";
 import { storage } from "@clerk/electron/storage";
@@ -99,7 +100,7 @@ export const desktopClerkFrontendApiHostname = resolveDesktopClerkFrontendApiHos
 
 const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
   Schema.Struct({
-    stageLabel: Schema.Literals(["Dev", "Beta", "Nightly"]),
+    stageLabel: DesktopAppStageLabelSchema,
     execPath: Schema.String,
   }),
 );

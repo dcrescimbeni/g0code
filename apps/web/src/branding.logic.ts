@@ -21,7 +21,10 @@ export function resolveHostedAppChannelLabel(channel: string | null | undefined)
 export function resolveWebAppStageLabel(input: {
   readonly hostedAppChannel: string | null | undefined;
   readonly development: boolean;
+  readonly version?: string;
 }): string {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- release channel name, part of the product name
+  if (!input.development && input.version?.includes("-alpha")) return "Alpha";
   return (
     // oxlint-disable-next-line t3code/no-untranslated-copy -- release channel name, part of the product name
     resolveHostedAppChannelLabel(input.hostedAppChannel) ?? (input.development ? "Dev" : "Beta")

@@ -187,7 +187,7 @@ interface FilePreviewPanelProps {
   attachment?: ChatFileAttachment;
   onAttachFile?: AttachPreviewFile | undefined;
   threadRef: ScopedThreadRef;
-  composerDraftTarget: ScopedThreadRef | DraftId;
+  composerDraftTarget?: ScopedThreadRef | DraftId | undefined;
   keybindings: ResolvedKeybindingsConfig;
   availableEditors: ReadonlyArray<EditorId>;
   openInShortcutEnabled: boolean;
@@ -975,7 +975,7 @@ interface EditableFileSurfaceProps {
   projectId?: ProjectId | undefined;
   cwd: string;
   relativePath: string;
-  composerDraftTarget: ScopedThreadRef | DraftId;
+  composerDraftTarget?: ScopedThreadRef | DraftId | undefined;
   contents: string;
   resolvedTheme: "light" | "dark";
   revealRequestId: number;
@@ -1010,9 +1010,10 @@ function EditableFileSurface({
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
   const promptCommentIds = new Set(
-    useComposerDraftStore(
-      (store) =>
-        store.getComposerDraft(composerDraftTarget)?.reviewComments ?? EMPTY_REVIEW_COMMENTS,
+    useComposerDraftStore((store) =>
+      composerDraftTarget === undefined
+        ? EMPTY_REVIEW_COMMENTS
+        : (store.getComposerDraft(composerDraftTarget)?.reviewComments ?? EMPTY_REVIEW_COMMENTS),
     ).map((comment) => comment.id),
   );
   const [lineAnnotations, setLineAnnotations] = useState<FileCommentLineAnnotation[]>([]);
@@ -1088,7 +1089,7 @@ function EditableFileSurface({
     setEditedContents(file.contents);
     setProjectFileQueryData(environmentId, cwd, relativePath, file.contents);
     changeFileSaveSession(saveTarget, file.contents);
-    if (!nextLineAnnotations) return;
+    if (composerDraftTarget === undefined || !nextLineAnnotations) return;
     const remapped = remapFileCommentAnnotations(nextLineAnnotations);
     // The editor hands back the array it was given until an edit moves an annotation.
     setLineAnnotations((current) => (current === nextLineAnnotations ? current : remapped));
@@ -1111,6 +1112,7 @@ function EditableFileSurface({
   };
 
   const removeAnnotationEntry = (entryId: string) => {
+    if (composerDraftTarget === undefined) return;
     setSelectedRange(null);
     removeReviewComment(composerDraftTarget, entryId);
     setLineAnnotations((current) => {
@@ -1125,6 +1127,7 @@ function EditableFileSurface({
     editorRef.current?.getText() ?? editedContents ?? externalFile.contents;
 
   const submitAnnotationEntry = (entryId: string, text: string) => {
+    if (composerDraftTarget === undefined) return;
     setSelectedRange(null);
     const entry = lineAnnotations
       .flatMap((annotation) => annotation.metadata.entries)
@@ -1157,6 +1160,7 @@ function EditableFileSurface({
   };
 
   const quoteAnnotationEntry = (entryId: string, text: string) => {
+    if (composerDraftTarget === undefined) return;
     if (text.trim().length > 0) {
       submitAnnotationEntry(entryId, text);
       return;
@@ -1227,13 +1231,14 @@ function EditableFileSurface({
       );
     });
   };
+  const canComment = composerDraftTarget !== undefined;
   const hasOpenCommentForm = lineAnnotations.some((annotation) =>
     annotation.metadata.entries.some((entry) => entry.kind === "draft"),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- installs selection dismissal listeners on the editor surface DOM node
   useEffect(() => {
     const root = surfaceRef.current;
-    if (!root) return;
+    if (!canComment || !root) return;
     return installFileEditorDismissal({
       root,
       editor: { setSelections: (selections) => editorRef.current?.setSelections(selections) },
@@ -1251,7 +1256,7 @@ function EditableFileSurface({
         }
       },
     });
-  }, [hasOpenCommentForm, setSelectedRange]);
+  }, [canComment, hasOpenCommentForm, setSelectedRange]);
   const resolveEditorSelection = (): ResolvedFileSelection | null => {
     const editor = editorRef.current;
     if (!editor || !scrollContainer) return null;
@@ -1273,6 +1278,7 @@ function EditableFileSurface({
     return placement ? { range, placement } : null;
   };
   const quoteSelectedRange = ({ startLine, endLine }: FileLineSelectionRange) => {
+    if (composerDraftTarget === undefined) return;
     addReviewComment(
       composerDraftTarget,
       buildFileReviewComment({
@@ -1333,11 +1339,13 @@ function EditableFileSurface({
             onEditChange={handleEditChange}
             options={{
               disableFileHeader: true,
-              enableGutterUtility: !hasOpenCommentForm,
-              enableLineSelection: !hasOpenCommentForm,
-              onGutterUtilityClick: setSelectedRange,
-              onLineSelectionChange: setSelectedRange,
-              onLineSelectionEnd: handleLineSelectionEnd,
+              enableGutterUtility: canComment && !hasOpenCommentForm,
+              enableLineSelection: canComment && !hasOpenCommentForm,
+              ...(canComment && {
+                onGutterUtilityClick: setSelectedRange,
+                onLineSelectionChange: setSelectedRange,
+                onLineSelectionEnd: handleLineSelectionEnd,
+              }),
               overflow: wordWrap ? "wrap" : "scroll",
               theme: diffThemeName,
               preferredHighlighter: PREFERRED_HIGHLIGHTER,
@@ -1393,16 +1401,18 @@ function EditableFileSurface({
             className="min-h-full"
           />
         </Virtualizer>
-        <FileSelectionToolbar
-          container={scrollContainer}
-          disabled={hasOpenCommentForm}
-          resetKey={`${externalFile.cacheKey}:${selectionDismissRevision}`}
-          watchKeyboard
-          toolbarElementRef={toolbarElementRef}
-          resolveSelection={resolveEditorSelection}
-          onQuote={quoteSelectedRange}
-          onComment={commentSelectedRange}
-        />
+        {canComment && (
+          <FileSelectionToolbar
+            container={scrollContainer}
+            disabled={hasOpenCommentForm}
+            resetKey={`${externalFile.cacheKey}:${selectionDismissRevision}`}
+            watchKeyboard
+            toolbarElementRef={toolbarElementRef}
+            resolveSelection={resolveEditorSelection}
+            onQuote={quoteSelectedRange}
+            onComment={commentSelectedRange}
+          />
+        )}
       </div>
     </EditProvider>
   );
@@ -1525,14 +1535,16 @@ function FilePreviewPanelContent({
   workspaceMutationId,
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
-    if (!readOnly && pending) useRightPanelStore.getState().keepFile(threadRef, path);
+    if (composerDraftTarget !== undefined && !readOnly && pending)
+      useRightPanelStore.getState().keepFile(threadRef, path);
     onPendingChange(path, pending);
   });
   const relativePath =
     attachment === undefined ? resolveFilePreviewPath(requestedPath, cwd) : requestedPath;
-  const draft = typeof composerDraftTarget === "string";
+  const draft = composerDraftTarget === undefined || typeof composerDraftTarget === "string";
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const quoteReadOnlySelection = (filePath: string, selection: ReadOnlySourceQuoteSelection) => {
+    if (composerDraftTarget === undefined) return;
     addReviewComment(
       composerDraftTarget,
       buildFileReviewComment({
@@ -2158,10 +2170,11 @@ function FilePreviewPanelContent({
               revealLine={revealLine}
               revealRequestId={revealRequestId}
               wordWrap={wordWrap}
-              {...(!readOnly && {
-                onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
-                  quoteReadOnlySelection(relativePath, selection),
-              })}
+              {...(!readOnly &&
+                composerDraftTarget !== undefined && {
+                  onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                    quoteReadOnlySelection(relativePath, selection),
+                })}
             />
           ) : relativePath &&
             absolutePath &&
@@ -2262,10 +2275,11 @@ function FilePreviewPanelContent({
                 text={file.data.contents}
                 onPostRender={fileLineReveal("codeView")}
                 wordWrap={wordWrap}
-                {...(!readOnly && {
-                  onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
-                    quoteReadOnlySelection(relativePath, selection),
-                })}
+                {...(!readOnly &&
+                  composerDraftTarget !== undefined && {
+                    onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) =>
+                      quoteReadOnlySelection(relativePath, selection),
+                  })}
               />
             ) : (
               <DiffWorkerPoolProvider>

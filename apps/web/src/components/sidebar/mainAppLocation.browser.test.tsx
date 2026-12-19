@@ -4,6 +4,7 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import {
+  isCanvasSidebarActive,
   startMainAppLocationTracking,
   useCloseAppModal,
   useNavigateToMainApp,
@@ -40,6 +41,24 @@ async function settled(router: AnyRouter, navigation: Promise<void>) {
 }
 
 describe("main app return location", () => {
+  it("keeps the library sidebar through utilities and opens Threads on its first visit", async () => {
+    await using screen = await render(<ReturnControls />, { router: "/" });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    expect(isCanvasSidebarActive("/")).toBe(true);
+    await settled(router, router.navigate({ href: "/canvases" }));
+    await settled(router, router.navigate({ href: "/issues" }));
+    await settled(router, router.navigate({ href: "/usage" }));
+    expect(isCanvasSidebarActive("/usage")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe("/issues"));
+    await userEvent.click(screen.getByRole("button", { name: "Back to app" }));
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe("/canvases"));
+    await userEvent.click(screen.getByRole("button", { name: "Threads" }));
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe("/threads"));
+    expect(isCanvasSidebarActive("/threads")).toBe(false);
+  });
+
   it("returns utilities to the filtered canvas hub and Threads to the previous thread", async () => {
     await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
     const router = screen.router!;

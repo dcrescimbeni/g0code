@@ -414,7 +414,7 @@ function EventRouter({
         );
       useUiStateStore.getState().setProjectExpanded(bootstrapProjectKey, true);
 
-      if (readPathname() !== "/") {
+      if (readPathname() !== "/threads") {
         return;
       }
       if (skipInitialBootstrapNavigationRef.current) {

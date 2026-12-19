@@ -5,7 +5,6 @@ import {
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 import { extractInlineCodeSpans, inlineCodeFilePathCandidate } from "@t3tools/shared/markdownLinks";
-import { DraftId } from "~/composerDraftStore";
 import {
   clearActiveProjectTargetOverride,
   setActiveProjectTargetOverride,
@@ -354,7 +353,7 @@ export function CanvasPage({
           <WorkspacePageHeader electron={isElectron}>
             <Button size="sm" variant="ghost-muted" render={<Link to="/canvases" />}>
               <LayoutGridIcon />
-              <T>All canvas</T>
+              <T>All canvases</T>
             </Button>
           </WorkspacePageHeader>
           <div className="m-auto px-4 text-sm text-muted-foreground" role="status">
@@ -995,6 +994,8 @@ function CanvasSurface({
         fileNodeId?: CanvasNodeId;
       }
   >();
+  const filePanelRef = useRef<HTMLDivElement>(null);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [popup, setPopup] = useState<WorkspaceFile>();
   const lastWorkspaceFilePathRef = useRef<string | null>(null);
   const popupOpen = popup !== undefined;
@@ -1104,13 +1105,6 @@ function CanvasSurface({
     store.setCanvasNodeSeenAt(nodeKey(id), rewindSeenTimestamp(at));
     store.setCanvasBoardSeenAt(boardKey, rewindSeenTimestamp(boardAt));
   });
-  const markAllRead = () => {
-    const store = useUiStateStore.getState();
-    store.markCanvasNodesSeen(
-      Array.from(unreadNodeIds, (id) => [nodeKey(id), nodesById.get(id)!.runCompletedAt!] as const),
-    );
-    if (completedAt) store.markCanvasBoardSeen(boardKey, completedAt);
-  };
   const activateCard = useStableCallback((id: CanvasNodeId) => {
     markCardRead(id);
     const card = nodesById.get(id);
@@ -1973,6 +1967,7 @@ function CanvasSurface({
     if (!owner || !view) return;
     if (popupOpen) return;
     const keyDown = (event: KeyboardEvent) => {
+      if (filePanelRef.current && event.composedPath().includes(filePanelRef.current)) return;
       altHeld.current = event.altKey;
       if (event.altKey) setGuides(null);
       if (event.key === "Escape") endDrag();
@@ -2037,6 +2032,7 @@ function CanvasSurface({
     const owner = surface.current?.ownerDocument;
     if (!owner) return;
     const paste = (event: ClipboardEvent) => {
+      if (filePanelRef.current && event.composedPath().includes(filePanelRef.current)) return;
       if (!canEdit || event.defaultPrevented || !event.clipboardData) return;
       const target = event.target;
       if (
@@ -2320,21 +2316,11 @@ function CanvasSurface({
     });
   });
 
-  const createThreadFromSidebar = useStableCallback(() => {
-    if (!canEdit) return;
-    if (sidebar.isMobile) setMobileSidebarOpen(false);
-    const boxes = occupied();
-    const start = boxes.length
-      ? {
-          x: Math.max(...boxes.map((box) => box.x + box.width)) + 96,
-          y: Math.min(...boxes.map((box) => box.y)),
-        }
-      : centeredCardPosition(viewportCenter(), boxes);
-    const position = placeCanvasCard(start, boxes, DEFAULT_PROMPT_HEIGHT);
-    void addPrompt(position);
-  });
-
   const file = popup ?? (panel?.kind === "workspaceFile" ? panel : undefined);
+  const filePending = pendingPath !== null && pendingPath === file?.path;
+  const pendingDot = filePending && (
+    <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" aria-hidden="true" />
+  );
   const viewerDefaultExplorerOpen =
     !popup && panel?.kind === "workspaceFile" ? (panel.explorerOpen ?? false) : false;
   const viewer = file && project?.workspaceRoot && (
@@ -2346,21 +2332,21 @@ function CanvasSurface({
       projectId={board.projectId}
       relativePath={file.path}
       threadRef={panelRef}
-      composerDraftTarget={DraftId.make(board.id)}
       keybindings={keybindings}
       availableEditors={serverConfig?.availableEditors ?? []}
       openInShortcutEnabled={false}
       revealLine={file.line ?? null}
       revealEndLine={file.endLine ?? null}
       revealRequestId={file.revealRequestId}
-      readOnly
       defaultExplorerOpen={viewerDefaultExplorerOpen}
       onOpenFile={(path) => openWorkspaceFile({ path })}
       onNavigateFolder={(path, trail) => openWorkspaceFile({ path }, { folderTrail: trail })}
       folderTrail={file.folderTrail}
       onOpenMarkdownFile={(target) => openWorkspaceFile(target)}
-      onPendingChange={() => {}}
-      selectedFilePending={false}
+      onPendingChange={(path, pending) => {
+        setPendingPath((current) => (pending ? path : current === path ? null : current));
+      }}
+      selectedFilePending={filePending}
       workspaceMutationId={null}
     />
   );
@@ -2739,7 +2725,6 @@ function CanvasSurface({
             onUnsettleThread={unsettleThread}
             unreadNodeIds={unreadNodeIds}
             unreadFailedNodeIds={unreadFailedNodeIds}
-            onMarkAllRead={markAllRead}
             attentionByNodeId={attentionByNodeId}
             runningNodes={runningNodes}
             onTogglePin={togglePin}
@@ -2763,7 +2748,6 @@ function CanvasSurface({
               });
             }}
             onRemove={actions.remove}
-            onCreateThread={createThreadFromSidebar}
             onHoverThread={setHoveredThreadId}
             onSelectThread={focusThread}
             onFocusCard={focusCard}
@@ -2955,6 +2939,7 @@ function CanvasSurface({
                       : (project?.title ?? gt`Files`)}
                   </span>
                 </DialogTitle>
+                {pendingDot}
                 {popup.line != null && (
                   <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                     {"L" + popup.line}
@@ -2987,6 +2972,7 @@ function CanvasSurface({
               {panel.kind === "workspaceFile" ? (
                 <>
                   <span className="text-xs font-medium">{gt`File`}</span>
+                  {pendingDot}
                   {panel.path !== null && (
                     <Button
                       size="xs"
@@ -3048,7 +3034,16 @@ function CanvasSurface({
                 </Button>
               </div>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div
+              ref={filesPanelOpen ? filePanelRef : undefined}
+              className="flex min-h-0 flex-1 flex-col"
+              onKeyDown={(event) => {
+                // React Flow listens natively on document and acts on modified Backspace/Delete even inside inputs.
+                if (filesPanelOpen && DELETE_KEYS.includes(event.key)) {
+                  event.nativeEvent.stopPropagation();
+                }
+              }}
+            >
               <Suspense>
                 {panel.kind === "workspaceFile" ? (
                   viewer

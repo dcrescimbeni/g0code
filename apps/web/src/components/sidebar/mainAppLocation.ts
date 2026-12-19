@@ -37,7 +37,7 @@ export function isShellLessPage(pathname: string) {
 
 const isImporterPage = (pathname: string) => /^\/welcome\/?$/.test(pathname);
 
-let lastThreadsHref = "/";
+let lastThreadsHref = "/threads";
 let mainAppHref: string | null = null;
 interface AppModalReturnLocation {
   readonly href: string;
@@ -77,7 +77,9 @@ function dismissAppModalEntries(keys: readonly string[]) {
 
 /** Remembers where Settings, Usage, and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
-  lastThreadsHref = "/";
+  lastThreadsHref = "/threads";
+  mainAppHref = null;
+  appModalEntryKeys = [];
   initialHistoryIndex = router.state.location.state.__TSR_index;
   appModalReturnLocations = [];
   const record = () => {
@@ -129,7 +131,7 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
       mainAppHref = href;
       if (
         !isImporterPage(pathname) &&
-        !/^\/canvases\/?$/.test(pathname) &&
+        !isCanvasHubPage(pathname) &&
         !pathname.startsWith("/canvas/")
       )
         lastThreadsHref = href;
@@ -156,20 +158,16 @@ export function getAppModalReturnThreadTarget() {
 }
 
 export function isCanvasHubPage(pathname: string) {
-  return /^\/canvases\/?$/.test(pathname);
+  return pathname === "/" || /^\/canvases\/?$/.test(pathname);
 }
 
-/** Whether the unified sidebar should keep the Canvas tab active for this pathname. */
 export function isCanvasSidebarActive(pathname: string) {
-  if (isCanvasHubPage(pathname)) return true;
-  if (isAppModalPage(pathname)) {
-    const returnHref = appModalReturnLocations.at(-1)?.href;
-    return returnHref ? isCanvasHubPage(returnHref.split(/[?#]/)[0] ?? "") : false;
-  }
-  if (isSidebarUtilityPage(pathname)) {
-    return mainAppHref ? isCanvasHubPage(mainAppHref.split(/[?#]/)[0] ?? "") : false;
-  }
-  return false;
+  const page = isAppModalPage(pathname)
+    ? (appModalReturnLocations.at(-1)?.href.split(/[?#]/)[0] ?? "/")
+    : pathname;
+  return isCanvasHubPage(
+    isSidebarUtilityPage(page) ? (mainAppHref?.split(/[?#]/)[0] ?? "/") : page,
+  );
 }
 
 export function useNavigateToThreads() {

@@ -45,10 +45,10 @@ export function AboutScreen() {
         footer={
           isAndroid
             ? m(
-                msg`${{ product: "T3 Code" }} for Android, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
+                msg`${{ product: "g0" }} for Android, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
               )
             : m(
-                msg`${{ product: "T3 Code" }} for iOS, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
+                msg`${{ product: "g0" }} for iOS, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
               )
         }
       >
@@ -94,6 +94,9 @@ export function AboutScreen() {
           onPress={() => navigation.push("Legal", undefined)}
         />
       </GroupedSection>
+      <Note>
+        {m(msg("g0 is an unofficial fork of T3 Code. It is independent of T3 Tools, Inc."))}
+      </Note>
       {presentations.size === 0 ? null : (
         <GroupedSection title={m(msg("Environments"))}>
           {[...presentations.entries()].map(([environmentId, presentation]) => (
@@ -104,7 +107,7 @@ export function AboutScreen() {
               detail={
                 presentation.serverConfig === null
                   ? m(msg("Not connected"))
-                  : `T3 Code ${presentation.serverConfig.environment.serverVersion}`
+                  : `g0 ${presentation.serverConfig.environment.serverVersion}`
               }
             />
           ))}

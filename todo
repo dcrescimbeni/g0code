@@ -4,27 +4,41 @@
 
 ## to do
 
-[ ] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
-
-[ ] re-think how zettels work... idk if it's intuitive right now
-
 [ ] would be nice if we could have cards from the actual code, so I can pull them as refrences and check the code, and write alongside it... thoughts?
 
-[ ] the canvas UI should be navigable and parseable by agents... controlled by a prompt card? or agent sidebar?
+---
 
-[ ] When citing parts or dragging a block, I usually lose the context. There's a pill that shows what text was dragged, but after an answer, it's lost. The same happens with the comments: I lose the reference to what the comment is pointing to, and I need that. I need to know which text block I pulled from, or at least I need to know the text. For comments, I need to know which text it was commented on, and also the actual comment I made, because right now it just says "address current comments" or something like that. 
+## launch
 
-[ ] delete brief
+[ ] updated piano video
 
-[ ] implement scratch pad
+[ ] feature video
 
-[ ] rename the project
+[ ] website
 
-[ ] hide the threads
+[x] rebrand and isolation
+
+[x] README
+
+[~] executable (DMG built locally; still needs GitHub Release upload)
 
 ---
 
 ## done
+
+[x] multi-card responses from a single prompt: e.g. asking "let's investigate three different approaches for this" and having it know to create three cards underneath with their respective responses.
+
+[x] remove zettels
+
+[x] the canvas UI should be navigable and parseable by agents... controlled by a prompt card? or agent sidebar?
+
+[x] When citing parts or dragging a block, I usually lose the context. There's a pill that shows what text was dragged, but after an answer, it's lost. The same happens with the comments: I lose the reference to what the comment is pointing to, and I need that. I need to know which text block I pulled from, or at least I need to know the text. For comments, I need to know which text it was commented on, and also the actual comment I made, because right now it just says "address current comments" or something like that.
+
+[x] delete brief
+
+[x] rename the project
+
+[x] hide the threads
 
 [x] add a button so it's simpler to continue the next prompt underneath, like the default version, so after an answer, the answer card should show a button underneath that'll, by default, make a new prompt with the whole card.
 

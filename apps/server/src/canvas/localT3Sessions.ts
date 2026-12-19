@@ -1,6 +1,5 @@
-/* oxlint-disable effecttsgo/node-builtin-import -- node:sqlite reads the default ~/.t3/userdata database read-only. */
+/* oxlint-disable effecttsgo/node-builtin-import -- node:sqlite opens an explicitly configured database read-only. */
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
@@ -46,10 +45,8 @@ export function setLocalT3SessionsDbPathOverride(dbPath: string | undefined) {
 }
 
 function resolveExternalDbPath(currentDbPath: string): string | undefined {
-  const configured = testDbPathOverride ?? process.env.T3CODE_LOCAL_SESSIONS_DB_PATH;
-  if (configured !== undefined && configured.trim() === "") return undefined;
-  const candidate =
-    configured?.trim() || NodePath.join(NodeOS.homedir(), ".t3", "userdata", "statev2.sqlite");
+  const candidate = (testDbPathOverride ?? process.env.G0_LOCAL_SESSIONS_DB_PATH)?.trim();
+  if (!candidate) return undefined;
   if (!NodeFS.existsSync(candidate)) return undefined;
   if (canonicalPath(candidate) === canonicalPath(currentDbPath)) return undefined;
   return candidate;

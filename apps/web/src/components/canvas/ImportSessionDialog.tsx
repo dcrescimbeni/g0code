@@ -124,7 +124,7 @@ export function ImportSessionDialog({
                         <span className="flex w-full items-center gap-2 text-xs text-muted-foreground">
                           <Badge variant="secondary">
                             {source.kind === "thread"
-                              ? gt`T3 thread`
+                              ? gt`g0 thread`
                               : source.kind === "localT3Thread"
                                 ? gt`Local T3`
                                 : gt`External`}

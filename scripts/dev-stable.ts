@@ -14,8 +14,8 @@ import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess } from "effect/process";
 
 const DEV_STABLE_MODES = ["web", "desktop"] as const;
-const DEFAULT_STABLE_PORT = 4773;
-const DEFAULT_STABLE_BASE_DIR = "~/.t3/stable";
+const DEFAULT_STABLE_PORT = 4873;
+const DEFAULT_STABLE_BASE_DIR = "~/.g0/stable";
 type DevStableMode = (typeof DEV_STABLE_MODES)[number];
 type DevStableStep = "build-web" | "build-desktop" | "run-server" | "run-desktop";
 
@@ -80,10 +80,10 @@ const stripAmbientServerEnv = (baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
   delete env.VITE_DEV_SERVER_URL;
   delete env.VITE_HTTP_URL;
   delete env.VITE_WS_URL;
-  delete env.T3CODE_PORT;
+  delete env.G0_PORT;
   delete env.T3CODE_HOST;
   delete env.T3CODE_LAN;
-  delete env.T3CODE_HOME;
+  delete env.G0_HOME;
   delete env.T3CODE_DESKTOP_WS_URL;
   return env;
 };
@@ -111,11 +111,11 @@ const createStableDesktopEnv = Effect.fn("dev-stable.createStableDesktopEnv")(fu
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.T3CODE_DESKTOP_DEV;
   env.T3CODE_DISABLE_AUTO_UPDATE = baseEnv.T3CODE_DISABLE_AUTO_UPDATE ?? "true";
-  env.T3CODE_PORT = String(resolved.port);
-  env.T3CODE_HOME = resolved.baseDir;
-  // Isolate Electron's single-instance profile lock alongside T3CODE_HOME so this instance
-  // runs concurrently with both the installed Desktop app (t3code-v2) and `dev:desktop` (t3code-dev).
-  env.T3CODE_DESKTOP_USER_DATA_DIR = path.join(resolved.baseDir, "electron-user-data");
+  env.G0_PORT = String(resolved.port);
+  env.G0_HOME = resolved.baseDir;
+  // Isolate Electron's single-instance profile lock alongside G0_HOME so this instance
+  // runs concurrently with both the installed desktop app (g0) and `dev:desktop` (g0-dev).
+  env.G0_DESKTOP_USER_DATA_DIR = path.join(resolved.baseDir, "electron-user-data");
   return env;
 });
 
@@ -286,7 +286,7 @@ const devStableCli = Command.make("dev-stable", {
   ),
   baseDir: Flag.String("base-dir").pipe(
     Flag.withAlias("home-dir"),
-    Flag.withDescription("Explicit T3 Code data directory (maps to T3CODE_HOME in desktop mode)."),
+    Flag.withDescription("Explicit g0 data directory (maps to G0_HOME in desktop mode)."),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
   ),
