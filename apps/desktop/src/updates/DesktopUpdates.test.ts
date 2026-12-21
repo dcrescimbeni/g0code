@@ -3,6 +3,8 @@ import { DESKTOP_UPDATE_RESTART_MARKER_FILE, DesktopUpdateStateSchema } from "@t
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -100,6 +102,69 @@ describe("DesktopUpdates", () => {
       }),
     ).pipe(Effect.provide(harness.layer));
   });
+
+  it.effect(
+    "checks GitHub Releases for unsigned macOS builds without allowing download or install",
+    () => {
+      let requestedUrl = "";
+      let xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <updated>2026-12-20T12:00:00Z</updated>
+            <link rel="alternate" type="text/html" href="https://github.com/dcrescimbeni/t3code/releases/tag/v0.1.1-alpha"/>
+            <title>g0 0.1.1-alpha</title>
+            <content type="html">&lt;ul&gt;&lt;li&gt;fix: canvas zoom&lt;/li&gt;&lt;/ul&gt;</content>
+          </entry>
+          <entry>
+            <updated>2026-12-19T12:00:00Z</updated>
+            <link rel="alternate" type="text/html" href="https://github.com/dcrescimbeni/t3code/releases/tag/v0.2.0-preview.20261219.1"/>
+            <title>v0.2.0-preview.20261219.1</title>
+          </entry>
+        </feed>`;
+      const harness = makeHarness({
+        platform: "darwin",
+        appVersion: "0.1.0-alpha",
+        env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+        httpClient: HttpClient.make((request) => {
+          requestedUrl = request.url;
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(xml, {
+                status: 200,
+                headers: { "content-type": "application/atom+xml" },
+              }),
+            ),
+          );
+        }),
+      });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          const desktop = yield* DesktopState.DesktopState;
+          yield* updates.configure;
+          assert.isFalse(yield* Ref.get(desktop.canInstallUpdates));
+          assert.equal((yield* updates.getState).status, "idle");
+
+          const result = yield* updates.check("menu");
+          assert.isTrue(result.checked);
+          assert.equal(requestedUrl, "https://github.com/dcrescimbeni/t3code/releases.atom");
+          assert.equal(result.state.status, "manual");
+          assert.equal(result.state.availableVersion, "0.1.1-alpha");
+          assert.isFalse(result.state.enabled);
+          assert.equal(harness.checkCount(), 0);
+          assert.isFalse((yield* updates.download).accepted);
+          assert.isFalse((yield* updates.install).accepted);
+
+          xml = `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>`;
+          const latest = yield* updates.check("menu");
+          assert.isTrue(latest.checked);
+          assert.equal(latest.state.status, "up-to-date");
+          assert.isNull(latest.state.availableVersion);
+        }),
+      ).pipe(Effect.provide(harness.layer));
+    },
+  );
 
   it.effect("re-checks an offered update without announcing it again", () => {
     const harness = makeHarness();

@@ -17,7 +17,7 @@ The alpha is for Apple Silicon Macs. It has no Apple Developer ID signature or n
 3. Open **g0 Code Canvas** from Applications. If macOS can’t verify the developer, follow [Apple’s instructions](https://support.apple.com/en-us/102445) only if you trust the download. If startup pauses after replacing an earlier build, check for a macOS Keychain prompt.
 4. Open a project folder and choose a coding agent you already use, such as Codex or Claude Code.
 
-g0 starts with an empty project list and leaves T3 Code’s data alone. Both apps can edit the same files if you open the same checkout. Automatic updates and product analytics are off by default. Download a new DMG when you want to update.
+g0 starts with an empty project list and leaves T3 Code’s data alone. Both apps can edit the same files if you open the same checkout. Product analytics are off by default. Packaged builds check GitHub Releases and notify you when a new DMG is available to download.
 
 ## Run from source
 

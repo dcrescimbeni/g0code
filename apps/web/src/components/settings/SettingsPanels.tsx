@@ -51,8 +51,8 @@ import {
   canCheckForUpdate,
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateDisabledReason,
+  getManualUpdateGuidance,
   isDesktopUpdateButtonDisabled,
-  manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
 } from "../../components/desktopUpdate.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
@@ -310,7 +310,7 @@ function AboutVersionSection() {
     updateState?.status === "manual" && updateState.availableVersion && !updatesDenial ? (
       <>
         {gt`Update ${{ version: updateState.availableVersion }} available`}.{" "}
-        {messages(manualUpdateGuidance)}{" "}
+        {getManualUpdateGuidance(navigator.platform, messages)}{" "}
         <Button
           size="xs"
           variant="link"
@@ -320,7 +320,7 @@ function AboutVersionSection() {
         </Button>
       </>
     ) : updateState?.enabled === false && disabledReason === null ? (
-      messages(manualUpdateGuidance)
+      getManualUpdateGuidance(navigator.platform, messages)
     ) : action === "download" || action === "install" ? (
       gt`Update available.`
     ) : (

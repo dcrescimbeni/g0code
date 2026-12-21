@@ -4,15 +4,16 @@ import type {
   DesktopUpdateActionResult,
   DesktopUpdateState,
 } from "@t3tools/contracts";
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { DESKTOP_RELEASE_REPOSITORY, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
+import { isMacPlatform, isWindowsPlatform } from "../lib/utils";
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
-const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "pingdotgg/t3code";
+const DEFAULT_DESKTOP_RELEASE_REPOSITORY = DESKTOP_RELEASE_REPOSITORY;
 const GITHUB_REPOSITORY_SEGMENT = /^[A-Za-z0-9._-]+$/u;
 
 function isValidRepositorySegment(value: string | undefined): value is string {
@@ -111,9 +112,24 @@ export function getArm64IntelBuildWarningDescription(
   );
 }
 
-export const manualUpdateGuidance = msg(
-  "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
-);
+export function getManualUpdateGuidance(
+  platform: string = typeof navigator === "undefined" ? "" : navigator.platform,
+  resolve: MessageResolver = mSource,
+): string {
+  if (isMacPlatform(platform)) {
+    return resolve(
+      msg("Download the latest DMG and drag g0 Code Canvas into Applications to update."),
+    );
+  }
+  if (isWindowsPlatform(platform)) {
+    return resolve(msg("Download the latest installer from GitHub Releases to update g0."));
+  }
+  return resolve(
+    msg(
+      "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+    ),
+  );
+}
 
 export function getDesktopUpdateButtonTooltip(
   state: DesktopUpdateState,
@@ -179,7 +195,7 @@ export function getDesktopUpdateButtonTooltip(
     }
     return state.message ?? resolve(msg("Update failed"));
   }
-  if (state.status === "manual") return resolve(msg("Manual update required"));
+  if (state.status === "manual") return resolve(msg("Update available"));
   const disabledReason = getDesktopUpdateDisabledReason(state, undefined, resolve);
   if (disabledReason) {
     return disabledReason;

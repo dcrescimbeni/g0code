@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -44,6 +45,7 @@ import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
+import { fetchGitHubReleasesFeed, findNewerGitHubRelease } from "./githubReleasesFeed.ts";
 import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
@@ -415,6 +417,7 @@ export const make = Effect.gen(function* () {
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
+  const httpClient = yield* HttpClient.HttpClient;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const policy = yield* DesktopUpdatePolicy.DesktopUpdatePolicy;
   // Any user can set the mock flag, so it never replaces an administrator's update source.
@@ -491,14 +494,18 @@ export const make = Effect.gen(function* () {
           )
       : false;
 
-  const officialFeed = Option.exists(
+  const upstreamT3Feed = Option.exists(
     appUpdateYmlConfig,
     (feed) => feed.provider === "github" && feed.owner === "pingdotgg" && feed.repo === "t3code",
   );
+  const hasConfiguredUpdaterFeed =
+    (Option.isSome(appUpdateYmlConfig) && !upstreamT3Feed) ||
+    mockUpdates ||
+    policy.feedUrl !== undefined;
   // AUR also unpacks AppImages. Leave system-owned copies to their package manager.
   const userId = yield* HostProcess.UserId;
-  const manualInstall =
-    (mockUpdates || officialFeed) &&
+  const extractedAppImageManualInstall =
+    (mockUpdates || upstreamT3Feed) &&
     environment.platform === "linux" &&
     environment.isPackaged &&
     !isDebPackage &&
@@ -511,6 +518,16 @@ export const make = Effect.gen(function* () {
       Effect.map((info) => info.type === "File" && Option.contains(info.uid, userId)),
       Effect.orElseSucceed(() => false),
     ));
+  // Unsigned packaged macOS/Windows builds have no auto-update feed, so check GitHub Releases
+  // directly and prompt the user to download the newer installer manually.
+  const githubReleaseManualCheck =
+    !hasConfiguredUpdaterFeed &&
+    environment.isPackaged &&
+    !environment.isDevelopment &&
+    (environment.platform === "darwin" || environment.platform === "win32") &&
+    policy.message === null &&
+    policy.feedUrl === undefined;
+  const manualInstall = extractedAppImageManualInstall || githubReleaseManualCheck;
 
   const resolveDisabledReason = Effect.sync(() => {
     return Option.fromNullishOr(
@@ -523,10 +540,7 @@ export const make = Effect.gen(function* () {
         isDebPackage,
         manualInstall,
         disabledByEnv: config.disableAutoUpdate,
-        hasUpdateFeedConfig:
-          (Option.isSome(appUpdateYmlConfig) && !officialFeed) ||
-          mockUpdates ||
-          policy.feedUrl !== undefined,
+        hasUpdateFeedConfig: hasConfiguredUpdaterFeed || githubReleaseManualCheck,
       }),
     );
   });
@@ -679,7 +693,33 @@ export const make = Effect.gen(function* () {
       }
       yield* logUpdaterInfo("checking for updates", { reason });
 
-      return yield* runUpdaterCheck(allowDowngrade).pipe(
+      return yield* (
+        githubReleaseManualCheck
+          ? fetchGitHubReleasesFeed().pipe(
+              Effect.provideService(HttpClient.HttpClient, httpClient),
+              Effect.mapError(
+                (cause) =>
+                  new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+                    channel: state.channel,
+                    cause,
+                  }),
+              ),
+              Effect.flatMap((entries) => {
+                const newer = findNewerGitHubRelease(entries, {
+                  currentVersion: environment.appVersion,
+                  channel: state.channel,
+                });
+                return newer === null
+                  ? handleUpdateNotAvailable
+                  : handleUpdateAvailable({
+                      version: newer.version,
+                      releaseDate: newer.releaseDate,
+                      releaseNotes: newer.releaseNotes,
+                    });
+              }),
+            )
+          : runUpdaterCheck(allowDowngrade)
+      ).pipe(
         Effect.andThen(Ref.set(lastCheckFailedRef, false)),
         Effect.as(true),
         Effect.catchTags({
@@ -1267,8 +1307,20 @@ export const make = Effect.gen(function* () {
 
           const checkedAt = yield* currentIsoTimestamp;
           if (manualInstall) {
+            const { releaseNotes, omittedReleaseCount } = normalizeDesktopUpdateReleaseNotes(
+              info.releaseNotes,
+              info.version,
+              state.channel,
+              info.releaseDate,
+            );
             yield* setState({
-              ...reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt),
+              ...reduceDesktopUpdateStateOnUpdateAvailable(
+                state,
+                info.version,
+                checkedAt,
+                releaseNotes,
+                omittedReleaseCount,
+              ),
               status: "manual",
             });
             return;
@@ -1522,6 +1574,7 @@ export const make = Effect.gen(function* () {
         return;
       }
       yield* Ref.set(updaterConfiguredRef, true);
+      if (githubReleaseManualCheck) return yield* startUpdatePollers;
 
       yield* electronUpdater.setAutoDownload(false);
       yield* electronUpdater.setAutoInstallOnAppQuit(false);
@@ -1621,7 +1674,9 @@ export const make = Effect.gen(function* () {
           return yield* Ref.get(updateStateRef);
         }
 
-        yield* applyAutoUpdaterChannel(nextChannel);
+        if (!githubReleaseManualCheck) {
+          yield* applyAutoUpdaterChannel(nextChannel);
+        }
         // Only leaving the running build's track can need an older release.
         yield* checkForUpdates(
           "channel-change",

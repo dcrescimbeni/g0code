@@ -26,9 +26,9 @@ import {
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateIdleTooltip,
   getDesktopUpdateInstallConfirmationMessage,
+  getManualUpdateGuidance,
   installDesktopUpdate,
   isDesktopUpdateButtonDisabled,
-  manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
   shouldShowArm64IntelBuildWarning,
 } from "../desktopUpdate.logic";
@@ -240,19 +240,15 @@ function ManualUpdateNotice({ version }: { version: string }) {
     <SidebarMenuItem data-sidebar-update="" className="ms-auto shrink-0">
       <Popover>
         <PopoverTrigger
-          render={
-            <Button
-              variant="warning-outline"
-              size="icon-sm-pill"
-              aria-label={gt`Manual update required`}
-            />
-          }
+          render={<Button variant="warning-outline" size="icon-sm-pill" aria-label={title} />}
         >
           <ArrowUpCircleIcon />
         </PopoverTrigger>
         <PopoverPopup side="top" align="end" width="md">
           <PopoverTitle>{title}</PopoverTitle>
-          <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {getManualUpdateGuidance(navigator.platform, messages)}
+          </p>
           <div className="mt-3 flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
               <T>Dismiss</T>

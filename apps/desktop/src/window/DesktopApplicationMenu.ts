@@ -86,6 +86,7 @@ const trackLabel = (channel: DesktopUpdateChannel) =>
 const checkForUpdatesFromMenu = Effect.gen(function* () {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
   let updateState = (yield* updates.check("menu")).state;
   while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
@@ -120,13 +121,21 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
   } else if (updateState.status === "manual" && updateState.availableVersion) {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
-      title: m(msg("Manual update required")),
+      title:
+        environment.platform === "linux"
+          ? m(msg("Manual update required"))
+          : m(msg("Update available")),
       message: m(msg`g0 ${{ version: updateState.availableVersion }} is available.`),
-      detail: m(
-        msg(
-          "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
-        ),
-      ),
+      detail:
+        environment.platform === "darwin"
+          ? m(msg("Download the latest DMG and drag g0 Code Canvas into Applications to update."))
+          : environment.platform === "linux"
+            ? m(
+                msg(
+                  "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+                ),
+              )
+            : m(msg("Download the latest installer from GitHub Releases to update g0.")),
       buttons: [m(msg("Open downloads")), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,

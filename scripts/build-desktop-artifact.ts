@@ -3076,7 +3076,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       icon: "icons",
       category: "Development",
       synopsis: "Branch and compare coding agent conversations on a canvas",
-      maintainer: "T3 Tools <hello@t3.codes>",
+      maintainer: "g0 Code Canvas",
       protocols: [
         {
           name: "g0 Code Canvas",
@@ -3094,7 +3094,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     if (buildConfig.publish) {
       buildConfig.appImage = {
         artifactName:
-          updateChannel === "nightly" ? "T3-Code-Nightly-${arch}.${ext}" : "T3-Code-${arch}.${ext}",
+          updateChannel === "nightly"
+            ? "g0-Code-Canvas-Nightly-${arch}.${ext}"
+            : "g0-Code-Canvas-${arch}.${ext}",
       };
     }
     buildConfig.deb = {

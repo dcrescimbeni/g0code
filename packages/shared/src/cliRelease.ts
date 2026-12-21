@@ -3,10 +3,12 @@ import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
 
-export const DESKTOP_RELEASES_PAGE_URL = "https://github.com/dcrescimbeni/t3code/releases";
+export const DESKTOP_RELEASE_REPOSITORY = "dcrescimbeni/t3code";
+export const DESKTOP_RELEASES_PAGE_URL = `https://github.com/${DESKTOP_RELEASE_REPOSITORY}/releases`;
+export const DESKTOP_RELEASES_FEED_URL = `${DESKTOP_RELEASES_PAGE_URL}.atom`;
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
-export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+const CLI_RELEASE_REPOSITORY = DESKTOP_RELEASE_REPOSITORY;
+export const CLI_RELEASES_PAGE_URL = DESKTOP_RELEASES_PAGE_URL;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 
