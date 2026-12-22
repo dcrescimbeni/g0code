@@ -12,9 +12,9 @@ g0 is a canvas for working with coding agents. Start with a question, branch fro
 
 The alpha is for Apple Silicon Macs. It has no Apple Developer ID signature or notarization. macOS may block the first launch. You can also [run from source](#run-from-source).
 
-1. Look for `g0-Code-Canvas-0.1.0-alpha-arm64.dmg` under **Assets** on the [fork’s GitHub Releases page](https://github.com/dcrescimbeni/t3code/releases). If the alpha isn't listed yet, use the source instructions below.
+1. Download [`g0-Code-Canvas-0.1.1-alpha-arm64.dmg`](https://github.com/dcrescimbeni/t3code/releases/download/v0.1.1-alpha/g0-Code-Canvas-0.1.1-alpha-arm64.dmg) from the [v0.1.1-alpha GitHub Release](https://github.com/dcrescimbeni/t3code/releases/tag/v0.1.1-alpha).
 2. Open the DMG, drag **g0 Code Canvas** into **Applications**, then eject the disk image.
-3. Open **g0 Code Canvas** from Applications. If macOS can’t verify the developer, follow [Apple’s instructions](https://support.apple.com/en-us/102445) only if you trust the download. If startup pauses after replacing an earlier build, check for a macOS Keychain prompt.
+3. Open **g0 Code Canvas** from Applications. If macOS blocks the unsigned alpha, run `xattr -cr "/Applications/g0 Code Canvas.app"` (or follow [Apple’s instructions](https://support.apple.com/en-us/102445)) only if you trust the download. If startup pauses after replacing an earlier build, check for a macOS Keychain prompt.
 4. Open a project folder and choose a coding agent you already use, such as Codex or Claude Code.
 
 g0 starts with an empty project list and leaves T3 Code’s data alone. Both apps can edit the same files if you open the same checkout. Product analytics are off by default. Packaged builds check GitHub Releases and notify you when a new DMG is available to download.
@@ -40,7 +40,7 @@ The regular desktop build uses `~/.g0/userdata` and port `3873`. Hot reload uses
 
 ## Distribution
 
-To build the DMG locally on an Apple Silicon Mac with the Xcode command line tools and Rust installed, run `vp run dist:desktop:dmg:arm64 --build-version 0.1.0-alpha`. The file is written to `release/`.
+To build the DMG locally on an Apple Silicon Mac with the Xcode command line tools and Rust installed, run `vp run dist:desktop:dmg:arm64 --build-version 0.1.1-alpha`. The file is written to `release/`.
 
 The installers, app store listings and hosted services linked in the inherited [documentation](./docs/README.md) belong to the upstream project.
 
