@@ -55,6 +55,8 @@ export const CanvasContext = createContext<{
   openWorkspaceFile: (target: FilePathPosition, options?: { readonly dock?: boolean }) => void;
   toggleFilesPanel: () => void;
   filesPanelOpen: boolean;
+  showFiles: boolean;
+  showDiff: boolean;
   openPanel: (
     kind: "browser" | "diff" | "file",
     card?: CanvasNode,

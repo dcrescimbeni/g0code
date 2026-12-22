@@ -34,6 +34,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { CanvasActivityDot } from "./CanvasActivity";
 import { canvasBoardKey, canvasBoardTone } from "./canvasUnread";
 import { useUiStateStore } from "~/uiStateStore";
@@ -43,6 +44,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import {
   filterAndSortCanvasHubEntries,
   type CanvasHubEntry,
+  type CanvasHubProjectOption,
   type CanvasHubSort,
   type CanvasHubViewMode,
 } from "./canvasHub";
@@ -52,6 +54,10 @@ import { useCreateCanvas } from "./useCreateCanvas";
 
 const VIEW_MODE_STORAGE_KEY = "t3code:canvas-hub:view-mode";
 const SORT_STORAGE_KEY = "t3code:canvas-hub:sort";
+
+const HUB_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,14rem)]";
+const HUB_LINK =
+  "min-w-0 flex-1 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring";
 
 function readStoredViewMode(): CanvasHubViewMode {
   try {
@@ -106,7 +112,7 @@ function CanvasPreviewSurface({
       </svg>
       {nodeCount > 0 ? (
         <div className="relative flex h-full w-full items-center justify-center p-5">
-          <div className="flex items-start gap-2.5 opacity-80 transition-transform duration-200 group-hover/canvas-card:scale-[1.02]">
+          <div className="flex items-start gap-2.5 opacity-80 transition-opacity group-hover/canvas-card:opacity-100 group-focus-within/canvas-card:opacity-100">
             <div className="flex w-20 flex-col gap-1.5 rounded-lg border border-border bg-card p-2 shadow-xs">
               <div className="h-1.5 w-11 rounded-full bg-foreground/20" />
               <div className="h-1 w-14 rounded-full bg-muted-foreground/25" />
@@ -216,7 +222,7 @@ function CanvasHubItem({
     : entry.projectTitle;
 
   const actionsMenu = (actions.canRename || actions.canRemove) && draftTitle === undefined && (
-    <div className="shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover/canvas-card:opacity-100 pointer-coarse:opacity-100">
+    <div className="relative z-10 shrink-0 opacity-0 transition-opacity has-aria-expanded:opacity-100 group-focus-within/canvas-card:opacity-100 group-hover/canvas-card:opacity-100 pointer-coarse:opacity-100">
       <Menu>
         <MenuTrigger
           render={
@@ -257,7 +263,10 @@ function CanvasHubItem({
 
   const renameForm = draftTitle !== undefined && (
     <form
-      className="min-w-0 flex-1"
+      className={cn(
+        "flex min-w-0 flex-1 items-center",
+        viewMode === "grid" ? "min-h-10" : "min-h-9",
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         void commitRename();
@@ -283,7 +292,7 @@ function CanvasHubItem({
 
   if (viewMode === "list") {
     return (
-      <li className="group/canvas-card flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:border-foreground/20 hover:bg-accent/35">
+      <li className="group/canvas-card relative flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:border-foreground/20 hover:bg-accent/35">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background/80 text-muted-foreground">
           <LayoutGridIcon className="size-4" aria-hidden />
         </div>
@@ -293,7 +302,7 @@ function CanvasHubItem({
           <Link
             to="/canvas/$environmentId/$canvasId"
             params={{ environmentId: entry.environmentId, canvasId: entry.board.id }}
-            className="flex min-w-0 flex-1 items-center gap-4 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className={cn(HUB_LINK, "flex items-center gap-4 rounded-lg")}
           >
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium text-foreground">
@@ -318,7 +327,7 @@ function CanvasHubItem({
   return (
     <li
       className={cn(
-        "group/canvas-card flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/20",
+        "group/canvas-card relative flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:bg-accent/35",
         tone === "warning"
           ? "border-warning/45"
           : tone === "info"
@@ -327,21 +336,15 @@ function CanvasHubItem({
               ? "border-destructive/45"
               : tone === "success"
                 ? "border-success/45"
-                : "border-border",
+                : "border-border hover:border-foreground/25",
       )}
     >
-      <Link
-        to="/canvas/$environmentId/$canvasId"
-        params={{ environmentId: entry.environmentId, canvasId: entry.board.id }}
-        tabIndex={-1}
-        aria-hidden
-        className="relative block"
-      >
+      <div className="relative">
         <CanvasPreviewSurface boardId={entry.board.id} nodeCount={entry.board.nodeCount} />
         {pill && (
           <span className="absolute right-2 top-2 inline-flex rounded-full bg-card">{pill}</span>
         )}
-      </Link>
+      </div>
       <div className="flex items-start gap-2 p-3">
         {draftTitle !== undefined ? (
           renameForm
@@ -349,7 +352,7 @@ function CanvasHubItem({
           <Link
             to="/canvas/$environmentId/$canvasId"
             params={{ environmentId: entry.environmentId, canvasId: entry.board.id }}
-            className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className={cn(HUB_LINK, "rounded-xl")}
           >
             <div className="truncate text-sm font-medium text-foreground">{entry.board.title}</div>
             <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -479,13 +482,14 @@ export function CanvasesHubPage() {
   const {
     entries,
     loading,
+    noProjectOption,
     activeProject,
     effectiveProjectKey,
     projectOptions,
     creatableProjects,
     showEnvironment,
   } = useCanvasHub();
-  const { createCanvas, creating } = useCreateCanvas();
+  const { createCanvas, createScratchCanvas, creating } = useCreateCanvas();
   const navigate = useNavigate();
   const setSelectedProjectKey = (project: string | null) =>
     void navigate({ to: "/canvases", search: project ? { project } : {} });
@@ -512,14 +516,21 @@ export function CanvasesHubPage() {
   const canCreate = creatableProjects.length > 0;
   const showNewCanvasItem = canCreate && !query.trim();
 
+  const createForOption = (option: CanvasHubProjectOption) => {
+    if (option.isScratch) {
+      if (option.environmentId !== null) void createScratchCanvas(option.environmentId);
+      return;
+    }
+    void createCanvas(scopeProjectRef(option.environmentId, option.projectId));
+  };
+
   const handleCreate = () => {
     if (activeProject?.canCreate) {
-      void createCanvas(scopeProjectRef(activeProject.environmentId, activeProject.projectId));
+      createForOption(activeProject);
       return;
     }
     if (creatableProjects.length === 1) {
-      const only = creatableProjects[0]!;
-      void createCanvas(scopeProjectRef(only.environmentId, only.projectId));
+      createForOption(creatableProjects[0]!);
       return;
     }
     openCommandPalette({ open: "new-canvas-in" });
@@ -541,7 +552,7 @@ export function CanvasesHubPage() {
                 size="sm"
                 type="search"
                 aria-label={gt`Search canvas`}
-                placeholder={gt`Search canvas…`}
+                placeholder={gt({ context: "search field placeholder" })`Search`}
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => {
@@ -568,7 +579,7 @@ export function CanvasesHubPage() {
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 [-webkit-app-region:no-drag]">
             <Menu>
-              <MenuTrigger render={<Button size="sm" variant="outline" />}>
+              <MenuTrigger render={<Button size="sm" variant="outline" aria-label={sortLabel} />}>
                 <ArrowUpDownIcon />
                 <span className="hidden sm:inline">{sortLabel}</span>
               </MenuTrigger>
@@ -588,7 +599,7 @@ export function CanvasesHubPage() {
               </MenuPopup>
             </Menu>
 
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
+            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-px">
               <SharedTooltipTrigger
                 label={gt`Grid view`}
                 side="bottom"
@@ -625,7 +636,7 @@ export function CanvasesHubPage() {
           </div>
         </WorkspacePageHeader>
 
-        {projectOptions.length > 0 && (
+        {(noProjectOption || projectOptions.length > 0) && (
           <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border px-4 py-2 md:hidden">
             <button
               type="button"
@@ -640,6 +651,22 @@ export function CanvasesHubPage() {
             >
               <T>All canvases</T>
             </button>
+            {noProjectOption && (
+              <button
+                type="button"
+                aria-pressed={effectiveProjectKey === noProjectOption.key}
+                onClick={() => setSelectedProjectKey(noProjectOption.key)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                  effectiveProjectKey === noProjectOption.key
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                )}
+              >
+                <CanvasActivityDot tone={noProjectOption.tone} />
+                {noProjectOption.title}
+              </button>
+            )}
             {projectOptions.map((project) => {
               const isActive = effectiveProjectKey === project.key;
               return (
@@ -663,121 +690,118 @@ export function CanvasesHubPage() {
           </div>
         )}
 
-        <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-5 flex items-baseline justify-between gap-3">
-              <div>
-                <h1 className="text-lg font-semibold text-foreground">
-                  {activeProject ? activeProject.title : <T>All canvases</T>}
-                </h1>
-                {!loading && (
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {gt`${{ count: visibleEntries.length }} canvas`}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {loading && entries.length === 0 ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {[0, 1, 2, 3].map((slot) => (
-                  <div
-                    key={slot}
-                    className="overflow-hidden rounded-xl border border-border bg-card"
-                  >
-                    <div className="aspect-[16/10] w-full overflow-hidden">
-                      <Skeleton shape="block" className="size-full" />
-                    </div>
-                    <div className="space-y-2 p-3">
-                      <Skeleton shape="block" className="h-4 w-3/4" />
-                      <Skeleton shape="block" className="h-3 w-1/2" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : visibleEntries.length === 0 ? (
-              <Empty size="compact">
-                <EmptyMedia variant="icon">
-                  <LayoutGridIcon />
-                </EmptyMedia>
-                <EmptyHeader>
-                  <EmptyTitle>
-                    {query.trim() ? (
-                      <T>No matching canvas</T>
-                    ) : activeProject ? (
-                      <T>No canvas in this project</T>
-                    ) : (
-                      <T>No canvas yet</T>
-                    )}
-                  </EmptyTitle>
-                  <EmptyDescription>
-                    {query.trim() ? (
-                      <T>Try a different search term or clear the filter.</T>
-                    ) : creatableProjects.length > 0 ? (
-                      <T>
-                        Create a canvas to explore ideas, run branches, and wire context visually.
-                      </T>
-                    ) : (
-                      <T>Add a project to create your first canvas.</T>
-                    )}
-                  </EmptyDescription>
-                </EmptyHeader>
-                <div className="flex items-center gap-2">
-                  {query.trim() ? (
-                    <Button size="sm" variant="outline" onClick={() => setQuery("")}>
-                      <T>Clear search</T>
-                    </Button>
-                  ) : canCreate ? (
-                    <NewCanvasControl
-                      canCreate={canCreate}
-                      creating={creating}
-                      onCreate={handleCreate}
-                    />
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openCommandPalette({ open: "add-project" })}
-                    >
-                      <PlusIcon />
-                      <T>Add project</T>
-                    </Button>
-                  )}
-                </div>
-              </Empty>
-            ) : viewMode === "list" ? (
-              <ul className="space-y-2" aria-label={gt`Canvas`}>
-                {showNewCanvasItem && (
-                  <NewCanvasHubItem viewMode="list" creating={creating} onCreate={handleCreate} />
-                )}
-                {visibleEntries.map((entry) => (
-                  <CanvasHubItem
-                    key={entry.key}
-                    entry={entry}
-                    viewMode="list"
-                    showEnvironment={showEnvironment}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <ul
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-                aria-label={gt`Canvas`}
-              >
-                {showNewCanvasItem && (
-                  <NewCanvasHubItem viewMode="grid" creating={creating} onCreate={handleCreate} />
-                )}
-                {visibleEntries.map((entry) => (
-                  <CanvasHubItem
-                    key={entry.key}
-                    entry={entry}
-                    viewMode="grid"
-                    showEnvironment={showEnvironment}
-                  />
-                ))}
-              </ul>
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto px-4 py-6 max-md:pl-4! md:pl-(--workspace-gutter-start) md:pr-(--workspace-gutter-end) [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          )}
+        >
+          <div className="mb-5 flex items-baseline gap-2">
+            <h1 className="truncate text-lg font-semibold text-foreground">
+              {activeProject ? activeProject.title : <T>All canvases</T>}
+            </h1>
+            {!loading && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {visibleEntries.length}
+              </span>
             )}
           </div>
+
+          {loading && entries.length === 0 ? (
+            <div className={HUB_GRID}>
+              {[0, 1, 2, 3].map((slot) => (
+                <div key={slot} className="overflow-hidden rounded-xl border border-border bg-card">
+                  <div className="aspect-[16/10] w-full overflow-hidden">
+                    <Skeleton shape="block" className="size-full" />
+                  </div>
+                  <div className="space-y-2 p-3">
+                    <Skeleton shape="block" className="h-4 w-3/4" />
+                    <Skeleton shape="block" className="h-3 w-1/2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : visibleEntries.length === 0 ? (
+            <Empty size="compact">
+              <EmptyMedia variant="icon">
+                <LayoutGridIcon />
+              </EmptyMedia>
+              <EmptyHeader>
+                <EmptyTitle>
+                  {query.trim() ? (
+                    <T>No matching canvas</T>
+                  ) : activeProject?.isScratch ? (
+                    <T>No canvas without a project</T>
+                  ) : activeProject ? (
+                    <T>No canvas in this project</T>
+                  ) : (
+                    <T>No canvas yet</T>
+                  )}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {query.trim() ? (
+                    <T>Try a different search term or clear the filter.</T>
+                  ) : creatableProjects.length > 0 ? (
+                    <T>
+                      Create a canvas to explore ideas, run branches, and wire context visually.
+                    </T>
+                  ) : (
+                    <T>Add a project to create your first canvas.</T>
+                  )}
+                </EmptyDescription>
+              </EmptyHeader>
+              <div className="flex items-center gap-2">
+                {query.trim() ? (
+                  <Button size="sm" variant="outline" onClick={() => setQuery("")}>
+                    <T>Clear search</T>
+                  </Button>
+                ) : canCreate ? (
+                  <NewCanvasControl
+                    canCreate={canCreate}
+                    creating={creating}
+                    onCreate={handleCreate}
+                  />
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openCommandPalette({ open: "add-project" })}
+                  >
+                    <PlusIcon />
+                    <T>Add project</T>
+                  </Button>
+                )}
+              </div>
+            </Empty>
+          ) : viewMode === "list" ? (
+            <ul className="space-y-2" aria-label={gt`Canvas`}>
+              {showNewCanvasItem && (
+                <NewCanvasHubItem viewMode="list" creating={creating} onCreate={handleCreate} />
+              )}
+              {visibleEntries.map((entry) => (
+                <CanvasHubItem
+                  key={entry.key}
+                  entry={entry}
+                  viewMode="list"
+                  showEnvironment={showEnvironment}
+                />
+              ))}
+            </ul>
+          ) : (
+            <ul className={HUB_GRID} aria-label={gt`Canvas`}>
+              {showNewCanvasItem && (
+                <NewCanvasHubItem viewMode="grid" creating={creating} onCreate={handleCreate} />
+              )}
+              {visibleEntries.map((entry) => (
+                <CanvasHubItem
+                  key={entry.key}
+                  entry={entry}
+                  viewMode="grid"
+                  showEnvironment={showEnvironment}
+                />
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </SidebarInset>

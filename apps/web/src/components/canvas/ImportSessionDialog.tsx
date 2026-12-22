@@ -26,12 +26,14 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 export function ImportSessionDialog({
   board,
   environmentId,
+  isScratch = false,
   onClose,
   onImported,
   flushLayout,
 }: {
   board: CanvasBoard;
   environmentId: EnvironmentId;
+  isScratch?: boolean;
   onClose: () => void;
   onImported: (result: CanvasImportSessionResult) => void;
   flushLayout: () => Promise<boolean>;
@@ -107,7 +109,11 @@ export function ImportSessionDialog({
               <p role="status">{gt`Loading sessions…`}</p>
             ) : sessions.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {filter ? gt`No matching sessions` : gt`No sessions to import in this project`}
+                {filter
+                  ? gt`No matching sessions`
+                  : isScratch
+                    ? gt`No sessions to import`
+                    : gt`No sessions to import in this project`}
               </p>
             ) : (
               <ul className="max-h-[50vh] divide-y overflow-y-auto">

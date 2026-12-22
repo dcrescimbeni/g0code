@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { FolderIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
+import { FolderIcon, LayoutGridIcon, MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { cn } from "~/lib/utils";
 import { CanvasActivityDot } from "../canvas/CanvasActivity";
@@ -12,7 +12,8 @@ import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 export function CanvasSidebarContent() {
   const gt = useGT();
-  const { entries, projectOptions, activeProject, effectiveProjectKey, loading } = useCanvasHub();
+  const { entries, noProjectOption, projectOptions, activeProject, effectiveProjectKey, loading } =
+    useCanvasHub();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const navigate = useNavigate();
   const recent = filterAndSortCanvasHubEntries(entries, {
@@ -50,6 +51,27 @@ export function CanvasSidebarContent() {
               {entries.length}
             </span>
           </button>
+
+          {noProjectOption && (
+            <button
+              type="button"
+              aria-current={effectiveProjectKey === noProjectOption.key ? "page" : undefined}
+              onClick={() => setSelectedProjectKey(noProjectOption.key)}
+              className={cn(
+                "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                effectiveProjectKey === noProjectOption.key
+                  ? "bg-sidebar-row-active font-medium text-sidebar-foreground"
+                  : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+              )}
+            >
+              <MessageSquareDashedIcon className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{noProjectOption.title}</span>
+              <CanvasActivityDot tone={noProjectOption.tone} />
+              <span className="shrink-0 rounded-sm bg-sidebar-row-active px-1.5 text-xs text-sidebar-muted-foreground tabular-nums">
+                {noProjectOption.boardCount}
+              </span>
+            </button>
+          )}
 
           <div className="mt-4">
             <div className="flex items-center justify-between pl-2.5 pb-1 text-2xs font-medium tracking-wide text-sidebar-muted-foreground uppercase">
@@ -113,7 +135,11 @@ export function CanvasSidebarContent() {
               role="status"
               className="px-2 py-4 text-center text-xs text-sidebar-muted-foreground"
             >
-              {activeProject ? gt`No canvas in this project` : gt`No canvas yet`}
+              {activeProject?.isScratch
+                ? gt`No canvas without a project`
+                : activeProject
+                  ? gt`No canvas in this project`
+                  : gt`No canvas yet`}
             </p>
           )
         )}

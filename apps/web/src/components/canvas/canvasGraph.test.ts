@@ -29,6 +29,7 @@ import {
 import {
   buildCanvasHubProjectOptions,
   filterAndSortCanvasHubEntries,
+  NO_PROJECT_CANVAS_KEY,
   type CanvasHubEntry,
 } from "./canvasHub";
 import { canvasBlockSnippet, resolveCanvasBlocks } from "./canvasContext";
@@ -490,23 +491,40 @@ describe("canvas context", () => {
           updatedAt: "2026-01-01T00:00:05.000Z",
         },
       },
+      {
+        key: "env-1:c3",
+        environmentId: envId,
+        environmentLabel: "Local",
+        projectKey: NO_PROJECT_CANVAS_KEY,
+        projectTitle: "No project",
+        board: {
+          id: CanvasId.make("c3"),
+          projectId: ProjectId.make("scratch"),
+          title: "Scratchpad",
+          runningCount: 0,
+          pendingAttentionCount: 0,
+          nodeCount: 1,
+          createdAt: "2026-01-01T00:00:03.000Z",
+          updatedAt: "2026-01-01T00:00:04.000Z",
+        },
+      },
     ];
 
     expect(
       filterAndSortCanvasHubEntries(entries, { projectKey: null, query: "", sort: "updated" }).map(
         (entry) => entry.board.id,
       ),
-    ).toEqual([CanvasId.make("c1"), CanvasId.make("c2")]);
+    ).toEqual([CanvasId.make("c1"), CanvasId.make("c2"), CanvasId.make("c3")]);
     expect(
       filterAndSortCanvasHubEntries(entries, { projectKey: null, query: "", sort: "title" }).map(
         (entry) => entry.board.id,
       ),
-    ).toEqual([CanvasId.make("c2"), CanvasId.make("c1")]);
+    ).toEqual([CanvasId.make("c2"), CanvasId.make("c3"), CanvasId.make("c1")]);
     expect(
       filterAndSortCanvasHubEntries(entries, { projectKey: null, query: "", sort: "cards" }).map(
         (entry) => entry.board.id,
       ),
-    ).toEqual([CanvasId.make("c2"), CanvasId.make("c1")]);
+    ).toEqual([CanvasId.make("c2"), CanvasId.make("c1"), CanvasId.make("c3")]);
     expect(
       filterAndSortCanvasHubEntries(entries, {
         projectKey: "env-1:proj-b",
@@ -514,6 +532,13 @@ describe("canvas context", () => {
         sort: "updated",
       }).map((entry) => entry.board.id),
     ).toEqual([CanvasId.make("c2")]);
+    expect(
+      filterAndSortCanvasHubEntries(entries, {
+        projectKey: NO_PROJECT_CANVAS_KEY,
+        query: "",
+        sort: "updated",
+      }).map((entry) => entry.board.id),
+    ).toEqual([CanvasId.make("c3")]);
 
     const options = buildCanvasHubProjectOptions(
       [

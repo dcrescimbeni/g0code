@@ -1,10 +1,13 @@
 import type { CanvasBoard, EnvironmentId, ProjectId } from "@t3tools/contracts";
 
+export const NO_PROJECT_CANVAS_KEY = "no-project";
+
 export type CanvasHubSort = "updated" | "title" | "cards";
 export type CanvasHubViewMode = "grid" | "list";
 
-export type CanvasHubProjectOption = {
+export type CanvasHubRealProjectOption = {
   readonly key: string;
+  readonly isScratch: false;
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly title: string;
@@ -12,6 +15,19 @@ export type CanvasHubProjectOption = {
   readonly canCreate: boolean;
   readonly boardCount: number;
 };
+
+export type CanvasHubScratchProjectOption = {
+  readonly key: typeof NO_PROJECT_CANVAS_KEY;
+  readonly isScratch: true;
+  readonly environmentId: EnvironmentId | null;
+  readonly projectId: null;
+  readonly title: string;
+  readonly environmentLabel: string;
+  readonly canCreate: boolean;
+  readonly boardCount: number;
+};
+
+export type CanvasHubProjectOption = CanvasHubRealProjectOption | CanvasHubScratchProjectOption;
 
 export type CanvasHubEntry = {
   readonly key: string;
@@ -82,7 +98,7 @@ export function buildCanvasHubProjectOptions(
     readonly canCreate: boolean;
   }[],
   entries: readonly CanvasHubEntry[],
-): CanvasHubProjectOption[] {
+): CanvasHubRealProjectOption[] {
   const countByProject = new Map<string, number>();
   for (const entry of entries) {
     countByProject.set(entry.projectKey, (countByProject.get(entry.projectKey) ?? 0) + 1);
@@ -91,6 +107,7 @@ export function buildCanvasHubProjectOptions(
   return projects
     .map((project) => ({
       ...project,
+      isScratch: false as const,
       boardCount: countByProject.get(project.key) ?? 0,
     }))
     .toSorted(

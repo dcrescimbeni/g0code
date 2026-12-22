@@ -173,7 +173,6 @@ import {
 } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
@@ -1379,9 +1378,7 @@ function ThreadSidebarContent({ routeReveal }: { routeReveal: SidebarRouteReveal
       preferredProjectRef: activeProjectForCanvas,
     });
     const target = entry?.targetProject;
-    return target &&
-      canvasEnvironmentIds.includes(target.environmentId) &&
-      !isScratchProject(target, serverConfigs.get(target.environmentId)?.scratchWorkspaceRoot)
+    return target && canvasEnvironmentIds.includes(target.environmentId)
       ? scopeProjectRef(target.environmentId, target.id)
       : null;
   };

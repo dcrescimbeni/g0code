@@ -21,6 +21,9 @@ import {
 } from "~/lib/composerContextRecords";
 import { PreviewPanelShell } from "../preview/PreviewPanelShell";
 import { openPreviewSession } from "../preview/openPreviewSession";
+import type { PreviewMiniPlayerObstacles } from "../preview/previewMiniPlayerLayout";
+import { ThreadPreviewMiniPlayerHost } from "../preview/ThreadPreviewMiniPlayerHost";
+import { usePreviewSession } from "../preview/usePreviewSession";
 import { CanvasPanelButtons } from "./CanvasPanelButtons";
 import {
   CanvasSelectionToolbar,
@@ -62,12 +65,15 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
+  AuthPreviewOperateScope,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   ThreadId,
   type CanvasAnnotation,
   type CanvasDiffVersionCheckpoint,
   type PreviewAnnotationPayload,
+  type ScopedThreadRef,
   type CanvasEdge,
   type CanvasId,
   type CanvasNode,
@@ -125,7 +131,15 @@ import {
   StickyNoteIcon,
   XIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 
 import {
   classifyComposerAttachmentFile,
@@ -141,17 +155,26 @@ import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerD
 import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
+import { observeResize } from "~/lib/observeResize";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { isRichTextBoldShortcut, isSidebarToggleShortcut } from "~/keybindings";
 import { prepareImageForAttachment, readFileAsDataUrl } from "~/lib/imageCompression";
 import { cn, newMessageId } from "~/lib/utils";
 import { getAppModelOptionsForInstance } from "~/modelSelection";
+import {
+  previewMiniPlayerSourceKey,
+  selectThreadPreviewMiniPlayer,
+  usePreviewMiniPlayerStore,
+  type PreviewMiniPlayerSize,
+  type PreviewMiniPlayerSource,
+  type PreviewMiniPlayerState,
+} from "~/previewMiniPlayerStore";
 import { previewRuntimeFor } from "~/browser/previewRuntime";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";
-import { setActivePreviewTab } from "~/previewStateStore";
 import { previewEnvironment } from "~/state/preview";
+import { setActivePreviewTab } from "~/previewStateStore";
 import { providerInstanceEntriesFor } from "~/providerInstances";
 import { attachmentEnvironment } from "~/state/attachments";
 import { canvasEnvironment, persistCanvasAttachments } from "~/state/canvas";
@@ -162,7 +185,7 @@ import {
   serverEnvironment,
 } from "~/state/server";
 import { environmentThreadShells } from "~/state/threads";
-import { usePreparedConnection } from "~/state/session";
+import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import {
@@ -264,6 +287,77 @@ const DiffPanel = lazy(() => import("../DiffPanel"));
 const PreviewPanel = lazy(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,
 }));
+
+function CanvasPreviewMiniPlayer({
+  threadRef,
+  miniPlayer,
+  surfaceElement,
+  toolbarElement,
+  onOpenInPanel,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly miniPlayer: PreviewMiniPlayerState;
+  readonly surfaceElement: HTMLDivElement | null;
+  readonly toolbarElement: HTMLDivElement | null;
+  readonly onOpenInPanel: (source: PreviewMiniPlayerSource) => void;
+}) {
+  usePreviewSession(threadRef);
+  const [layout, setLayout] = useState<{
+    readonly container: PreviewMiniPlayerSize;
+    readonly obstacles: PreviewMiniPlayerObstacles;
+  } | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the canvas surface and top toolbar to position the floating preview
+  useLayoutEffect(() => {
+    if (!surfaceElement) return;
+    const measure = () => {
+      const surfaceRect = surfaceElement.getBoundingClientRect();
+      const container = {
+        width: Math.round(surfaceRect.width),
+        height: Math.round(surfaceRect.height),
+      };
+      let detailsCard: PreviewMiniPlayerObstacles["detailsCard"] = null;
+      if (toolbarElement) {
+        const toolbarRect = toolbarElement.getBoundingClientRect();
+        if (toolbarRect.width > 0 && toolbarRect.height > 0) {
+          detailsCard = {
+            left: Math.round(toolbarRect.left - surfaceRect.left),
+            right: Math.round(toolbarRect.right - surfaceRect.left),
+            bottom: Math.round(toolbarRect.bottom - surfaceRect.top),
+          };
+        }
+      }
+      setLayout((previous) => {
+        if (
+          previous &&
+          previous.container.width === container.width &&
+          previous.container.height === container.height &&
+          previous.obstacles.detailsCard?.left === detailsCard?.left &&
+          previous.obstacles.detailsCard?.right === detailsCard?.right &&
+          previous.obstacles.detailsCard?.bottom === detailsCard?.bottom
+        ) {
+          return previous;
+        }
+        return { container, obstacles: { composer: null, detailsCard } };
+      });
+    };
+    measure();
+    const observed: Element[] = [surfaceElement];
+    if (toolbarElement) observed.push(toolbarElement);
+    return observeResize(observed, measure);
+  }, [surfaceElement, toolbarElement]);
+
+  if (!layout || layout.container.width <= 0 || layout.container.height <= 0) return null;
+  return (
+    <ThreadPreviewMiniPlayerHost
+      threadRef={threadRef}
+      miniPlayer={miniPlayer}
+      container={layout.container}
+      obstacles={layout.obstacles}
+      onOpenInPanel={onOpenInPanel}
+    />
+  );
+}
 
 const NODE_TYPES = {
   prompt: PromptNode,
@@ -426,17 +520,21 @@ function CanvasSurface({
     });
     return () => cancelAnimationFrame(frame);
   }, [flow, focus, streamed]);
-  const sidebar = useSidebar();
+  const [narrowSurface, setNarrowSurface] = useState(false);
+  const compactSidebar = useSidebar().isMobile || narrowSurface;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useLocalStorage(
     "t3code:canvas-sidebar-open",
     true,
     Schema.Boolean,
   );
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const sidebarOpen = sidebar.isMobile ? mobileSidebarOpen : desktopSidebarOpen;
+  const [compactSidebarOpen, setCompactSidebarOpen] = useState(false);
+  const sidebarOpen = compactSidebar ? compactSidebarOpen : desktopSidebarOpen;
+  const overlaySidebar = sidebarOpen && compactSidebar;
+  const outlineRight = 292;
+  const outlineInset = sidebarOpen && !compactSidebar ? outlineRight : 0;
   const setSidebarOpen = useStableCallback((next: boolean) => {
-    if (sidebar.isMobile) setMobileSidebarOpen(next);
+    if (compactSidebar) setCompactSidebarOpen(next);
     else setDesktopSidebarOpen(next);
   });
   const [highlightedBlocks, setHighlightedBlocks] = useState<HighlightedBlocks | null>(null);
@@ -451,6 +549,13 @@ function CanvasSurface({
   const panLabel = gt({ context: "Canvas hand tool" })`Pan (H)`;
   const surface = useRef<HTMLDivElement>(null);
   const [surfaceElement, setSurfaceElement] = useState<HTMLDivElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Docked panels resize the board independently of the window.
+  useEffect(() => {
+    if (!surfaceElement) return;
+    return observeResize(surfaceElement, ([entry]) => {
+      if (entry) setNarrowSurface(entry.contentRect.width < 768);
+    });
+  }, [surfaceElement]);
   const selectionToolbarRef = useRef<CanvasSelectionToolbarHandle | null>(null);
   const queuedLayout = useRef(new Map<CanvasNodeId, LayoutPatch>());
   const layoutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -576,6 +681,10 @@ function CanvasSurface({
     attachmentEnvironment.createUploadUrl.permissionAtom(environmentId),
   );
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const isScratchCanvas =
+    project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
+  const showProjectTools = project !== null && serverConfig !== null && !isScratchCanvas;
+  const projectWorkspaceRoot = showProjectTools ? project.workspaceRoot : undefined;
   const preparedConnection = usePreparedConnection(environmentId);
   const maxFileAttachmentBytes = environmentFileAttachmentBytes(
     serverConfig,
@@ -595,6 +704,21 @@ function CanvasSurface({
 
   const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
   const visibleCards = snapshot.nodes.filter(isCanvasNodeVisible);
+  const [initialViewport] = useState(() => {
+    if (board.viewport) return board.viewport;
+    const first = visibleCards[0];
+    if (visibleCards.length !== 1 || first?.kind !== "prompt" || compactSidebar) {
+      return { x: 0, y: 0, zoom: 1 };
+    }
+    const width = first.width ?? CARD_WIDTH;
+    const zoom = Math.min(1, (window.innerWidth - outlineRight - 48) / width);
+    const left = Math.max(outlineRight + 24, (window.innerWidth + outlineInset - width * zoom) / 2);
+    return {
+      x: left - first.position.x * zoom,
+      y: (window.innerHeight - 80) / 2 - (first.position.y + DEFAULT_PROMPT_HEIGHT / 2) * zoom,
+      zoom,
+    };
+  });
   const visibleIds = new Set(visibleCards.map(({ id }) => id));
   const runningServers = deriveCanvasRunningServers(snapshot, discoveredServers);
   const liveServerIds = new Set(runningServers.map(({ id }) => id));
@@ -965,22 +1089,24 @@ function CanvasSurface({
   ) => {
     const view = flow.getViewport();
     const shift = (start: number, size: number, available: number, endMargin = 24) =>
-      start < 24
-        ? 24 - start
-        : Math.max(24 - start, Math.min(0, available - start - size * view.zoom - endMargin));
+      Math.max(24 - start, Math.min(0, available - start - size * view.zoom - endMargin));
     const bounds = surface.current;
     const dx = bounds
-      ? shift(view.x + card.position.x * view.zoom, card.width ?? CARD_WIDTH, bounds.clientWidth)
+      ? shift(
+          view.x + card.position.x * view.zoom - outlineInset,
+          card.width ?? CARD_WIDTH,
+          bounds.clientWidth - outlineInset,
+        )
       : 0;
     const dy = bounds
       ? shift(view.y + card.position.y * view.zoom, card.height ?? 240, bounds.clientHeight, 80)
       : 0;
-    const viewport = dx || dy ? { ...view, x: view.x + dx, y: view.y + dy } : undefined;
+    const viewport = { ...view, x: view.x + dx, y: view.y + dy };
     const saved = await save({
       ...changes,
-      ...(viewport && { viewport }),
+      ...((dx || dy || !board.viewport) && { viewport }),
     });
-    if (saved && viewport) void flow.setViewport(viewport);
+    if (saved && (dx || dy)) void flow.setViewport(viewport);
     return saved;
   };
 
@@ -1082,11 +1208,11 @@ function CanvasSurface({
       target: FilePathPosition,
       options?: { readonly dock?: boolean; readonly folderTrail?: string },
     ) => {
-      if (!project?.workspaceRoot) return;
+      if (!projectWorkspaceRoot) return;
       const normalizedPath =
         target.path === ""
           ? ""
-          : (workspaceRelativeFilePath(target.path, project.workspaceRoot) ?? target.path);
+          : (workspaceRelativeFilePath(target.path, projectWorkspaceRoot) ?? target.path);
       if (normalizedPath && normalizedPath !== ".") {
         lastWorkspaceFilePathRef.current = normalizedPath;
       }
@@ -1102,7 +1228,7 @@ function CanvasSurface({
         ...(options?.folderTrail !== undefined && { folderTrail: options.folderTrail }),
       };
       if (dock) {
-        if (sidebar.isMobile) setMobileSidebarOpen(false);
+        if (compactSidebar) setCompactSidebarOpen(false);
         setPopup(undefined);
         setPanel(file);
       } else {
@@ -1112,13 +1238,13 @@ function CanvasSurface({
     },
   );
   const toggleFilesPanel = useStableCallback(() => {
-    if (!project?.workspaceRoot) return;
+    if (!projectWorkspaceRoot) return;
     if (panel?.kind === "workspaceFile") {
       ++fileRequestIdRef.current;
       setPanel(undefined);
       return;
     }
-    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    if (compactSidebar) setCompactSidebarOpen(false);
     setPopup(undefined);
     setPanel({
       kind: "workspaceFile",
@@ -1128,17 +1254,29 @@ function CanvasSurface({
     });
   });
   const panelRef = scopeThreadRef(environmentId, ThreadId.make(board.id));
-  const referencedPaths = project?.workspaceRoot
-    ? collectCanvasReferencedPaths(snapshot, project.workspaceRoot)
+  const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
+  const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
+  const activePreviewMiniPlayer = usePreviewMiniPlayerStore((state) =>
+    selectThreadPreviewMiniPlayer(state.byThreadKey, panelRef),
+  );
+  const shownPreviewMiniPlayer =
+    activePreviewMiniPlayer &&
+    panel?.kind !== "browser" &&
+    !overlaySidebar &&
+    (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview)
+      ? activePreviewMiniPlayer
+      : null;
+  const referencedPaths = projectWorkspaceRoot
+    ? collectCanvasReferencedPaths(snapshot, projectWorkspaceRoot)
     : undefined;
   const referencedPathsKey = referencedPaths ? [...referencedPaths].toSorted().join("\0") : "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this mounted canvas board as the active project target for global Cmd+P and Cmd+Shift+F overlays
   useEffect(() => {
-    if (!project?.workspaceRoot) return;
+    if (!projectWorkspaceRoot || !project) return;
     const paths = referencedPathsKey ? new Set(referencedPathsKey.split("\0")) : undefined;
     const target: ActiveProjectTarget = {
       environmentId,
-      cwd: project.workspaceRoot,
+      cwd: projectWorkspaceRoot,
       projectName: project.title,
       threadRef: scopeThreadRef(environmentId, ThreadId.make(board.id)),
       openFile: (fileTarget, options) => openWorkspaceFile(fileTarget, options),
@@ -1150,8 +1288,8 @@ function CanvasSurface({
     board.id,
     environmentId,
     openWorkspaceFile,
-    project?.title,
-    project?.workspaceRoot,
+    project,
+    projectWorkspaceRoot,
     referencedPathsKey,
   ]);
   const active = targetId && visibleIds.has(targetId) ? nodesById.get(targetId) : undefined;
@@ -1314,7 +1452,7 @@ function CanvasSurface({
     const bounds = surface.current?.getBoundingClientRect();
     return bounds
       ? flow.screenToFlowPosition({
-          x: bounds.left + bounds.width / 2,
+          x: bounds.left + (bounds.width + outlineInset) / 2,
           // Bias slightly upward to sit centered above the floating bottom toolbar.
           y: bounds.top + Math.max(0, bounds.height - 80) / 2,
         })
@@ -1524,13 +1662,14 @@ function CanvasSurface({
       card?: CanvasNode,
       inspected?: CanvasDiffVersionCheckpoint,
     ) => {
+      if (kind === "diff" && !showProjectTools) return;
       if (kind === "file") {
         if (!card || card.kind !== "file" || !card.fileAttachmentId) return;
         if (panel?.kind === "file" && panel.fileNodeId === card.id) {
           setPanel(undefined);
           return;
         }
-        if (sidebar.isMobile) setMobileSidebarOpen(false);
+        if (compactSidebar) setCompactSidebarOpen(false);
         setPanel({ kind: "file", fileNodeId: card.id });
         return;
       }
@@ -1566,7 +1705,10 @@ function CanvasSurface({
         if (version) useDiffPanelStore.getState().selectTurn(panelRef, version.runId);
         else useDiffPanelStore.getState().selectGitScope(panelRef, "unstaged");
       }
-      if (sidebar.isMobile) setMobileSidebarOpen(false);
+      if (kind === "browser") {
+        usePreviewMiniPlayerStore.getState().close(panelRef);
+      }
+      if (compactSidebar) setCompactSidebarOpen(false);
       setPanel({
         kind,
         ...(version && { version }),
@@ -1597,7 +1739,8 @@ function CanvasSurface({
     }
     recordVisitForThread(panelRef, server.url);
     setActivePreviewTab(panelRef, result.value.tabId);
-    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    usePreviewMiniPlayerStore.getState().close(panelRef);
+    if (compactSidebar) setCompactSidebarOpen(false);
     setPanel({ kind: "browser" });
   });
   const draftFor = (source?: CanvasNode) =>
@@ -2332,7 +2475,7 @@ function CanvasSurface({
       const pad = 48;
       const boxW = Math.max(1, maxX - minX + pad * 2);
       const boxH = Math.max(1, maxY - minY + pad * 2);
-      const leftInset = sidebarOpen && !sidebar.isMobile ? 336 : 24;
+      const leftInset = sidebarOpen && !compactSidebar ? 336 : 24;
       const rightInset = 24;
       const topInset = isElectron ? 104 : 68;
       const bottomInset = 92;
@@ -2351,7 +2494,7 @@ function CanvasSurface({
 
   const focusThread = useStableCallback((thread: CanvasThread) => {
     setSelectedThreadId(thread.id);
-    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    if (compactSidebar) setCompactSidebarOpen(false);
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     void fitNodesInVisibleCanvas(thread.nodeIds, duration);
   });
@@ -2361,7 +2504,7 @@ function CanvasSurface({
     const visibleTargetId = hostCardId ?? cardId;
     setSelectedThreadId(threadIdByNodeId.get(visibleTargetId));
     selectSingleNode(visibleTargetId);
-    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    if (compactSidebar) setCompactSidebarOpen(false);
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     void fitNodesInVisibleCanvas([visibleTargetId], duration);
   });
@@ -2432,11 +2575,11 @@ function CanvasSurface({
   );
   const viewerDefaultExplorerOpen =
     !popup && panel?.kind === "workspaceFile" ? (panel.explorerOpen ?? false) : false;
-  const viewer = file && project?.workspaceRoot && (
+  const viewer = file && projectWorkspaceRoot && project && (
     <FilePreviewPanel
       key={popup ? "popup" : viewerDefaultExplorerOpen ? "dock-explorer" : "dock"}
       environmentId={environmentId}
-      cwd={project.workspaceRoot}
+      cwd={projectWorkspaceRoot}
       projectName={project.title}
       projectId={board.projectId}
       relativePath={file.path}
@@ -2473,11 +2616,13 @@ function CanvasSurface({
         openWorkspaceFile,
         toggleFilesPanel,
         filesPanelOpen,
+        showFiles: showProjectTools,
+        showDiff: showProjectTools,
         comment,
         removeComment,
         commentsFor,
         projectId: board.projectId,
-        cwd: project?.workspaceRoot,
+        cwd: projectWorkspaceRoot,
         defaultModelSelection,
         effortDisplay: settings.effortDisplay,
         sendShortcut: settings.sendShortcut,
@@ -2760,7 +2905,7 @@ function CanvasSurface({
               event.dataTransfer.dropEffect = "copy";
             }}
             onDrop={onDrop}
-            defaultViewport={board.viewport ?? { x: 0, y: 0, zoom: 1 }}
+            defaultViewport={initialViewport}
             deleteKeyCode={canEdit && !popupOpen ? DELETE_KEYS : null}
             nodesConnectable={canEdit}
             edgesReconnectable={canEdit}
@@ -2823,14 +2968,20 @@ function CanvasSurface({
               orientation="horizontal"
               showInteractive={false}
               showFitView={false}
-              className="mb-[106px]!"
+              className={cn("mb-[116px]! @max-[48rem]:mb-[260px]!", overlaySidebar && "invisible")}
             />
-            <MiniMap position="bottom-right" pannable zoomable />
+            <MiniMap
+              position="bottom-right"
+              className={cn("@max-[48rem]:mb-[160px]!", overlaySidebar && "invisible")}
+              pannable
+              zoomable
+            />
           </ReactFlow>
           <CanvasSidebar
+            key={board.id}
             environmentId={environmentId}
             board={board}
-            projectTitle={project?.title}
+            projectTitle={isScratchCanvas ? gt`No project` : project?.title}
             snapshot={snapshot}
             threads={threads}
             settledThreads={settledThreads}
@@ -2866,8 +3017,10 @@ function CanvasSurface({
             onFocusCard={focusCard}
           />
           <div
+            ref={setToolbarElement}
             className={cn(
-              "pointer-events-auto absolute right-3 z-20 flex items-center gap-1 rounded-xl border border-border bg-card/95 px-1.5 py-1 shadow-md backdrop-blur-md",
+              "pointer-events-auto absolute right-3 z-20 flex @max-[32rem]:mt-13 items-center gap-1 rounded-xl border border-border bg-card/95 px-1.5 py-1 shadow-md backdrop-blur-md",
+              sidebarOpen && "@max-[32rem]:invisible",
               isElectron ? "top-[var(--workspace-topbar-height)]" : "top-3",
             )}
           >
@@ -2880,11 +3033,12 @@ function CanvasSurface({
               onClick={tidy}
             >
               <LayoutGridIcon />
-              <span className="hidden sm:inline">{tidyLabel}</span>
+              <span className="hidden @min-[40rem]:inline">{tidyLabel}</span>
             </Button>
             <Button
               size="sm"
               variant="ghost-muted"
+              aria-label={gt`Fit view`}
               onClick={() => {
                 const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
                   ? 0
@@ -2896,7 +3050,7 @@ function CanvasSurface({
               }}
             >
               <MaximizeIcon />
-              <span className="hidden sm:inline">
+              <span className="hidden @min-[40rem]:inline">
                 <T>Fit view</T>
               </span>
             </Button>
@@ -2912,8 +3066,11 @@ function CanvasSurface({
           )}
           <div
             className={cn(
-              "pointer-events-none absolute inset-x-0 bottom-5 z-10 flex flex-col items-center gap-2 px-2",
-              sidebarOpen && !sidebar.isMobile && "md:pl-82",
+              "pointer-events-none absolute inset-x-0 bottom-5 z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] justify-items-center gap-y-2 px-2 [&>*]:col-start-2 [&>*]:min-w-0",
+              overlaySidebar && "invisible",
+              sidebarOpen && !compactSidebar
+                ? "@min-[48rem]:grid-cols-[minmax(296px,1fr)_auto_minmax(164px,1fr)]"
+                : "@min-[48rem]:grid-cols-[minmax(0,1fr)_auto_minmax(164px,1fr)]",
             )}
           >
             {selectedSlices.length > 0 && (
@@ -3029,6 +3186,21 @@ function CanvasSurface({
               </div>
             </div>
           </div>
+          {shownPreviewMiniPlayer ? (
+            <CanvasPreviewMiniPlayer
+              key={previewMiniPlayerSourceKey(shownPreviewMiniPlayer.source)}
+              threadRef={panelRef}
+              miniPlayer={shownPreviewMiniPlayer}
+              surfaceElement={surfaceElement}
+              toolbarElement={toolbarElement}
+              onOpenInPanel={(source) => {
+                if (source.kind !== "browser") return;
+                setActivePreviewTab(panelRef, source.tabId);
+                if (compactSidebar) setCompactSidebarOpen(false);
+                setPanel({ kind: "browser" });
+              }}
+            />
+          ) : null}
         </div>
         {popup && (
           <Dialog
@@ -3084,7 +3256,7 @@ function CanvasSurface({
             <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
               {panel.kind === "workspaceFile" ? (
                 <>
-                  <span className="text-xs font-medium">{gt`File`}</span>
+                  <span className="text-xs font-medium">{panel.path ? gt`File` : gt`Files`}</span>
                   {pendingDot}
                   {panel.path !== null && (
                     <Button
@@ -3180,6 +3352,7 @@ function CanvasSurface({
                     threadRef={panelRef}
                     visible
                     onAttachAnnotation={canEdit ? attachPreview : null}
+                    onPictureInPicture={() => setPanel(undefined)}
                   />
                 ) : (
                   <DiffPanel
@@ -3204,6 +3377,7 @@ function CanvasSurface({
           <ImportSessionDialog
             board={board}
             environmentId={environmentId}
+            isScratch={isScratchCanvas}
             flushLayout={flushLayout}
             onClose={() => setImportOpen(false)}
             onImported={({ delta, focusNodeId }) => {

@@ -27,16 +27,18 @@ export function CanvasPanelButtons({
       >
         <GlobeIcon />
       </Button>
-      <Button
-        size={card ? "icon-xs" : "icon-sm"}
-        variant="ghost-muted"
-        title={diff}
-        aria-label={diff}
-        onClick={() => canvas.openPanel("diff", card, version)}
-      >
-        <GitCompareIcon />
-      </Button>
-      {showFiles && (
+      {canvas.showDiff && (
+        <Button
+          size={card ? "icon-xs" : "icon-sm"}
+          variant="ghost-muted"
+          title={diff}
+          aria-label={diff}
+          onClick={() => canvas.openPanel("diff", card, version)}
+        >
+          <GitCompareIcon />
+        </Button>
+      )}
+      {showFiles && canvas.showFiles && (
         <Button
           size="icon-sm"
           variant={canvas.filesPanelOpen ? "secondary" : "ghost-muted"}

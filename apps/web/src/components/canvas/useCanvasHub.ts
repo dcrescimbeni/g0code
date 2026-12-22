@@ -1,8 +1,14 @@
 import { useSearch } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { buildCanvasHubProjectOptions, type CanvasHubEntry } from "./canvasHub";
-import { summarizeCanvasActivity } from "./canvasUnread";
-import { useCanvasCreationEnvironments } from "./useCreateCanvas";
+import {
+  buildCanvasHubProjectOptions,
+  NO_PROJECT_CANVAS_KEY,
+  type CanvasHubEntry,
+  type CanvasHubProjectOption,
+  type CanvasHubScratchProjectOption,
+} from "./canvasHub";
+import { summarizeCanvasActivity, type CanvasTone } from "./canvasUnread";
+import { useCanvasCreationEnvironments, useScratchCanvasEnvironmentId } from "./useCreateCanvas";
 import { groupBy } from "effect/Array";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -13,6 +19,10 @@ import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environment
 import { environmentServerConfigsAtom } from "~/state/server";
 import { useUiStateStore } from "~/uiStateStore";
 
+export type CanvasHubProjectOptionWithTone = CanvasHubProjectOption & {
+  readonly tone: CanvasTone;
+};
+
 export function useCanvasHub() {
   const gt = useGT();
   const projects = useProjects();
@@ -20,6 +30,7 @@ export function useCanvasHub() {
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const canvasCreationEnvironments = useCanvasCreationEnvironments();
+  const scratchCanvasEnvironmentId = useScratchCanvasEnvironmentId();
 
   const { entries: rawBoards, loading } = useAtomValue(
     canvasBoardsStateByEnvironment(JSON.stringify(connectedEnvironmentIds)),
@@ -36,17 +47,25 @@ export function useCanvasHub() {
       project,
     ]),
   );
+  const isScratchKey = (projectKey: string): boolean => {
+    const project = projectByKey.get(projectKey);
+    return (
+      project !== undefined &&
+      isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot)
+    );
+  };
 
   const entries: CanvasHubEntry[] = rawBoards.map(({ environmentId, board }) => {
-    const projectKey = scopedProjectKey(scopeProjectRef(environmentId, board.projectId));
-    const project = projectByKey.get(projectKey);
+    const physicalKey = scopedProjectKey(scopeProjectRef(environmentId, board.projectId));
+    const project = projectByKey.get(physicalKey);
+    const scratch = isScratchKey(physicalKey);
     return {
       key: `${environmentId}:${board.id}`,
       environmentId,
       environmentLabel: environmentLabelById.get(environmentId) ?? "",
       board,
-      projectKey,
-      projectTitle: project?.title ?? gt`Unknown project`,
+      projectKey: scratch ? NO_PROJECT_CANVAS_KEY : physicalKey,
+      projectTitle: scratch ? gt`No project` : (project?.title ?? gt`Unknown project`),
     };
   });
 
@@ -73,13 +92,45 @@ export function useCanvasHub() {
       tone: summarizeCanvasActivity(byProject[project.key] ?? [], seenBoards).tone,
     }),
   );
-  const activeProject = projectOptions.find((option) => option.key === selectedProjectKey) ?? null;
+
+  const noProjectBoards = byProject[NO_PROJECT_CANVAS_KEY] ?? [];
+  const noProjectOption: (CanvasHubScratchProjectOption & { readonly tone: CanvasTone }) | null =
+    noProjectBoards.length > 0 || scratchCanvasEnvironmentId !== null
+      ? {
+          key: NO_PROJECT_CANVAS_KEY,
+          isScratch: true,
+          environmentId: scratchCanvasEnvironmentId,
+          projectId: null,
+          title: gt`No project`,
+          environmentLabel:
+            scratchCanvasEnvironmentId !== null
+              ? (environmentLabelById.get(scratchCanvasEnvironmentId) ?? "")
+              : "",
+          canCreate: scratchCanvasEnvironmentId !== null,
+          boardCount: noProjectBoards.length,
+          tone: summarizeCanvasActivity(noProjectBoards, seenBoards).tone,
+        }
+      : null;
+
+  const normalizedSelectedKey =
+    selectedProjectKey !== undefined &&
+    (selectedProjectKey === NO_PROJECT_CANVAS_KEY || isScratchKey(selectedProjectKey))
+      ? NO_PROJECT_CANVAS_KEY
+      : selectedProjectKey;
+  const activeProject: CanvasHubProjectOptionWithTone | null =
+    normalizedSelectedKey === NO_PROJECT_CANVAS_KEY
+      ? noProjectOption
+      : (projectOptions.find((option) => option.key === normalizedSelectedKey) ?? null);
   const effectiveProjectKey = activeProject?.key ?? null;
-  const creatableProjects = projectOptions.filter((option) => option.canCreate);
+  const creatableProjects: readonly CanvasHubProjectOptionWithTone[] = [
+    ...(noProjectOption?.canCreate ? [noProjectOption] : []),
+    ...projectOptions.filter((option) => option.canCreate),
+  ];
 
   return {
     entries,
     loading,
+    noProjectOption,
     activeProject,
     effectiveProjectKey,
     projectOptions,

@@ -1,6 +1,10 @@
 import { isCanvasHubPage } from "./sidebar/mainAppLocation";
 import { useActiveCanvasProject } from "./canvas/useActiveCanvasProject";
-import { useCanvasCreationEnvironments, useCreateCanvas } from "./canvas/useCreateCanvas";
+import {
+  useCanvasCreationEnvironments,
+  useCreateCanvas,
+  useScratchCanvasEnvironmentId,
+} from "./canvas/useCreateCanvas";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -352,6 +356,7 @@ function openIntentView(
 }
 
 const NEW_THREAD_NO_PROJECT_VALUE = "new-thread-in:no-project";
+const NEW_CANVAS_NO_PROJECT_VALUE = "new-canvas-in:no-project";
 
 // A sync IPC read, so it runs once: switching frontends always reloads the window.
 let runningCustomFrontend: boolean | undefined;
@@ -575,7 +580,7 @@ function OpenCommandPaletteDialog(props: {
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
   const activeCanvasProject = useActiveCanvasProject();
-  const { createCanvas, creating: creatingCanvas } = useCreateCanvas();
+  const { createCanvas, createScratchCanvas, creating: creatingCanvas } = useCreateCanvas();
   const projects = useProjects();
   const issuesPanelEnvironmentId =
     environments.find((environment) => environment.serverConfig?.environment.capabilities.issues)
@@ -1580,18 +1585,57 @@ function OpenCommandPaletteDialog(props: {
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   const canvasEnvironmentIds = useCanvasCreationEnvironments();
+  const scratchCanvasEnvironmentId = useScratchCanvasEnvironmentId(currentProjectEnvironmentId);
   const canvasProjects = projectTargets.projects.filter((project) =>
     canvasEnvironmentIds.includes(project.environmentId),
   );
+  const canvasProjectItems = buildProjectTargetItems({
+    ...projectTargets,
+    projects: canvasProjects,
+    valuePrefix: "new-canvas-in",
+    runProject: (project) => createCanvas(scopeProjectRef(project.environmentId, project.id)),
+  });
+  const canvasItems: CommandPaletteActionItem[] =
+    scratchCanvasEnvironmentId === null
+      ? canvasProjectItems
+      : (() => {
+          const canvasProjectKeys = new Set(
+            canvasProjects.map((project) => `${project.environmentId}:${project.id}`),
+          );
+          const isTargetScratch = (
+            targetProject: (typeof projectPickerEntries)[number]["targetProject"],
+          ) =>
+            isScratchProject(targetProject, scratchWorkspaceRootFor(targetProject.environmentId));
+          const noProjectIndex = newThreadNoProjectIndex(
+            projectPickerEntries
+              .filter(
+                ({ targetProject }) =>
+                  isTargetScratch(targetProject) ||
+                  canvasProjectKeys.has(`${targetProject.environmentId}:${targetProject.id}`),
+              )
+              .map(({ group, targetProject, isPreferred }) => ({
+                isScratch: isTargetScratch(targetProject),
+                pinned: group.pinned,
+                isPreferred,
+              })),
+          );
+          return [
+            ...canvasProjectItems.slice(0, noProjectIndex),
+            {
+              kind: "action" as const,
+              value: NEW_CANVAS_NO_PROJECT_VALUE,
+              searchTerms: ["no project", "without project", "none"],
+              title: gt`No project`,
+              icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
+              run: () => createScratchCanvas(scratchCanvasEnvironmentId),
+            },
+            ...canvasProjectItems.slice(noProjectIndex),
+          ];
+        })();
   const canvasGroup = {
     value: NEW_CANVAS_IN_GROUP,
     label: gt`New canvas`,
-    items: buildProjectTargetItems({
-      ...projectTargets,
-      projects: canvasProjects,
-      valuePrefix: "new-canvas-in",
-      runProject: (project) => createCanvas(scopeProjectRef(project.environmentId, project.id)),
-    }),
+    items: canvasItems,
   };
   actionItems.push({
     kind: "action",
@@ -1603,7 +1647,7 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/canvases" });
     },
   });
-  if (canvasProjects.length > 0 && !creatingCanvas) {
+  if (canvasItems.length > 0 && !creatingCanvas) {
     actionItems.push({
       kind: "submenu",
       value: "action:new-canvas",
@@ -1612,6 +1656,16 @@ function OpenCommandPaletteDialog(props: {
       icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <LayoutGridIcon className={ADDON_ICON_CLASS} />,
       groups: [canvasGroup],
+    });
+  }
+  if (scratchCanvasEnvironmentId !== null && !creatingCanvas) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-canvas-without-project",
+      searchTerms: ["new canvas", "no project", "without project", "none", "board"],
+      title: gt`New canvas without a project`,
+      icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
+      run: () => createScratchCanvas(scratchCanvasEnvironmentId),
     });
   }
 
