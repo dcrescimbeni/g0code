@@ -5469,6 +5469,7 @@
   "3c5913885f50099a": "No run matches the filter.",
   "3c5a55eb59f37122": "Send again once it goes through or fails.",
   "3c5be802ccc64b05": "Open GitHub",
+  "36edee86036a4677": "Enjoying g0?",
   "3c5d56cf95f2d856": "Defaults to the hub's host name",
   "3c61027aa279aa3a": "Repository published",
   "3c6389b97a0c96f7": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
@@ -8040,6 +8041,7 @@
   "566344f3e35cbcd6": "Review the change below to remove your shortcut.",
   "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
   "567b7f461cf778d0": "Thanks for the star!",
+  "0a9f5852e102f161": "It really helps g0 grow.",
   "568aae4a722512f5": "Granted scopes",
   "568fddcf0fabb55d": [
     "Turn it on in ",
@@ -11721,6 +11723,10 @@
     ". Go home to choose a project or start a thread."
   ],
   "7cda14a9e8aaefb0": "Stopped",
+  "5024874613724c2a": ["Open ", ["address"], " in system browser"],
+  "9280baf3e54f17fa": ["Stop ", ["address"]],
+  "bb502140ec12ad5a": "Running server",
+  "40346db25c11ee0d": "Open preview",
   "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
   "7cdfefe912b362f2": "Right Panel: Close",
   "7ce2293d65777d54": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn T3 Connect on.",
@@ -13280,6 +13286,8 @@
   "8f3d078ad0b3d58a": "Contrast",
   "8f4547d7366e4b98": "(detached HEAD)",
   "07496c9ba4e7747b": "This Mac has Apple Silicon, but g0 is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
+  "7eed724136c8645d": "Download the latest DMG and drag g0 Code Canvas into Applications to update.",
+  "9865271062b7a1ec": "Download the latest installer from GitHub Releases to update g0.",
   "8f4856b31829e80b": "Theme appearance",
   "8f4c3f16439debac": "Toggle Sidebar",
   "8f629b89edf71eeb": [
@@ -18100,7 +18108,6 @@
   "c36d8cc2ca5c87b3": "Provider update failed",
   "c378c8beacc25fb8": ["Could not configure environment relay access: ", ["detail"]],
   "c38a2b82dbc18e94": "Show models",
-  "c38ec1ad5100c82e": "Manual update required",
   "c39d3d15fe08b066": "This run no longer lists it.",
   "c3a48b9bbe9004ae": "Show usage consumed",
   "c3b322e041dd88da": "Create a token",
@@ -20521,7 +20528,6 @@
   "db71c0643c33a4eb": "The picked run",
   "db8a12ebaa37d796": "Over 1 MB",
   "db8f903a7fe7f4bc": "That extension package does not match its advertised license.",
-  "db949852ac5b4c41": "It really helps T3 Code grow.",
   "db9a5b6f1dab6330": "done",
   "dbb01ccd9c779164": [
     [
@@ -20675,7 +20681,6 @@
   "dd2e77252c30ab9d": "No MCP servers configured on this environment.",
   "dd2ebe5b11195240": "Network exposure changes restart the backend and must be controlled where the server process is launched.",
   "dd34a9899eea60c4": "Settle group",
-  "dd3a8796f47ecdb8": "Enjoying T3 Code?",
   "dd3b83e636657ab8": ["Update ", ["name"]],
   "dd447f5d45485234": [["usedTokens"], " tokens used"],
   "dd46b84dfd8849bd": "Un-settle",

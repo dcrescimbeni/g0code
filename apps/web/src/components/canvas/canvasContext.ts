@@ -8,6 +8,7 @@ import type {
   CanvasNodeId,
   CanvasRollbackDiffInput,
   CanvasSliceSelector,
+  DiscoveredLocalServer,
   EnvironmentId,
   ModelSelection,
   ProjectId,
@@ -24,6 +25,7 @@ import type { getAppModelOptionsForInstance } from "~/modelSelection";
 import type { providerInstanceEntriesFor } from "~/providerInstances";
 
 import type { CanvasSlice } from "./canvasGraph";
+import type { CanvasRunningServer } from "./canvasServers";
 
 export type CanvasPromptMode = "image" | "continue";
 
@@ -31,7 +33,9 @@ export type FlowCanvasNode = Node<
   { card: CanvasNode; hasHeight: boolean; autoEdit?: boolean },
   CanvasNode["kind"]
 >;
-export type FlowCanvasEdge = Edge<{ edge: CanvasEdge }, "canvasArrow">;
+export type FlowCanvasServerNode = Node<{ server: CanvasRunningServer }, "server">;
+export type FlowCanvasBoardNode = FlowCanvasNode | FlowCanvasServerNode;
+export type FlowCanvasEdge = Edge<{ edge?: CanvasEdge; live?: boolean }, "canvasArrow">;
 
 export type CanvasResizeDirection = "horizontal" | "vertical" | "both";
 
@@ -56,6 +60,7 @@ export const CanvasContext = createContext<{
     card?: CanvasNode,
     version?: CanvasDiffVersionCheckpoint,
   ) => void;
+  openServerPreview: (server: DiscoveredLocalServer) => Promise<void>;
   commentsFor: (source: CanvasNode) => readonly ReviewCommentContext[];
   comment: (source: CanvasNode, comment: ReviewCommentContext) => Promise<boolean>;
   removeComment: (source: CanvasNode, id: string) => void;

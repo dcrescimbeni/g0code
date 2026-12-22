@@ -5522,6 +5522,7 @@
   "3c5913885f50099a": "Ninguna ejecución coincide con el filtro.",
   "3c5a55eb59f37122": "Vuelve a enviar cuando se complete o falle.",
   "3c5be802ccc64b05": "Abrir GitHub",
+  "36edee86036a4677": "Enjoying g0?",
   "3c5d56cf95f2d856": "Por defecto, el nombre de host del hub",
   "3c61027aa279aa3a": "Repositorio publicado",
   "3c6389b97a0c96f7": "Llenar las barras de límites del 0 % al 100 % usado en lugar de vaciar la cuota restante.",
@@ -8123,6 +8124,7 @@
   "566344f3e35cbcd6": "Revisa el cambio de abajo para quitar tu atajo.",
   "56658a30ce5e5c0a": "Elige un entorno para configurar sus exportaciones de telemetría.",
   "567b7f461cf778d0": "¡Gracias por la estrella!",
+  "0a9f5852e102f161": "It really helps g0 grow.",
   "568aae4a722512f5": "Ámbitos concedidos",
   "568fddcf0fabb55d": [
     "Actívalo en Ajustes → Labs de ",
@@ -11871,6 +11873,10 @@
     ". Vuelve al inicio para elegir un proyecto o iniciar un hilo."
   ],
   "7cda14a9e8aaefb0": "Detenido",
+  "5024874613724c2a": ["Abrir ", ["address"], " en el navegador del sistema"],
+  "9280baf3e54f17fa": ["Detener ", ["address"]],
+  "bb502140ec12ad5a": "Servidor en ejecución",
+  "40346db25c11ee0d": "Abrir vista previa",
   "7cdd2d273988c65d": "Endpoint de token, si no está en la dirección del emisor",
   "7cdfefe912b362f2": "Panel derecho: cerrar",
   "7ce2293d65777d54": "Este entorno solo está vinculado para publicar la actividad de los agentes, así que no puede aceptar conexiones. En ese equipo, abre Ajustes > Compartir y acceso y activa T3 Connect.",
@@ -13450,6 +13456,8 @@
   "8f3d078ad0b3d58a": "Contraste",
   "8f4547d7366e4b98": "(HEAD desacoplado)",
   "07496c9ba4e7747b": "Este Mac tiene Apple Silicon, pero g0 sigue ejecutando la versión para Intel con Rosetta. La próxima actualización de la app la sustituirá por la versión nativa para Apple Silicon.",
+  "7eed724136c8645d": "Download the latest DMG and drag g0 Code Canvas into Applications to update.",
+  "9865271062b7a1ec": "Download the latest installer from GitHub Releases to update g0.",
   "8f4856b31829e80b": "Apariencia del tema",
   "8f4c3f16439debac": "Alternar barra lateral",
   "8f629b89edf71eeb": [
@@ -18344,7 +18352,6 @@
   "c36d8cc2ca5c87b3": "Falló la actualización del proveedor",
   "c378c8beacc25fb8": ["No se pudo configurar el acceso del entorno al relay: ", ["detail"]],
   "c38a2b82dbc18e94": "Mostrar modelos",
-  "c38ec1ad5100c82e": "Se requiere una actualización manual",
   "c39d3d15fe08b066": "Esta ejecución ya no lo incluye.",
   "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "c3b322e041dd88da": "Crear un token",
@@ -20770,7 +20777,6 @@
   "db71c0643c33a4eb": "La ejecución elegida",
   "db8a12ebaa37d796": "Más de 1 MB",
   "db8f903a7fe7f4bc": "Ese paquete de extensión no coincide con la licencia que anuncia.",
-  "db949852ac5b4c41": "Ayuda mucho a que T3 Code crezca.",
   "db9a5b6f1dab6330": "terminada",
   "dbb01ccd9c779164": [
     [
@@ -20924,7 +20930,6 @@
   "dd2e77252c30ab9d": "No hay servidores MCP configurados en este entorno.",
   "dd2ebe5b11195240": "Los cambios de exposición de red reinician el backend y deben controlarse donde se inicia el proceso del servidor.",
   "dd34a9899eea60c4": "Finalizar grupo",
-  "dd3a8796f47ecdb8": "¿Te gusta T3 Code?",
   "dd3b83e636657ab8": ["Actualizar ", ["name"]],
   "dd447f5d45485234": [["usedTokens"], " tokens usados"],
   "dd46b84dfd8849bd": "Quitar de resueltos",

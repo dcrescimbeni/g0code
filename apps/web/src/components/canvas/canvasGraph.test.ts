@@ -13,6 +13,7 @@ import {
   ThreadId,
   type CanvasEdge,
   type CanvasNode,
+  type DiscoveredLocalServer,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -33,6 +34,12 @@ import {
 import { canvasBlockSnippet, resolveCanvasBlocks } from "./canvasContext";
 import { canvasReviewAnnotation } from "./canvasAnnotations";
 import { canvasNodeLabel, deriveCanvasThreads } from "./canvasThreads";
+import {
+  deriveCanvasRunningServers,
+  placeCanvasRunningServers,
+  SERVER_CARD_HEIGHT,
+  SERVER_CARD_WIDTH,
+} from "./canvasServers";
 
 const canvasId = CanvasId.make("test-canvas");
 const position = { x: 0, y: 0 };
@@ -542,5 +549,95 @@ describe("canvas context", () => {
       ["Beta", 1],
       ["Gamma", 0],
     ]);
+  });
+});
+
+describe("canvas running servers", () => {
+  const board = {
+    id: canvasId,
+    projectId: ProjectId.make("proj-a"),
+    title: "Canvas",
+    nodeCount: 2,
+    runningCount: 0,
+    pendingAttentionCount: 0,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+
+  function makeServer(
+    overrides: Partial<DiscoveredLocalServer> & { port: number },
+  ): DiscoveredLocalServer {
+    return {
+      host: "127.0.0.1",
+      url: `http://127.0.0.1:${overrides.port}`,
+      processName: "vite",
+      pid: 1000 + overrides.port,
+      terminal: null,
+      agent: null,
+      ...overrides,
+    };
+  }
+
+  it("matches only servers owned by this canvas and attaches them to the latest response card", () => {
+    const threadA = ThreadId.make("thread-a");
+    const threadSettled = ThreadId.make("thread-settled");
+    const threadOther = ThreadId.make("thread-other");
+
+    const prompt: CanvasNode = {
+      ...makeCanvasNode(canvasId, "prompt", { x: 0, y: 0 }),
+      backingThreadId: threadA,
+      updatedAt: "2026-01-01T00:01:00.000Z",
+    };
+    const responseOld: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: 0, y: 260 }),
+      backingThreadId: threadA,
+      updatedAt: "2026-01-01T00:02:00.000Z",
+    };
+    const responseNew: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: 0, y: 520 }),
+      backingThreadId: threadA,
+      updatedAt: "2026-01-01T00:03:00.000Z",
+    };
+    const settledCard: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: 400, y: 0 }),
+      backingThreadId: threadSettled,
+      settledAt: "2026-01-01T00:04:00.000Z",
+    };
+
+    const derived = deriveCanvasRunningServers(
+      { board, nodes: [prompt, responseOld, responseNew, settledCard], edges: [] },
+      [
+        makeServer({ port: 5173, agent: { threadId: threadA } }),
+        makeServer({ port: 3000, agent: { threadId: threadSettled } }),
+        makeServer({ port: 8080, agent: { threadId: threadOther } }),
+      ],
+    );
+
+    expect(derived.map((entry) => [entry.server.port, entry.sourceNodeId])).toEqual([
+      [3000, undefined],
+      [5173, responseNew.id],
+    ]);
+  });
+
+  it("places multiple servers next to their owner card without overlapping", () => {
+    const threadA = ThreadId.make("thread-a");
+    const response: CanvasNode = {
+      ...makeCanvasNode(canvasId, "response", { x: 100, y: 200 }),
+      backingThreadId: threadA,
+    };
+    const derived = deriveCanvasRunningServers({ board, nodes: [response], edges: [] }, [
+      makeServer({ port: 3000, agent: { threadId: threadA } }),
+      makeServer({ port: 5173, agent: { threadId: threadA } }),
+    ]);
+
+    const cardBoxes = new Map([[response.id, { x: 100, y: 200, width: 672, height: 240 }]]);
+    const positions = placeCanvasRunningServers(derived, cardBoxes);
+    const first = positions.get(derived[0]!.id)!;
+    const second = positions.get(derived[1]!.id)!;
+
+    expect(first.x).toBeGreaterThanOrEqual(100 + 672 + 48);
+    expect(second.x).toBe(first.x);
+    expect(second.y).toBeGreaterThanOrEqual(first.y + SERVER_CARD_HEIGHT + 48);
+    expect(SERVER_CARD_WIDTH).toBeGreaterThan(0);
   });
 });

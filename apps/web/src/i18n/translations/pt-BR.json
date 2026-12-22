@@ -5517,6 +5517,7 @@
   "3c5913885f50099a": "Nenhuma execução corresponde ao filtro.",
   "3c5a55eb59f37122": "Envie novamente quando ela for enviada ou falhar.",
   "3c5be802ccc64b05": "Abrir o GitHub",
+  "36edee86036a4677": "Enjoying g0?",
   "3c5d56cf95f2d856": "Usa o nome do host do hub por padrão",
   "3c61027aa279aa3a": "Repositório publicado",
   "3c6389b97a0c96f7": "Preencher as barras de limite de 0% a 100% usado em vez de esvaziar a cota restante.",
@@ -8103,6 +8104,7 @@
   "566344f3e35cbcd6": "Revise a alteração abaixo para remover seu atalho.",
   "56658a30ce5e5c0a": "Escolha um ambiente para configurar as exportações de telemetria dele.",
   "567b7f461cf778d0": "Obrigado pela estrela!",
+  "0a9f5852e102f161": "It really helps g0 grow.",
   "568aae4a722512f5": "Escopos concedidos",
   "568fddcf0fabb55d": [
     "Ative em Configurações → Labs de ",
@@ -11854,6 +11856,10 @@
     ". Volte ao início para escolher um projeto ou iniciar uma thread."
   ],
   "7cda14a9e8aaefb0": "Parado",
+  "5024874613724c2a": ["Abrir ", ["address"], " no navegador do sistema"],
+  "9280baf3e54f17fa": ["Parar ", ["address"]],
+  "bb502140ec12ad5a": "Servidor em execução",
+  "40346db25c11ee0d": "Abrir pré-visualização",
   "7cdd2d273988c65d": "Endpoint de token, se não estiver no endereço do emissor",
   "7cdfefe912b362f2": "Painel direito: fechar",
   "7ce2293d65777d54": "Este ambiente está vinculado apenas para publicar a atividade dos agentes, então não aceita conexões. Naquele computador, abra Configurações > Compartilhamento e acesso e ative o T3 Connect.",
@@ -13449,6 +13455,8 @@
   "8f3d078ad0b3d58a": "Contraste",
   "8f4547d7366e4b98": "(HEAD desanexado)",
   "07496c9ba4e7747b": "Este Mac tem Apple Silicon, mas o g0 ainda está rodando a versão Intel pelo Rosetta. A próxima atualização do app vai substituí-la pela versão nativa para Apple Silicon.",
+  "7eed724136c8645d": "Download the latest DMG and drag g0 Code Canvas into Applications to update.",
+  "9865271062b7a1ec": "Download the latest installer from GitHub Releases to update g0.",
   "8f4856b31829e80b": "Aparência do tema",
   "8f4c3f16439debac": "Alternar barra lateral",
   "8f629b89edf71eeb": [
@@ -18336,7 +18344,6 @@
   "c36d8cc2ca5c87b3": "Falha ao atualizar o provedor",
   "c378c8beacc25fb8": ["Não foi possível configurar o acesso do ambiente ao relay: ", ["detail"]],
   "c38a2b82dbc18e94": "Mostrar modelos",
-  "c38ec1ad5100c82e": "Atualização manual necessária",
   "c39d3d15fe08b066": "Esta execução não o lista mais.",
   "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "c3b322e041dd88da": "Criar um token",
@@ -20782,7 +20789,6 @@
   "db71c0643c33a4eb": "A execução selecionada",
   "db8a12ebaa37d796": "Mais de 1 MB",
   "db8f903a7fe7f4bc": "Esse pacote de extensão não corresponde à licença anunciada.",
-  "db949852ac5b4c41": "Isso ajuda muito o T3 Code a crescer.",
   "db9a5b6f1dab6330": "concluída",
   "dbb01ccd9c779164": [
     [
@@ -20936,7 +20942,6 @@
   "dd2e77252c30ab9d": "Nenhum servidor MCP configurado neste ambiente.",
   "dd2ebe5b11195240": "Mudanças na exposição na rede reiniciam o backend e precisam ser controladas onde o processo do servidor é iniciado.",
   "dd34a9899eea60c4": "Concluir grupo",
-  "dd3a8796f47ecdb8": "Está gostando do T3 Code?",
   "dd3b83e636657ab8": ["Atualizar ", ["name"]],
   "dd447f5d45485234": [["usedTokens"], " tokens usados"],
   "dd46b84dfd8849bd": "Reabrir",

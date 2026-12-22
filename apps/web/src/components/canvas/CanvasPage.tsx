@@ -20,6 +20,7 @@ import {
   reviewCommentContextId,
 } from "~/lib/composerContextRecords";
 import { PreviewPanelShell } from "../preview/PreviewPanelShell";
+import { openPreviewSession } from "../preview/openPreviewSession";
 import { CanvasPanelButtons } from "./CanvasPanelButtons";
 import {
   CanvasSelectionToolbar,
@@ -55,9 +56,11 @@ import {
 } from "@t3tools/shared/canvasGraph";
 import { useAtomValue } from "@effect/atom-react";
 import {
+  isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -76,6 +79,7 @@ import {
   type CanvasSnapshot,
   type CanvasDelta,
   type CanvasViewport,
+  type DiscoveredLocalServer,
   type EnvironmentId,
   type ModelSelection,
   type ProviderInstanceId,
@@ -142,6 +146,12 @@ import { isRichTextBoldShortcut, isSidebarToggleShortcut } from "~/keybindings";
 import { prepareImageForAttachment, readFileAsDataUrl } from "~/lib/imageCompression";
 import { cn, newMessageId } from "~/lib/utils";
 import { getAppModelOptionsForInstance } from "~/modelSelection";
+import { previewRuntimeFor } from "~/browser/previewRuntime";
+import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
+import { recordVisitForThread } from "~/browserHistoryStore";
+import { useDiscoveredPortsState } from "~/portDiscoveryState";
+import { setActivePreviewTab } from "~/previewStateStore";
+import { previewEnvironment } from "~/state/preview";
 import { providerInstanceEntriesFor } from "~/providerInstances";
 import { attachmentEnvironment } from "~/state/attachments";
 import { canvasEnvironment, persistCanvasAttachments } from "~/state/canvas";
@@ -161,8 +171,10 @@ import {
   type HighlightedBlocks,
   type CanvasPromptMode,
   type CanvasResizeDirection,
+  type FlowCanvasBoardNode,
   type FlowCanvasEdge,
   type FlowCanvasNode,
+  type FlowCanvasServerNode,
 } from "./canvasContext";
 import {
   annotationDraft,
@@ -184,9 +196,16 @@ import { CanvasArrowEdge } from "./edges/CanvasArrowEdge";
 import { DiffNode } from "./nodes/DiffNode";
 import { FileNode } from "./nodes/FileNode";
 import { ImageNode } from "./nodes/ImageNode";
+import {
+  deriveCanvasRunningServers,
+  placeCanvasRunningServers,
+  SERVER_CARD_HEIGHT,
+  SERVER_CARD_WIDTH,
+} from "./canvasServers";
 import { NoteNode } from "./nodes/NoteNode";
 import { PromptNode } from "./nodes/PromptNode";
 import { ResponseNode } from "./nodes/ResponseNode";
+import { ServerNode } from "./nodes/ServerNode";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 import "./canvas.css";
 
@@ -253,6 +272,7 @@ const NODE_TYPES = {
   file: FileNode,
   response: ResponseNode,
   diff: DiffNode,
+  server: ServerNode,
 } satisfies NodeTypes;
 const EDGE_TYPES = { canvasArrow: CanvasArrowEdge } satisfies EdgeTypes;
 const DELETE_KEYS = ["Backspace", "Delete"];
@@ -270,12 +290,12 @@ const STOP_PENDING_MAX_MS = 10_000;
 
 type Position = CanvasNode["position"];
 type LayoutPatch = Omit<CanvasLayoutPatch, "id">;
-type NodeView = Pick<FlowCanvasNode, "selected" | "measured" | "dragging" | "resizing"> & {
+type NodeView = Pick<FlowCanvasBoardNode, "selected" | "measured" | "dragging" | "resizing"> & {
   position?: Position;
   width?: number;
   height?: number;
 };
-type CanvasFlowProps = ReactFlowProps<FlowCanvasNode, FlowCanvasEdge>;
+type CanvasFlowProps = ReactFlowProps<FlowCanvasBoardNode, FlowCanvasEdge>;
 
 function modelOptionMemoryKey(instanceId: ProviderInstanceId, model: string) {
   return `${instanceId}\0${model}`;
@@ -384,7 +404,7 @@ function CanvasSurface({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
+  const flow = useReactFlow<FlowCanvasBoardNode, FlowCanvasEdge>();
   const lastFocus = useRef<string | undefined>(undefined);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reposition the React Flow viewport once per server focus request.
   useEffect(() => {
@@ -569,17 +589,23 @@ function CanvasSurface({
   const cancelRunCommand = useAtomCommand(canvasEnvironment.cancelRun);
   const steerRunCommand = useAtomCommand(canvasEnvironment.steerRun);
   const persistAttachments = useAtomCommand(persistCanvasAttachments);
+  const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
+  const discoveredServers = useDiscoveredPortsState(environmentId).servers;
   const actions = useCanvasBoardActions(environmentId, board);
 
   const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
   const visibleCards = snapshot.nodes.filter(isCanvasNodeVisible);
   const visibleIds = new Set(visibleCards.map(({ id }) => id));
+  const runningServers = deriveCanvasRunningServers(snapshot, discoveredServers);
+  const liveServerIds = new Set(runningServers.map(({ id }) => id));
   // A save can acknowledge a revision before the stream delivers the preceding progress delta.
   const [layoutResults, setLayoutResults] = useState<
     { revision: number; layout: CanvasLayoutPatch[] }[]
   >([]);
   const applied = layoutResults.filter(({ revision }) => revision <= snapshot.revision);
-  const hidden = [...nodeViews.keys()].filter((id) => !visibleIds.has(id as CanvasNodeId));
+  const hidden = [...nodeViews.keys()].filter(
+    (id) => !visibleIds.has(id as CanvasNodeId) && !liveServerIds.has(id),
+  );
   if (applied.length || hidden.length) {
     const next = new Map(nodeViews);
     for (const id of hidden) next.delete(id);
@@ -647,7 +673,7 @@ function CanvasSurface({
   const tidyLabel = tidySelection.size >= 2 ? gt`Tidy selection` : gt`Tidy`;
   const selectedCards = visibleCards.filter(({ id }) => nodeViews.get(id)?.selected);
 
-  const nodes: FlowCanvasNode[] = visibleCards.map((card) => ({
+  const cardNodes: FlowCanvasNode[] = visibleCards.map((card) => ({
     id: card.id,
     type: card.kind,
     // React Flow hides unmeasured cards, so their editors cannot take focus yet.
@@ -664,7 +690,30 @@ function CanvasSurface({
     draggable: canEdit,
     ...nodeViews.get(card.id),
   }));
-  const edges: FlowCanvasEdge[] = snapshot.edges
+  const cardBoxes = new Map(
+    cardNodes.map((node) => [
+      node.data.card.id,
+      {
+        x: node.position.x,
+        y: node.position.y,
+        width: node.measured?.width ?? node.width ?? CARD_WIDTH,
+        height: node.measured?.height ?? node.height ?? DEFAULT_PROMPT_HEIGHT,
+      },
+    ]),
+  );
+  const serverDefaultPositions = placeCanvasRunningServers(runningServers, cardBoxes);
+  const serverNodes: FlowCanvasServerNode[] = runningServers.map((entry) => ({
+    id: entry.id,
+    type: "server",
+    data: { server: entry },
+    position: serverDefaultPositions.get(entry.id) ?? { x: 120, y: 120 },
+    width: SERVER_CARD_WIDTH,
+    dragHandle: "[data-canvas-card-header]",
+    draggable: true,
+    ...nodeViews.get(entry.id),
+  }));
+  const nodes: FlowCanvasBoardNode[] = [...cardNodes, ...serverNodes];
+  const cardEdges: FlowCanvasEdge[] = snapshot.edges
     .filter(
       ({ sourceNodeId, targetNodeId }) =>
         visibleIds.has(sourceNodeId) && visibleIds.has(targetNodeId),
@@ -686,6 +735,34 @@ function CanvasSurface({
         selected: selectedEdges.has(edge.id),
       };
     });
+  const serverEdges: FlowCanvasEdge[] = serverNodes.flatMap((serverNode) => {
+    const sourceNodeId = serverNode.data.server.sourceNodeId;
+    if (!sourceNodeId) return [];
+    const sourceBox = cardBoxes.get(sourceNodeId);
+    if (!sourceBox) return [];
+    const handles = bestCanvasHandles(sourceBox, {
+      x: serverNode.position.x,
+      y: serverNode.position.y,
+      width: serverNode.measured?.width ?? serverNode.width ?? SERVER_CARD_WIDTH,
+      height: serverNode.measured?.height ?? serverNode.height ?? SERVER_CARD_HEIGHT,
+    });
+    return [
+      {
+        id: `edge:${sourceNodeId}:${serverNode.id}`,
+        type: "canvasArrow",
+        source: sourceNodeId,
+        target: serverNode.id,
+        sourceHandle: handles.sourceHandle,
+        targetHandle: handles.targetHandle,
+        selectable: false,
+        deletable: false,
+        reconnectable: false,
+        markerEnd: OUTPUT_MARKER,
+        data: { live: true },
+      },
+    ];
+  });
+  const edges: FlowCanvasEdge[] = [...cardEdges, ...serverEdges];
 
   const acceptDelta = useStableCallback((delta: CanvasDelta) =>
     setCommitted((current) => {
@@ -1127,7 +1204,7 @@ function CanvasSurface({
     drag.current = moving.length === 1 ? occupied() : null;
   });
 
-  const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasNode>>, void>(
+  const onNodesChange = useStableCallback<Parameters<OnNodesChange<FlowCanvasBoardNode>>, void>(
     (changes) => {
       const batch = [...changes].filter(
         (change) =>
@@ -1497,6 +1574,32 @@ function CanvasSurface({
       });
     },
   );
+  const openServerPreview = useStableCallback(async (server: DiscoveredLocalServer) => {
+    const resolvedUrl =
+      previewRuntimeFor(environmentId) === "server"
+        ? server.url
+        : resolveDiscoveredServerUrl(environmentId, server.url);
+    const result = await openPreviewSession({
+      openPreview,
+      threadRef: panelRef,
+      url: resolvedUrl,
+    });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add({
+          type: "error",
+          title: gt`Unable to open preview`,
+          description: thrownErrorMessage(error, m) ?? String(error),
+        });
+      }
+      return;
+    }
+    recordVisitForThread(panelRef, server.url);
+    setActivePreviewTab(panelRef, result.value.tabId);
+    if (sidebar.isMobile) setMobileSidebarOpen(false);
+    setPanel({ kind: "browser" });
+  });
   const draftFor = (source?: CanvasNode) =>
     pinned ?? annotationDraft(source, nodesById, outgoingContextById, outputsBySource);
   const panelDraft = draftFor(active);
@@ -2202,18 +2305,24 @@ function CanvasSurface({
     : undefined;
 
   const fitNodesInVisibleCanvas = useStableCallback(
-    async (nodeIds: readonly CanvasNodeId[], duration: number) => {
+    async (nodeIds: readonly string[], duration: number) => {
       const container = surface.current;
       if (!container || nodeIds.length === 0) return false;
-      const targetIds = new Set<CanvasNodeId>(nodeIds);
+      const targetIds = new Set<string>(nodeIds);
       let minX = Number.POSITIVE_INFINITY;
       let minY = Number.POSITIVE_INFINITY;
       let maxX = Number.NEGATIVE_INFINITY;
       let maxY = Number.NEGATIVE_INFINITY;
       for (const node of nodes) {
-        if (!targetIds.has(node.data.card.id)) continue;
-        const width = node.measured?.width ?? node.width ?? CARD_WIDTH;
-        const height = node.measured?.height ?? node.height ?? DEFAULT_PROMPT_HEIGHT;
+        if (!targetIds.has(node.id)) continue;
+        const width =
+          node.measured?.width ??
+          node.width ??
+          (node.type === "server" ? SERVER_CARD_WIDTH : CARD_WIDTH);
+        const height =
+          node.measured?.height ??
+          node.height ??
+          (node.type === "server" ? SERVER_CARD_HEIGHT : DEFAULT_PROMPT_HEIGHT);
         minX = Math.min(minX, node.position.x);
         minY = Math.min(minY, node.position.y);
         maxX = Math.max(maxX, node.position.x + width);
@@ -2360,6 +2469,7 @@ function CanvasSurface({
         markCardRead,
         markCardUnread,
         openPanel,
+        openServerPreview,
         openWorkspaceFile,
         toggleFilesPanel,
         filesPanelOpen,
@@ -2487,16 +2597,19 @@ function CanvasSurface({
               Promise<boolean>
             >(async (selection) => {
               if (canEdit) {
-                const deleteNodeIds = selection.nodes
+                const selectedCardNodes = selection.nodes.filter(
+                  (node): node is FlowCanvasNode => node.type !== "server",
+                );
+                const deleteNodeIds = selectedCardNodes
                   .filter(({ data }) => canDeleteNode(data.card.id))
                   .map(({ data }) => data.card.id);
                 const protectedIds = new Set(
-                  selection.nodes
+                  selectedCardNodes
                     .filter(({ data }) => !canDeleteNode(data.card.id))
                     .map(({ id }) => id),
                 );
                 const deleteEdgeIds = selection.edges.flatMap(({ data, source, target }) =>
-                  data &&
+                  data?.edge &&
                   !protectedIds.has(source) &&
                   !protectedIds.has(target) &&
                   data.edge.toolSummary?.status !== "running"
@@ -2699,7 +2812,7 @@ function CanvasSurface({
             )}
             <CanvasThreadFocusOverlay
               thread={focusedThread}
-              nodes={nodes}
+              nodes={cardNodes}
               {...(focusedThread &&
                 focusedThread.id === selectedThreadId &&
                 canEdit &&
@@ -2777,7 +2890,7 @@ function CanvasSurface({
                   ? 0
                   : 240;
                 void fitNodesInVisibleCanvas(
-                  visibleCards.map((card) => card.id),
+                  [...visibleCards.map((card) => card.id), ...serverNodes.map((node) => node.id)],
                   duration,
                 );
               }}

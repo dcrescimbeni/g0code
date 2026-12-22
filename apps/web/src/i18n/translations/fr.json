@@ -5547,6 +5547,7 @@
   "3c5913885f50099a": "Aucune exécution ne correspond au filtre.",
   "3c5a55eb59f37122": "Renvoyez une fois qu’il a abouti ou échoué.",
   "3c5be802ccc64b05": "Ouvrir GitHub",
+  "36edee86036a4677": "Enjoying g0?",
   "3c5d56cf95f2d856": "Par défaut, le nom d’hôte du hub",
   "3c61027aa279aa3a": "Dépôt publié",
   "3c6389b97a0c96f7": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
@@ -8157,6 +8158,7 @@
   "566344f3e35cbcd6": "Vérifiez la modification ci-dessous pour supprimer votre raccourci.",
   "56658a30ce5e5c0a": "Choisissez un environnement pour configurer ses exports de télémétrie.",
   "567b7f461cf778d0": "Merci pour l’étoile !",
+  "0a9f5852e102f161": "It really helps g0 grow.",
   "568aae4a722512f5": "Portées accordées",
   "568fddcf0fabb55d": [
     "Activez-les dans Paramètres → Labs de ",
@@ -11923,6 +11925,10 @@
     ". Revenez à l’accueil pour choisir un projet ou démarrer un fil."
   ],
   "7cda14a9e8aaefb0": "Arrêté",
+  "5024874613724c2a": ["Ouvrir ", ["address"], " dans le navigateur système"],
+  "9280baf3e54f17fa": ["Arrêter ", ["address"]],
+  "bb502140ec12ad5a": "Serveur en cours d'exécution",
+  "40346db25c11ee0d": "Ouvrir l'aperçu",
   "7cdd2d273988c65d": "Point de terminaison des jetons, s’il n’est pas à l’adresse de l’émetteur",
   "7cdfefe912b362f2": "Panneau de droite : fermer",
   "7ce2293d65777d54": "Cet environnement est associé uniquement pour publier l’activité des agents ; il ne peut donc pas accepter de connexions. Sur cet ordinateur, ouvrez Paramètres > Partage et accès et activez T3 Connect.",
@@ -13506,6 +13512,8 @@
   "8f3d078ad0b3d58a": "Contraste",
   "8f4547d7366e4b98": "(HEAD détachée)",
   "07496c9ba4e7747b": "Ce Mac est équipé d’Apple Silicon, mais g0 exécute encore la version Intel sous Rosetta. La prochaine mise à jour de l’app la remplacera par la version native Apple Silicon.",
+  "7eed724136c8645d": "Download the latest DMG and drag g0 Code Canvas into Applications to update.",
+  "9865271062b7a1ec": "Download the latest installer from GitHub Releases to update g0.",
   "8f4856b31829e80b": "Apparence du thème",
   "8f4c3f16439debac": "Afficher ou masquer la barre latérale",
   "8f629b89edf71eeb": [
@@ -18418,7 +18426,6 @@
     ["detail"]
   ],
   "c38a2b82dbc18e94": "Afficher les modèles",
-  "c38ec1ad5100c82e": "Mise à jour manuelle requise",
   "c39d3d15fe08b066": "Cette exécution ne le mentionne plus.",
   "c3a48b9bbe9004ae": "Afficher la consommation",
   "c3b322e041dd88da": "Créer un jeton",
@@ -20869,7 +20876,6 @@
   "db71c0643c33a4eb": "L'exécution sélectionnée",
   "db8a12ebaa37d796": "Plus de 1 Mo",
   "db8f903a7fe7f4bc": "Ce paquet d’extension ne correspond pas à la licence annoncée.",
-  "db949852ac5b4c41": "Ça aide vraiment T3 Code à grandir.",
   "db9a5b6f1dab6330": "terminée",
   "dbb01ccd9c779164": [
     [
@@ -21023,7 +21029,6 @@
   "dd2e77252c30ab9d": "Aucun serveur MCP configuré sur cet environnement.",
   "dd2ebe5b11195240": "Les changements d’exposition réseau redémarrent le backend et doivent être gérés là où le processus serveur est lancé.",
   "dd34a9899eea60c4": "Clore le groupe",
-  "dd3a8796f47ecdb8": "Vous aimez T3 Code ?",
   "dd3b83e636657ab8": ["Mettre à jour ", ["name"]],
   "dd447f5d45485234": [["usedTokens"], " tokens utilisés"],
   "dd46b84dfd8849bd": "Rouvrir",

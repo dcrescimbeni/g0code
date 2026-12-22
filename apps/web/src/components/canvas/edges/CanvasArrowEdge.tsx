@@ -75,6 +75,7 @@ export const CanvasArrowEdge = memo(function CanvasArrowEdge(props: EdgeProps<Fl
   const gt = useGT();
 
   const edge = props.data?.edge;
+  const live = props.data?.live === true;
   const changes = edge?.edgeKind === "changes";
   const [normalPath, normalX, normalY] =
     props.sourcePosition === props.targetPosition
@@ -106,7 +107,7 @@ export const CanvasArrowEdge = memo(function CanvasArrowEdge(props: EdgeProps<Fl
         id={props.id}
         path={path}
         {...(props.markerEnd ? { markerEnd: props.markerEnd } : {})}
-        data-canvas-edge={edge?.edgeKind}
+        data-canvas-edge={edge?.edgeKind ?? (live ? "context" : undefined)}
       />
       {edge && (summary || showSelector || changes) && (
         <EdgeLabelRenderer>

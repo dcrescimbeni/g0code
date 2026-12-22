@@ -5508,6 +5508,7 @@
   "3c5913885f50099a": "Kein Lauf passt zum Filter.",
   "3c5a55eb59f37122": "Sende erneut, sobald sie durch ist oder fehlschlägt.",
   "3c5be802ccc64b05": "GitHub öffnen",
+  "36edee86036a4677": "Enjoying g0?",
   "3c5d56cf95f2d856": "Standardmäßig der Hostname des Hubs",
   "3c61027aa279aa3a": "Repository veröffentlicht",
   "3c6389b97a0c96f7": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
@@ -8132,6 +8133,7 @@
   "566344f3e35cbcd6": "Prüfe die Änderung unten, um dein Tastenkürzel zu entfernen.",
   "56658a30ce5e5c0a": "Wähle eine Umgebung, um ihre Telemetrie-Exporte zu konfigurieren.",
   "567b7f461cf778d0": "Danke für den Stern!",
+  "0a9f5852e102f161": "It really helps g0 grow.",
   "568aae4a722512f5": "Erteilte Berechtigungen",
   "568fddcf0fabb55d": [
     "Aktiviere es in den Einstellungen → Labs von ",
@@ -11884,6 +11886,10 @@
     ". Gehe zur Startseite, um ein Projekt zu wählen oder einen Thread zu starten."
   ],
   "7cda14a9e8aaefb0": "Gestoppt",
+  "5024874613724c2a": [["address"], " im Systembrowser öffnen"],
+  "9280baf3e54f17fa": [["address"], " stoppen"],
+  "bb502140ec12ad5a": "Laufender Server",
+  "40346db25c11ee0d": "Vorschau öffnen",
   "7cdd2d273988c65d": "Token-Endpunkt, falls nicht unter der Adresse des Ausstellers",
   "7cdfefe912b362f2": "Rechter Bereich: Schließen",
   "7ce2293d65777d54": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect.",
@@ -13458,6 +13464,8 @@
   "8f3d078ad0b3d58a": "Kontrast",
   "8f4547d7366e4b98": "(Detached HEAD)",
   "07496c9ba4e7747b": "Dieser Mac hat Apple Silicon, aber g0 läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
+  "7eed724136c8645d": "Download the latest DMG and drag g0 Code Canvas into Applications to update.",
+  "9865271062b7a1ec": "Download the latest installer from GitHub Releases to update g0.",
   "8f4856b31829e80b": "Darstellung des Designs",
   "8f4c3f16439debac": "Seitenleiste umschalten",
   "8f629b89edf71eeb": [
@@ -18380,7 +18388,6 @@
   "c36d8cc2ca5c87b3": "Anbieter-Update fehlgeschlagen",
   "c378c8beacc25fb8": ["Relay-Zugriff der Umgebung konnte nicht konfiguriert werden: ", ["detail"]],
   "c38a2b82dbc18e94": "Modelle anzeigen",
-  "c38ec1ad5100c82e": "Manuelles Update erforderlich",
   "c39d3d15fe08b066": "Diese Ausführung führt es nicht mehr auf.",
   "c3a48b9bbe9004ae": "Verbrauchte Nutzung anzeigen",
   "c3b322e041dd88da": "Token erstellen",
@@ -20844,7 +20851,6 @@
   "db71c0643c33a4eb": "Der gewählte Lauf",
   "db8a12ebaa37d796": "Über 1 MB",
   "db8f903a7fe7f4bc": "Dieses Erweiterungspaket passt nicht zur angegebenen Lizenz.",
-  "db949852ac5b4c41": "Das hilft T3 Code wirklich beim Wachsen.",
   "db9a5b6f1dab6330": "fertig",
   "dbb01ccd9c779164": [
     [
@@ -20998,7 +21004,6 @@
   "dd2e77252c30ab9d": "In dieser Umgebung sind keine MCP-Server konfiguriert.",
   "dd2ebe5b11195240": "Änderungen an der Netzwerkfreigabe starten das Backend neu und müssen dort gesteuert werden, wo der Serverprozess gestartet wird.",
   "dd34a9899eea60c4": "Gruppe abschließen",
-  "dd3a8796f47ecdb8": "Gefällt dir T3 Code?",
   "dd3b83e636657ab8": [["name"], " aktualisieren"],
   "dd447f5d45485234": [["usedTokens"], " Tokens genutzt"],
   "dd46b84dfd8849bd": "Erledigt aufheben",
