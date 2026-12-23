@@ -1609,6 +1609,7 @@
   "123cfce37039602e": "Checkout indisponível",
   "123d5a1dc0423a93": ["Conflita com ", ["commands"], "."],
   "1257b2804c3bff36": "Ajustar visualização",
+  "89b585f966505a58": "Novo prompt",
   "125988c7cb4700a3": "Verificando o acesso…",
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
   "126a28a1ad4b2d57": "Conecte um ambiente para escolher o modelo de geração de texto dele.",
@@ -18297,6 +18298,28 @@
   "c28f63d5f6bd956f": "Não foi possível retomar a execução",
   "c29302a15d3678f6": "Custo por velocidade",
   "c29416482a667933": [["count"], " cartões"],
+  "c176af1c63b97b85": [["count"], " cartões selecionados"],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": [["prompts"], " prompt ignorado"],
+        "other": [["prompts"], " prompts ignorados"]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": [["placeholders"], " cartão vazio ignorado"],
+        "other": [["placeholders"], " cartões vazios ignorados"]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Limpar seleção de cartões",
   "c29d5f2a4c4e6870": "Adicionar host Simlock",
   "c2a156c79373dce9": "Comando de criação",
   "c2ab637b0bf64772": "Conectando ao seu desktop…",

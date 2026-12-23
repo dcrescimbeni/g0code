@@ -143,6 +143,11 @@
   cursor: grabbing;
 }
 
+[data-canvas-surface][data-canvas-shift-held] .react-flow__nodesselection,
+[data-canvas-surface][data-canvas-shift-held] .react-flow__nodesselection-rect {
+  pointer-events: none !important;
+}
+
 [data-canvas-surface][data-canvas-mode="pan"] {
   .react-flow__node,
   .react-flow__edge,

@@ -106,6 +106,7 @@ import {
   ViewportPortal,
   SelectionMode,
   useReactFlow,
+  useReactFlowStoreApi,
   type EdgeTypes,
   type NodeTypes,
   type OnNodesChange,
@@ -114,7 +115,7 @@ import {
 } from "@xyflow/react";
 import { Atom, AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { T, useGT, useMessages } from "gt-react";
+import { T, part, plural, useGT, useMessages } from "gt-react";
 import {
   ImportIcon,
   ArrowRightToLineIcon,
@@ -202,12 +203,14 @@ import {
 import {
   annotationDraft,
   bundleCanvasSlices,
+  canSupplyCanvasContext,
   canvasEdgeHandles,
   CANVAS_SLICE_DRAG_TYPE,
   centeredCardPosition,
   DEFAULT_PROMPT_HEIGHT,
   makeCanvasNode,
   makeContextEdge,
+  placeCanvasGroupPrompt,
   promptPositionAtDrop,
   wholeCard,
   type CanvasSlice,
@@ -499,6 +502,7 @@ function CanvasSurface({
   const gt = useGT();
   const m = useMessages();
   const flow = useReactFlow<FlowCanvasBoardNode, FlowCanvasEdge>();
+  const { optionsStore } = useReactFlowStoreApi<FlowCanvasBoardNode, FlowCanvasEdge>();
   const lastFocus = useRef<string | undefined>(undefined);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reposition the React Flow viewport once per server focus request.
   useEffect(() => {
@@ -544,6 +548,7 @@ function CanvasSurface({
     window.matchMedia?.("(pointer: coarse)")?.matches ? "pan" : "select",
   );
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [shiftHeld, setShiftHeld] = useState(false);
   const effectiveMode = spaceHeld ? "pan" : mode;
   const selectLabel = gt({ context: "Canvas selection tool" })`Select (V)`;
   const panLabel = gt({ context: "Canvas hand tool" })`Pan (H)`;
@@ -791,11 +796,12 @@ function CanvasSurface({
       (noteBody === undefined || noteBody === nodesById.get(nodeId)?.markdown) &&
       (diffVersion === undefined || diffVersion === nodesById.get(nodeId)?.activeDiffVersion),
   );
-  const tidySelection = new Set(
-    visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
-  );
-  const tidyLabel = tidySelection.size >= 2 ? gt`Tidy selection` : gt`Tidy`;
   const selectedCards = visibleCards.filter(({ id }) => nodeViews.get(id)?.selected);
+  const selectedCanvasNodeIds = new Set(selectedCards.map(({ id }) => id));
+  const tidyLabel = selectedCards.length >= 2 ? gt`Tidy selection` : gt`Tidy`;
+  const contextCards = selectedCards.filter(canSupplyCanvasContext);
+  const prompts = selectedCards.filter((card) => card.kind === "prompt").length;
+  const placeholders = selectedCards.length - contextCards.length - prompts;
 
   const cardNodes: FlowCanvasNode[] = visibleCards.map((card) => ({
     id: card.id,
@@ -1055,7 +1061,7 @@ function CanvasSurface({
 
   const tidy = useStableCallback(async () => {
     if (!canEdit || tidying) return;
-    const plan = tidyCanvas(snapshot.nodes, occupied(), snapshot.edges, tidySelection);
+    const plan = tidyCanvas(snapshot.nodes, occupied(), snapshot.edges, selectedCanvasNodeIds);
     if (!plan) return;
     setTidying(true);
     if (queuedLayout.current.size && !(await flushLayout())) {
@@ -1086,27 +1092,49 @@ function CanvasSurface({
   const saveVisibleCard = async (
     card: CanvasNode,
     changes: Omit<CanvasSaveGraphInput, "canvasId"> = { createNodes: [card] },
+    fitPrompt = false,
   ) => {
     const view = flow.getViewport();
-    const shift = (start: number, size: number, available: number, endMargin = 24) =>
-      Math.max(24 - start, Math.min(0, available - start - size * view.zoom - endMargin));
     const bounds = surface.current;
+    const zoom =
+      fitPrompt && bounds
+        ? Math.max(
+            0.2,
+            Math.min(
+              view.zoom,
+              (bounds.clientWidth - outlineInset - 48) / CARD_WIDTH,
+              (bounds.clientHeight - 104) / DEFAULT_PROMPT_HEIGHT,
+            ),
+          )
+        : view.zoom;
+    const cx = bounds ? outlineInset + (bounds.clientWidth - outlineInset) / 2 : 0;
+    const cy = bounds ? bounds.clientHeight / 2 : 0;
+    const baseX = zoom === view.zoom ? view.x : cx - ((cx - view.x) / view.zoom) * zoom;
+    const baseY = zoom === view.zoom ? view.y : cy - ((cy - view.y) / view.zoom) * zoom;
+    const shift = (start: number, size: number, available: number, endMargin = 24) =>
+      Math.max(24 - start, Math.min(0, available - start - size * zoom - endMargin));
     const dx = bounds
       ? shift(
-          view.x + card.position.x * view.zoom - outlineInset,
+          baseX + card.position.x * zoom - outlineInset,
           card.width ?? CARD_WIDTH,
           bounds.clientWidth - outlineInset,
         )
       : 0;
     const dy = bounds
-      ? shift(view.y + card.position.y * view.zoom, card.height ?? 240, bounds.clientHeight, 80)
+      ? shift(
+          baseY + card.position.y * zoom,
+          card.height ?? DEFAULT_PROMPT_HEIGHT,
+          bounds.clientHeight,
+          80,
+        )
       : 0;
-    const viewport = { ...view, x: view.x + dx, y: view.y + dy };
+    const moved = dx || dy || zoom !== view.zoom;
+    const viewport = { zoom, x: baseX + dx, y: baseY + dy };
     const saved = await save({
       ...changes,
-      ...((dx || dy || !board.viewport) && { viewport }),
+      ...((moved || !board.viewport) && { viewport }),
     });
-    if (saved && (dx || dy)) void flow.setViewport(viewport);
+    if (saved && moved) void flow.setViewport(viewport);
     return saved;
   };
 
@@ -1323,6 +1351,7 @@ function CanvasSurface({
   const activateCard = useStableCallback((id: CanvasNodeId) => {
     markCardRead(id);
     const card = nodesById.get(id);
+    if (card?.kind === "prompt" && id === newEditorId) setNewEditorId(undefined);
     if (card?.kind === "prompt" && !outputsBySource.has(id)) setTargetId(id);
     else if (!pinned && card && card.kind !== "image" && card.kind !== "file") setTargetId(id);
   });
@@ -1437,15 +1466,17 @@ function CanvasSurface({
     },
   );
 
-  const selectSingleNode = useStableCallback((id: CanvasNodeId) => {
+  const setCardSelection = useStableCallback((id?: CanvasNodeId) => {
+    optionsStore.setState({ nodesSelectionActive: false });
     setNodeViews((current) => {
       const next = new Map(current);
       for (const [nodeId, view] of current) {
         if (view.selected) next.set(nodeId, { ...view, selected: false });
       }
-      next.set(id, { ...next.get(id), selected: true });
+      if (id) next.set(id, { ...next.get(id), selected: true });
       return next;
     });
+    setSelectedEdges((current) => (current.size ? new Set() : current));
   });
 
   const viewportCenter = useStableCallback(() => {
@@ -1466,7 +1497,7 @@ function CanvasSurface({
       const card = makeCanvasNode(board.id, kind, position);
       if (!markdown) setNewEditorId(card.id);
       const saved = await saveVisibleCard(kind === "note" ? { ...card, markdown } : card);
-      if (saved) selectSingleNode(card.id);
+      if (saved) setCardSelection(card.id);
     },
   );
 
@@ -1505,16 +1536,34 @@ function CanvasSurface({
       if (mode) setNewEditorId(prompt.id);
       const changes = { createNodes: [prompt], upsertEdges: edges };
       const saved = await (mode || !context.length
-        ? saveVisibleCard(prompt, changes)
+        ? saveVisibleCard(prompt, changes, mode === "continue" && context.length > 1)
         : save(changes));
+      if (!saved && mode) setNewEditorId(undefined);
       if (saved && (!context.length || mode === "continue")) {
         setTargetId(prompt.id);
-        selectSingleNode(prompt.id);
+        setCardSelection(prompt.id);
         if (!context.length) setSelectedThreadId(prompt.id);
       }
       return saved;
     },
   );
+
+  const promptFromSelection = () => {
+    if (!canEdit || contextCards.length < 2) return;
+    const boxes = occupied();
+    const contextIds = new Set(contextCards.map(({ id }) => id));
+    const sources = boxes.filter(({ id }) => contextIds.has(id as CanvasNodeId));
+    if (!sources.length) return;
+    void addPrompt(
+      placeCanvasGroupPrompt(sources, boxes),
+      contextCards.map(({ id, title }) => ({
+        nodeId: id,
+        selector: wholeCard,
+        label: title ?? gt`Whole card`,
+      })),
+      "continue",
+    );
+  };
 
   const pullSlices = useStableCallback(
     async (context: readonly CanvasSlice[], mode?: CanvasPromptMode) => {
@@ -2215,6 +2264,7 @@ function CanvasSurface({
     const keyDown = (event: KeyboardEvent) => {
       if (filePanelRef.current && event.composedPath().includes(filePanelRef.current)) return;
       altHeld.current = event.altKey;
+      if (event.shiftKey || event.key === "Shift") setShiftHeld(true);
       if (event.altKey) setGuides(null);
       if (event.key === "Escape") endDrag();
       const target = event.target;
@@ -2242,7 +2292,10 @@ function CanvasSurface({
         const key = event.key.toLowerCase();
         if (key === "v") setMode("select");
         if (key === "h") setMode("pan");
-        if (event.key === "Escape") setSelectedThreadId(undefined);
+        if (event.key === "Escape") {
+          setSelectedThreadId(undefined);
+          setCardSelection();
+        }
       }
       if (!space) return;
       event.preventDefault();
@@ -2251,9 +2304,11 @@ function CanvasSurface({
     const release = () => {
       endDrag();
       setSpaceHeld(false);
+      setShiftHeld(false);
     };
     const keyUp = (event: KeyboardEvent) => {
       altHeld.current = event.altKey;
+      if (!event.shiftKey || event.key === "Shift") setShiftHeld(false);
       if (event.code === "Space") setSpaceHeld(false);
     };
     const visibilityChange = () => {
@@ -2271,7 +2326,7 @@ function CanvasSurface({
       view.removeEventListener("pointercancel", endDrag);
       view.removeEventListener("blur", release);
     };
-  }, [endDrag, mode, undoTidy, popupOpen]);
+  }, [endDrag, mode, undoTidy, popupOpen, setCardSelection]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- receive board paste events unless an editor or dialog owns the paste
   useEffect(() => {
@@ -2358,13 +2413,7 @@ function CanvasSurface({
         (runningNodes.has(reconnecting.targetNodeId) || runningNodes.has(target.id))
       )
         return false;
-      if (
-        source.kind === "prompt" ||
-        (source.kind === "image" && !source.imageAttachmentId) ||
-        (source.kind === "file" && !source.fileAttachmentId) ||
-        target.kind !== "prompt"
-      )
-        return false;
+      if (!canSupplyCanvasContext(source) || target.kind !== "prompt") return false;
       if (selectorKind === "whole_card") {
         return !incomingById
           .get(target.id)
@@ -2378,9 +2427,7 @@ function CanvasSurface({
       return true;
     }
     return (
-      source.kind !== "prompt" &&
-      (source.kind !== "image" || !!source.imageAttachmentId) &&
-      (source.kind !== "file" || !!source.fileAttachmentId) &&
+      canSupplyCanvasContext(source) &&
       target.kind === "prompt" &&
       !incomingById
         .get(target.id)
@@ -2438,9 +2485,6 @@ function CanvasSurface({
     runningNodes,
     unreadNodeIds,
     attentionByNodeId,
-  );
-  const selectedCanvasNodeIds = new Set<CanvasNodeId>(
-    visibleCards.filter((card) => nodeViews.get(card.id)?.selected).map((card) => card.id),
   );
   const activeFocusThreadId = hoveredThreadId ?? selectedThreadId;
   const focusedThread = activeFocusThreadId
@@ -2503,7 +2547,7 @@ function CanvasSurface({
     markCardRead(cardId);
     const visibleTargetId = hostCardId ?? cardId;
     setSelectedThreadId(threadIdByNodeId.get(visibleTargetId));
-    selectSingleNode(visibleTargetId);
+    setCardSelection(visibleTargetId);
     if (compactSidebar) setCompactSidebarOpen(false);
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     void fitNodesInVisibleCanvas([visibleTargetId], duration);
@@ -2690,6 +2734,7 @@ function CanvasSurface({
           }}
           data-canvas-surface
           data-canvas-mode={effectiveMode}
+          data-canvas-shift-held={shiftHeld ? "" : undefined}
           data-canvas-reconnecting={reconnectingKind ?? undefined}
           className="@container relative min-h-0 min-w-0 flex-1"
           onPointerDownCapture={(event) => {
@@ -2702,17 +2747,7 @@ function CanvasSurface({
               !event.target.classList.contains("react-flow__pane")
             )
               return;
-            setNodeViews((current) => {
-              let changed = false;
-              const next = new Map(current);
-              for (const [id, view] of current) {
-                if (!view.selected) continue;
-                next.set(id, { ...view, selected: false });
-                changed = true;
-              }
-              return changed ? next : current;
-            });
-            setSelectedEdges((current) => (current.size ? new Set() : current));
+            setCardSelection();
           }}
         >
           <ReactFlow
@@ -3073,6 +3108,45 @@ function CanvasSurface({
                 : "@min-[48rem]:grid-cols-[minmax(0,1fr)_auto_minmax(164px,1fr)]",
             )}
           >
+            {contextCards.length >= 2 && (
+              <div
+                role="region"
+                aria-label={gt`Canvas selection`}
+                className="pointer-events-auto flex items-center gap-2 rounded-xl border border-border bg-card p-2 pl-3 text-sm shadow-lg"
+              >
+                <span>
+                  {prompts || placeholders
+                    ? gt`${{ count: contextCards.length }} cards`
+                    : gt`${{ count: contextCards.length }} cards selected`}
+                  {prompts > 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      {gt`${plural({ prompts }, { one: part`${{ prompts }} prompt skipped`, other: part`${{ prompts }} prompts skipped` })}`}
+                    </>
+                  )}
+                  {placeholders > 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      {gt`${plural({ placeholders }, { one: part`${{ placeholders }} placeholder skipped`, other: part`${{ placeholders }} placeholders skipped` })}`}
+                    </>
+                  )}
+                </span>
+                <Button size="sm" disabled={!canEdit} onClick={promptFromSelection}>
+                  <PlusIcon />
+                  <T>New prompt</T>
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Clear card selection`}
+                  onClick={() => setCardSelection()}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            )}
             {selectedSlices.length > 0 && (
               <div
                 role="region"

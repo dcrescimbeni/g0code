@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import {
   bestCanvasHandles,
+  placeCanvasCard,
   CARD_WIDTH,
   type CanvasCardBox,
   type CanvasHandleSide,
@@ -76,6 +77,42 @@ export function makeContextEdge(
     edgeKind: "context",
     selector,
   };
+}
+
+export function canSupplyCanvasContext(card: CanvasNode) {
+  return (
+    card.kind !== "prompt" &&
+    (card.kind !== "image" || !!card.imageAttachmentId) &&
+    (card.kind !== "file" || !!card.fileAttachmentId)
+  );
+}
+
+export function placeCanvasGroupPrompt(
+  group: readonly CanvasCardBox[],
+  occupied: readonly CanvasCardBox[],
+) {
+  const gap = 48;
+  const x = Math.max(...group.map((box) => box.x + box.width)) + gap;
+  const top = Math.min(...group.map((box) => box.y));
+  const bottom = Math.max(...group.map((box) => box.y + box.height));
+  const center = (top + bottom - DEFAULT_PROMPT_HEIGHT) / 2;
+  const obstacles = occupied.filter((box) => box.x + box.width + gap > x);
+  const at = (y: number) => placeCanvasCard({ x, y }, obstacles, DEFAULT_PROMPT_HEIGHT);
+  let best = at(center);
+  let distance = best.x - x;
+  // The nearest opening is on the center line or just above or below an obstacle.
+  for (const box of obstacles) {
+    for (const y of [box.y - gap - DEFAULT_PROMPT_HEIGHT, box.y + box.height + gap]) {
+      if (Math.abs(y - center) >= distance) continue;
+      const candidate = at(y);
+      const delta = Math.hypot(candidate.x - x, y - center);
+      if (delta < distance) {
+        distance = delta;
+        best = candidate;
+      }
+    }
+  }
+  return best;
 }
 
 export function centeredCardPosition(

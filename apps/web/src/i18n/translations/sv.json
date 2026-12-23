@@ -1596,6 +1596,7 @@
   "123cfce37039602e": "Utcheckningen är inte tillgänglig",
   "123d5a1dc0423a93": ["Krockar med ", ["commands"], "."],
   "1257b2804c3bff36": "Anpassa vyn",
+  "89b585f966505a58": "Ny prompt",
   "125988c7cb4700a3": "Kontrollerar åtkomst…",
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "126a28a1ad4b2d57": "Anslut en miljö för att välja dess modell för textgenerering.",
@@ -18170,6 +18171,28 @@
   "c28f63d5f6bd956f": "Kunde inte återuppta körningen",
   "c29302a15d3678f6": "Kostnad per hastighet",
   "c29416482a667933": [["count"], " kort"],
+  "c176af1c63b97b85": [["count"], " markerade kort"],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": [["prompts"], " prompt hoppades över"],
+        "other": [["prompts"], " prompter hoppades över"]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": [["placeholders"], " platshållare hoppades över"],
+        "other": [["placeholders"], " platshållare hoppades över"]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Avmarkera kort",
   "c29d5f2a4c4e6870": "Lägg till Simlock-värd",
   "c2a156c79373dce9": "Kommando för att skapa",
   "c2ab637b0bf64772": "Ansluter till ditt skrivbord…",

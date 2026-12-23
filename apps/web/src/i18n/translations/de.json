@@ -1602,6 +1602,7 @@
   "123cfce37039602e": "Checkout nicht verfügbar",
   "123d5a1dc0423a93": ["Kollidiert mit ", ["commands"], "."],
   "1257b2804c3bff36": "Ansicht einpassen",
+  "89b585f966505a58": "Neuer Prompt",
   "125988c7cb4700a3": "Zugriff wird geprüft…",
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "126a28a1ad4b2d57": "Verbinde eine Umgebung, um ihr Modell für Textgenerierung zu wählen.",
@@ -18341,6 +18342,28 @@
   "c28f63d5f6bd956f": "Die Ausführung konnte nicht fortgesetzt werden",
   "c29302a15d3678f6": "Kosten nach Geschwindigkeit",
   "c29416482a667933": [["count"], " Karten"],
+  "c176af1c63b97b85": [["count"], " Karten ausgewählt"],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": [["prompts"], " Prompt übersprungen"],
+        "other": [["prompts"], " Prompts übersprungen"]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": [["placeholders"], " Platzhalter übersprungen"],
+        "other": [["placeholders"], " Platzhalter übersprungen"]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Kartenauswahl aufheben",
   "c29d5f2a4c4e6870": "Simlock-Host hinzufügen",
   "c2a156c79373dce9": "Befehl zum Erstellen",
   "c2ab637b0bf64772": "Verbindung mit deinem Desktop…",

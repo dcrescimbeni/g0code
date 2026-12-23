@@ -1606,6 +1606,7 @@
   "123cfce37039602e": "Checkout no disponible",
   "123d5a1dc0423a93": ["Entra en conflicto con ", ["commands"], "."],
   "1257b2804c3bff36": "Ajustar vista",
+  "89b585f966505a58": "Nuevo prompt",
   "125988c7cb4700a3": "Comprobando el acceso…",
   "1264a8595d7f54c0": "El reloj de este dispositivo no está en hora",
   "126a28a1ad4b2d57": "Conecta un entorno para elegir su modelo de generación de texto.",
@@ -18305,6 +18306,28 @@
   "c28f63d5f6bd956f": "No se pudo reanudar la ejecución",
   "c29302a15d3678f6": "Coste por velocidad",
   "c29416482a667933": [["count"], " tarjetas"],
+  "c176af1c63b97b85": [["count"], " tarjetas seleccionadas"],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": ["Se omitió ", ["prompts"], " prompt"],
+        "other": ["Se omitieron ", ["prompts"], " prompts"]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": ["Se omitió ", ["placeholders"], " tarjeta vacía"],
+        "other": ["Se omitieron ", ["placeholders"], " tarjetas vacías"]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Borrar selección de tarjetas",
   "c29d5f2a4c4e6870": "Añadir host de Simlock",
   "c2a156c79373dce9": "Comando de creación",
   "c2ab637b0bf64772": "Conectando con tu escritorio…",

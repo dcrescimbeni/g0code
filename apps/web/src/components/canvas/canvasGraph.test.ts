@@ -1,5 +1,6 @@
 import {
   bestCanvasHandles,
+  CARD_WIDTH,
   hotResumeSource,
   placeCanvasCard,
   placeCanvasChild,
@@ -23,6 +24,7 @@ import {
   DEFAULT_PROMPT_HEIGHT,
   makeCanvasNode,
   makeContextEdge,
+  placeCanvasGroupPrompt,
   promptPositionAtDrop,
   wholeCard,
 } from "./canvasGraph";
@@ -202,6 +204,21 @@ describe("canvas context", () => {
     const sibling = placeCanvasChild([parent], [{ ...child, width: 510, height: 260 }, parent]);
     expect(sibling.y).toBe(child.y);
     expect(sibling.x).toBeGreaterThan(child.x + 510);
+  });
+
+  it("places a group prompt beside the rightmost card and takes the nearest clear gap", () => {
+    const group = [
+      { x: 0, y: 0, width: 300, height: 200 },
+      { x: 100, y: 300, width: 500, height: 300 },
+    ];
+    const x = 648;
+    const y = (600 - DEFAULT_PROMPT_HEIGHT) / 2;
+    expect(placeCanvasGroupPrompt(group, group)).toEqual({ x, y });
+    const blocker = { x, y: y + 40, width: CARD_WIDTH, height: 300 };
+    expect(placeCanvasGroupPrompt(group, [...group, blocker])).toEqual({
+      x,
+      y: blocker.y - DEFAULT_PROMPT_HEIGHT - 48,
+    });
   });
 
   it("picks facing side handles once from relative positions and aligns dropped prompts", () => {

@@ -1594,6 +1594,7 @@
   "123cfce37039602e": "Unavailable checkout",
   "123d5a1dc0423a93": ["Conflicts with ", ["commands"], "."],
   "1257b2804c3bff36": "Fit view",
+  "89b585f966505a58": "New prompt",
   "125988c7cb4700a3": "Checking access…",
   "1264a8595d7f54c0": "This device's clock is off",
   "126a28a1ad4b2d57": "Connect an environment to choose its text generation model.",
@@ -18061,6 +18062,28 @@
   "c28f63d5f6bd956f": "Could not resume the run",
   "c29302a15d3678f6": "Cost by speed",
   "c29416482a667933": [["count"], " cards"],
+  "c176af1c63b97b85": [["count"], " cards selected"],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": [["prompts"], " prompt skipped"],
+        "other": [["prompts"], " prompts skipped"]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": [["placeholders"], " placeholder skipped"],
+        "other": [["placeholders"], " placeholders skipped"]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Clear card selection",
   "c29d5f2a4c4e6870": "Add Simlock host",
   "c2a156c79373dce9": "Create command",
   "c2ab637b0bf64772": "Connecting to your desktop…",

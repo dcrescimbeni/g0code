@@ -1628,6 +1628,7 @@
   "123cfce37039602e": "Checkout indisponible",
   "123d5a1dc0423a93": ["En conflit avec ", ["commands"], "."],
   "1257b2804c3bff36": "Ajuster la vue",
+  "89b585f966505a58": "Nouveau prompt",
   "125988c7cb4700a3": "Vérification de l’accès…",
   "1264a8595d7f54c0": "L’horloge de cet appareil est décalée",
   "126a28a1ad4b2d57": "Connectez un environnement pour choisir son modèle de génération de texte.",
@@ -18376,6 +18377,28 @@
   "c28f63d5f6bd956f": "Impossible de reprendre l’exécution",
   "c29302a15d3678f6": "Coût par vitesse",
   "c29416482a667933": [["count"], " cartes"],
+  "c176af1c63b97b85": [["count"], " cartes sélectionnées"],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": [["prompts"], " prompt ignoré"],
+        "other": [["prompts"], " prompts ignorés"]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": [["placeholders"], " emplacement vide ignoré"],
+        "other": [["placeholders"], " emplacements vides ignorés"]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Désélectionner les cartes",
   "c29d5f2a4c4e6870": "Ajouter un hôte Simlock",
   "c2a156c79373dce9": "Commande de création",
   "c2ab637b0bf64772": "Connexion à votre bureau…",

@@ -1715,6 +1715,7 @@
   "123cfce37039602e": "Niedostępny checkout",
   "123d5a1dc0423a93": ["Konflikt z ", ["commands"], "."],
   "1257b2804c3bff36": "Dopasuj widok",
+  "89b585f966505a58": "Nowy prompt",
   "125988c7cb4700a3": "Sprawdzanie dostępu…",
   "1264a8595d7f54c0": "Zegar tego urządzenia jest źle ustawiony",
   "126a28a1ad4b2d57": "Połącz środowisko, aby wybrać jego model generowania tekstu.",
@@ -19582,6 +19583,28 @@
   "c28f63d5f6bd956f": "Nie udało się wznowić uruchomienia",
   "c29302a15d3678f6": "Koszt według szybkości",
   "c29416482a667933": ["Liczba kart: ", ["count"]],
+  "c176af1c63b97b85": ["Wybrane karty: ", ["count"]],
+  "a03ccd53e1349667": [
+    [
+      "prompts",
+      "plural",
+      {
+        "one": ["Pominięte prompty: ", ["prompts"]],
+        "other": ["Pominięte prompty: ", ["prompts"]]
+      }
+    ]
+  ],
+  "eee80d573f288454": [
+    [
+      "placeholders",
+      "plural",
+      {
+        "one": ["Pominięte puste karty: ", ["placeholders"]],
+        "other": ["Pominięte puste karty: ", ["placeholders"]]
+      }
+    ]
+  ],
+  "21ef8938571d70f1": "Odznacz karty",
   "c29d5f2a4c4e6870": "Dodaj hosta Simlock",
   "c2a156c79373dce9": "Polecenie tworzenia",
   "c2ab637b0bf64772": "Łączenie z Twoim pulpitem…",
