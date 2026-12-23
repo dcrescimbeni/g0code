@@ -23,6 +23,7 @@ interface Props {
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => void;
+  onPictureInPicture?: (tabId: string) => void;
 }
 
 export function PreviewPanel({
@@ -33,6 +34,7 @@ export function PreviewPanel({
   visible,
   onAttachAnnotation,
   onSendAnnotation,
+  onPictureInPicture,
 }: Props) {
   const available = usePreviewAvailable(threadRef.environmentId);
   const gt = useGT();
@@ -60,6 +62,7 @@ export function PreviewPanel({
         visible={visible}
         onAttachAnnotation={onAttachAnnotation}
         {...(onSendAnnotation ? { onSendAnnotation } : {})}
+        {...(onPictureInPicture ? { onPictureInPicture } : {})}
       />
     </PreviewPanelShell>
   );

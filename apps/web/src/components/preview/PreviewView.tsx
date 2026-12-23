@@ -137,6 +137,7 @@ interface Props {
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => void;
+  onPictureInPicture?: (tabId: string) => void;
 }
 
 function previewProfileName(
@@ -200,6 +201,7 @@ export function PreviewView({
   visible,
   onAttachAnnotation,
   onSendAnnotation,
+  onPictureInPicture,
 }: Props) {
   const gt = useGT();
   const messages = useMessages();
@@ -533,6 +535,7 @@ export function PreviewView({
     if (!tabId) return;
     usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(tabId));
     useRightPanelStore.getState().close(threadRef);
+    onPictureInPicture?.(tabId);
   };
 
   const desktopCall = (op: ((tabId: string) => Promise<void>) | undefined) => () => {

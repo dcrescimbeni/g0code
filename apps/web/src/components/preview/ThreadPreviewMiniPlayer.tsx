@@ -62,8 +62,10 @@ import {
   PREVIEW_MINI_PLAYER_CORNER_RADIUS,
   PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX,
   type PreviewMiniPlayerFrame,
+  type PreviewMiniPlayerObstacles,
   resolveDeviceMiniPlayerCornerRadius,
   resolveDeviceMiniPlayerSourceSize,
+  resolvePreviewMiniPlayerFrame,
 } from "./previewMiniPlayerLayout";
 import {
   miniPlayerDeviceViewId,
@@ -77,6 +79,10 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 interface Props {
   readonly threadRef: ScopedThreadRef;
   readonly miniPlayer: PreviewMiniPlayerState;
+  /** Bounds when rendered outside `ChatCanvas`; omits chat-canvas layout coupling. */
+  readonly container?: PreviewMiniPlayerSize | null | undefined;
+  readonly obstacles?: PreviewMiniPlayerObstacles | undefined;
+  readonly onOpenInPanel?: ((source: PreviewMiniPlayerSource) => void) | undefined;
 }
 
 const frameCornerRadius = () => PREVIEW_MINI_PLAYER_CORNER_RADIUS;
@@ -95,7 +101,13 @@ const RESIZE_HANDLES: ReadonlyArray<{
   { direction: "southeast", className: "-bottom-2 -right-2 size-4 cursor-nwse-resize" },
 ];
 
-export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
+export function ThreadPreviewMiniPlayer({
+  threadRef,
+  miniPlayer,
+  container,
+  obstacles,
+  onOpenInPanel,
+}: Props) {
   const { source } = miniPlayer;
   return source.kind === "browser" ? (
     <BrowserMiniPlayer
@@ -103,6 +115,9 @@ export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
       threadRef={threadRef}
       tabId={source.tabId}
       miniPlayer={miniPlayer}
+      container={container}
+      obstacles={obstacles}
+      onOpenInPanel={onOpenInPanel}
     />
   ) : (
     <DeviceMiniPlayer
@@ -110,6 +125,9 @@ export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
       threadRef={threadRef}
       source={source}
       miniPlayer={miniPlayer}
+      container={container}
+      obstacles={obstacles}
+      onOpenInPanel={onOpenInPanel}
     />
   );
 }
@@ -118,6 +136,9 @@ function BrowserMiniPlayer({
   threadRef: hostRef,
   tabId,
   miniPlayer,
+  container,
+  obstacles,
+  onOpenInPanel,
 }: Props & { readonly tabId: string }) {
   const m = useMessages();
   const gt = useGT();
@@ -141,6 +162,10 @@ function BrowserMiniPlayer({
 
   const openInPanel = () => {
     usePreviewMiniPlayerStore.getState().close(hostRef);
+    if (onOpenInPanel) {
+      onOpenInPanel(miniPlayer.source);
+      return;
+    }
     useRightPanelStore.getState().openBrowser(hostRef, tabId);
   };
 
@@ -185,6 +210,8 @@ function BrowserMiniPlayer({
       threadRef={hostRef}
       miniPlayer={miniPlayer}
       sourceSize={sourceSize}
+      container={container}
+      obstacles={obstacles}
       label={gt`Floating browser preview`}
       recording={recording}
       onOpenInPanel={foreign ? undefined : openInPanel}
@@ -284,6 +311,9 @@ function DeviceMiniPlayer({
   threadRef,
   source,
   miniPlayer,
+  container,
+  obstacles,
+  onOpenInPanel,
 }: Props & { readonly source: Extract<PreviewMiniPlayerSource, { kind: "device" }> }) {
   const gt = useGT();
   const { state: deviceState } = useDeviceState(threadRef.environmentId);
@@ -300,6 +330,10 @@ function DeviceMiniPlayer({
 
   const openInPanel = () => {
     usePreviewMiniPlayerStore.getState().close(threadRef);
+    if (onOpenInPanel) {
+      onOpenInPanel(source);
+      return;
+    }
     useRightPanelStore.getState().openDevice(threadRef, {
       hostId: source.hostId,
       deviceId: source.deviceId,
@@ -313,6 +347,8 @@ function DeviceMiniPlayer({
       threadRef={threadRef}
       miniPlayer={miniPlayer}
       sourceSize={sourceSize}
+      container={container}
+      obstacles={obstacles}
       label={gt`Floating device preview`}
       onOpenInPanel={openInPanel}
       cornerRadius={cornerRadius}
@@ -344,6 +380,8 @@ function MiniPlayerShell({
   threadRef,
   miniPlayer,
   sourceSize,
+  container: explicitContainer,
+  obstacles,
   label,
   onOpenInPanel,
   pillActions,
@@ -354,6 +392,8 @@ function MiniPlayerShell({
   readonly threadRef: ScopedThreadRef;
   readonly miniPlayer: PreviewMiniPlayerState;
   readonly sourceSize: PreviewMiniPlayerSize;
+  readonly container?: PreviewMiniPlayerSize | null | undefined;
+  readonly obstacles?: PreviewMiniPlayerObstacles | undefined;
   readonly label: string;
   /** Absent for another thread's browser, which the host's panel cannot hold. */
   readonly onOpenInPanel: (() => void) | undefined;
@@ -382,10 +422,25 @@ function MiniPlayerShell({
     view.document.addEventListener("pointerdown", dismiss, true);
     return () => view.document.removeEventListener("pointerdown", dismiss, true);
   }, [pillOpen, view]);
-  const container = canvas?.container ?? null;
+  const container = explicitContainer ?? canvas?.container ?? null;
   const sourceKey = previewMiniPlayerSourceKey(miniPlayer.source);
   const heldSourceKey = streamedSourceKey(threadRef, sourceKey);
-  const frame = canvas?.previewKey === sourceKey ? canvas.layout.frame : null;
+  const heldSource = useHeldSourceSize((state) =>
+    explicitContainer && state?.key === heldSourceKey ? state.source : null,
+  );
+  const frame = explicitContainer
+    ? explicitContainer.width > 0 && explicitContainer.height > 0
+      ? resolvePreviewMiniPlayerFrame({
+          width: miniPlayer.width,
+          position: miniPlayer.position,
+          source: heldSource ?? sourceSize,
+          container: explicitContainer,
+          ...(obstacles ? { obstacles } : {}),
+        })
+      : null
+    : canvas?.previewKey === sourceKey
+      ? canvas.layout.frame
+      : null;
 
   const radius = frame ? cornerRadius(frame) : PREVIEW_MINI_PLAYER_CORNER_RADIUS;
   const pillInset = Math.max(8, Math.round(radius * 0.55));
