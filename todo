@@ -4,23 +4,33 @@
 
 ## to do
 
-[ ] would be nice if we could have cards from the actual code, so I can pull them as refrences and check the code, and write alongside it... thoughts?
+[ ] update latest DMG
+
+[ ] fix bug with multiple cards and multiple images
+
+[ ] collapse cards => reduce visual clutter... also, could be collapsed branches?
+
+[ ] add files as cards, so I can have them around, can pin them, and write direcly in them, like here, because sometimes the modal + pin is not a good UX
+
+[ ] add icons same as threads for projects
+
+[ ] "back" to all canvases should preserve the previous site, for example if the user navigated from "all canvases" then should return to all canvasees, but if the user navigated from a certain project, it should go back to that project
 
 ---
 
 ## launch
 
-[ ] updated piano video
+[x] updated piano video
 
 [ ] feature video
 
-[ ] website
+[x] website
 
 [x] rebrand and isolation
 
 [x] README
 
-[~] executable (DMG built locally; still needs GitHub Release upload)
+[x] executable (DMG built locally; still needs GitHub Release upload)
 
 ---
 
