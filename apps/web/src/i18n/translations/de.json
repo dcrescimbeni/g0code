@@ -4357,7 +4357,6 @@
   "316902c450bb7c62": "Andere Clients konnten nicht widerrufen werden",
   "316ac452c3c225a4": "Hochformat",
   "317762e783657573": [["machines"], ": lesen und handeln"],
-  "3177a863dfa6c81b": "Sitzung fortsetzen",
   "3185100fcff5e9b5": "Committen ist derzeit nicht verfügbar.",
   "318dd11ac35246e4": "Nebenchat öffnen",
   "318e47cb88f2b022": "Clients auf diesem Rechner",
@@ -13644,7 +13643,6 @@
   "9118979e7d982335": "Bereit für Review",
   "9119efe941b9fc8c": "Gesperrt",
   "911b93b1f5237e0a": ["Agent-Token · ", ["label"]],
-  "912412d8a780bc38": "Kontext wird geprüft…",
   "912e2ec7f0916961": "ausstehend",
   "912e399e7987bff4": "Du hast das Profillimit erreicht. Lösche ein Profil oder importiere in ein bestehendes.",
   "912fa18b4e5bb780": "Erledigt aufheben",
@@ -23804,7 +23802,6 @@
     " erledigt"
   ],
   "fc3b6bf340ccc47b": "Arbeitsbereichspfad",
-  "fc3b7d0c33293d22": "Neue Sitzung mit gewähltem Kontext",
   "fc41173bcd7495a4": "Anteil",
   "fc4d22d805be5987": "Konto",
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",

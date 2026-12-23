@@ -4368,7 +4368,6 @@
   "316902c450bb7c62": "No se pudieron revocar los demás clientes",
   "316ac452c3c225a4": "Vertical",
   "317762e783657573": [["machines"], " leer y actuar"],
-  "3177a863dfa6c81b": "Reanudar la sesión",
   "3185100fcff5e9b5": "El commit no está disponible en este momento.",
   "318dd11ac35246e4": "Abrir chat lateral",
   "318e47cb88f2b022": "Clientes de esta máquina",
@@ -13636,7 +13635,6 @@
   "9118979e7d982335": "Lista para revisión",
   "9119efe941b9fc8c": "Bloqueada",
   "911b93b1f5237e0a": ["Token de agente · ", ["label"]],
-  "912412d8a780bc38": "Comprobando el contexto…",
   "912e2ec7f0916961": "pendiente",
   "912e399e7987bff4": "Has alcanzado el límite de perfiles. Elimina un perfil o importa en uno existente.",
   "912fa18b4e5bb780": "Quitar de resueltos",
@@ -23725,7 +23723,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Ruta del espacio de trabajo",
-  "fc3b7d0c33293d22": "Nueva sesión con contexto seleccionado",
   "fc41173bcd7495a4": "Proporción",
   "fc4d22d805be5987": "Cuenta",
   "fc504215ae399b8d": "Obtener el estado del navegador de vista previa",

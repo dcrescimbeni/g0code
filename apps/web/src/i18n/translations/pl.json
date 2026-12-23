@@ -4608,7 +4608,6 @@
   "316902c450bb7c62": "Nie udało się unieważnić innych klientów",
   "316ac452c3c225a4": "Pionowo",
   "317762e783657573": [["machines"], ": odczyt i działanie"],
-  "3177a863dfa6c81b": "Wznów sesję",
   "3185100fcff5e9b5": "Commit jest obecnie niedostępny.",
   "318dd11ac35246e4": "Otwórz czat boczny",
   "318e47cb88f2b022": "Klienci na tym komputerze",
@@ -14504,7 +14503,6 @@
   "9118979e7d982335": "Gotowy do przeglądu",
   "9119efe941b9fc8c": "Zablokowany",
   "911b93b1f5237e0a": ["Token agenta · ", ["label"]],
-  "912412d8a780bc38": "Sprawdzanie kontekstu…",
   "912e2ec7f0916961": "w kolejce",
   "912e399e7987bff4": "Osiągnięto limit profili. Usuń profil albo zaimportuj do istniejącego.",
   "912fa18b4e5bb780": "Cofnij dokończenie",
@@ -25397,7 +25395,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Ścieżka obszaru roboczego",
-  "fc3b7d0c33293d22": "Nowa sesja z wybranym kontekstem",
   "fc41173bcd7495a4": "Udział",
   "fc4d22d805be5987": "Konto",
   "fc504215ae399b8d": "Pobierz stan przeglądarki podglądu",

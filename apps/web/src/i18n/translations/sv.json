@@ -4353,7 +4353,6 @@
   "316902c450bb7c62": "Kunde inte återkalla andra klienter",
   "316ac452c3c225a4": "Stående",
   "317762e783657573": [["machines"], " läser och agerar"],
-  "3177a863dfa6c81b": "Återuppta sessionen",
   "3185100fcff5e9b5": "Commit är inte tillgängligt just nu.",
   "318dd11ac35246e4": "Öppna sidochatt",
   "318e47cb88f2b022": "Klienter på den här datorn",
@@ -13538,7 +13537,6 @@
   "9118979e7d982335": "Redo för granskning",
   "9119efe941b9fc8c": "Låst",
   "911b93b1f5237e0a": ["Agenttoken · ", ["label"]],
-  "912412d8a780bc38": "Kontrollerar kontexten…",
   "912e2ec7f0916961": "väntande",
   "912e399e7987bff4": "Du har nått gränsen för profiler. Ta bort en profil eller importera till en befintlig.",
   "912fa18b4e5bb780": "Markera som ej klar",
@@ -23586,7 +23584,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Arbetsytans sökväg",
-  "fc3b7d0c33293d22": "Ny session med vald kontext",
   "fc41173bcd7495a4": "Andel",
   "fc4d22d805be5987": "Konto",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",

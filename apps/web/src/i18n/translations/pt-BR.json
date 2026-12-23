@@ -4368,7 +4368,6 @@
   "316902c450bb7c62": "Não foi possível revogar os outros clientes",
   "316ac452c3c225a4": "Retrato",
   "317762e783657573": [["machines"], ": ler e agir"],
-  "3177a863dfa6c81b": "Retomar sessão",
   "3185100fcff5e9b5": "O commit não está disponível no momento.",
   "318dd11ac35246e4": "Abrir chat paralelo",
   "318e47cb88f2b022": "Clientes nesta máquina",
@@ -13635,7 +13634,6 @@
   "9118979e7d982335": "Pronto para revisão",
   "9119efe941b9fc8c": "Bloqueado",
   "911b93b1f5237e0a": ["Token de agente · ", ["label"]],
-  "912412d8a780bc38": "Verificando contexto…",
   "912e2ec7f0916961": "pendente",
   "912e399e7987bff4": "Você atingiu o limite de perfis. Exclua um perfil ou importe para um existente.",
   "912fa18b4e5bb780": "Reabrir",
@@ -23750,7 +23748,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Caminho do workspace",
-  "fc3b7d0c33293d22": "Nova sessão com contexto selecionado",
   "fc41173bcd7495a4": "Participação",
   "fc4d22d805be5987": "Conta",
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",

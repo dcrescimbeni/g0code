@@ -53,10 +53,8 @@ import { isProviderInstancePickerReady } from "~/providerInstances";
 import { Spinner } from "~/components/ui/spinner";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
-import { useEnvironmentThread } from "~/state/threads";
 
 import { useCanvas, type FlowCanvasNode } from "../canvasContext";
-import { canResumeCanvasThread, hotResumeSource } from "@t3tools/shared/canvasGraph";
 import { CanvasCard } from "./CanvasCard";
 import { CanvasPromptComposer } from "./CanvasPromptComposer";
 
@@ -156,17 +154,6 @@ export const PromptNode = memo(function PromptNode({
   const slashCommands = activeEntry?.snapshot
     ? resolveProviderSlashCommandsForCwd(activeEntry.snapshot, canvas.cwd ?? null)
     : EMPTY_SLASH_COMMANDS;
-  const source = imagePrompt
-    ? undefined
-    : hotResumeSource(
-        incoming.map((edge) => ({ edge, source: canvas.nodesById.get(edge.sourceNodeId) })),
-      );
-  const backing = useEnvironmentThread(canvas.environmentId, source?.backingThreadId ?? null);
-  const resume = canResumeCanvasThread(
-    source,
-    backing.data._tag === "Some" ? backing.data.value : undefined,
-    canvas.projectId,
-  );
   const isRunActive = canvas.runningNodes.has(card.id);
   const running = dispatching || isRunActive;
   const stopping = canvas.cancellingNodes.has(card.id);
@@ -258,7 +245,7 @@ export const PromptNode = memo(function PromptNode({
       actions={
         <>
           {!isSent && <CanvasPanelButtons card={card} />}
-          {card.imageAspectRatio ? (
+          {card.imageAspectRatio && (
             <Select
               value={card.imageAspectRatio}
               disabled={!canvas.canEdit || !showEditor || running}
@@ -279,17 +266,6 @@ export const PromptNode = memo(function PromptNode({
                 ))}
               </SelectPopup>
             </Select>
-          ) : (
-            <Badge variant={resume ? "default" : "secondary"}>
-              {source &&
-              (backing.status === "empty" ||
-                backing.status === "cached" ||
-                backing.status === "synchronizing")
-                ? gt`Checking context…`
-                : resume
-                  ? gt`Resume Hot`
-                  : gt`Fresh Scoped`}
-            </Badge>
           )}
         </>
       }

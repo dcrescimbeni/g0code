@@ -4387,7 +4387,6 @@
   "316902c450bb7c62": "Impossible de révoquer les autres clients",
   "316ac452c3c225a4": "Portrait",
   "317762e783657573": [["machines"], " lire et agir"],
-  "3177a863dfa6c81b": "Reprendre la session",
   "3185100fcff5e9b5": "Le commit est actuellement indisponible.",
   "318dd11ac35246e4": "Ouvrir la discussion annexe",
   "318e47cb88f2b022": "Clients sur cette machine",
@@ -13692,7 +13691,6 @@
   "9118979e7d982335": "Prête pour la revue",
   "9119efe941b9fc8c": "Verrouillée",
   "911b93b1f5237e0a": ["Jeton d’agent · ", ["label"]],
-  "912412d8a780bc38": "Vérification du contexte…",
   "912e2ec7f0916961": "en attente",
   "912e399e7987bff4": "Vous avez atteint la limite de profils. Supprimez un profil ou importez dans un profil existant.",
   "912fa18b4e5bb780": "Rouvrir",
@@ -23853,7 +23851,6 @@
     ]
   ],
   "fc3b6bf340ccc47b": "Chemin de l’espace de travail",
-  "fc3b7d0c33293d22": "Nouvelle session avec contexte sélectionné",
   "fc41173bcd7495a4": "Part",
   "fc4d22d805be5987": "Compte",
   "fc504215ae399b8d": "Récupérer le statut du navigateur d’aperçu",
