@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type {
   CanvasBoard,
   CanvasNode,
@@ -33,10 +35,12 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { useClientSettings } from "~/hooks/useSettings";
 import { CanvasActivityDot, CanvasBoardIndicator, useCanvasActivity } from "./CanvasActivity";
+import { CanvasProjectIcon } from "./CanvasProjectIcon";
 import { canvasBoardKey } from "./canvasUnread";
 import { CanvasTitleInput } from "./CanvasTitleInput";
 import { Input } from "~/components/ui/input";
@@ -53,6 +57,9 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { canvasEnvironment } from "~/state/canvas";
+import { useProjects } from "~/state/entities";
+import { projectIconFallbacksByKeyAtom } from "~/state/projects";
+import { environmentServerConfigsAtom } from "~/state/server";
 
 import { CanvasPinButton, type TogglePin } from "./CanvasPinButton";
 import {
@@ -324,10 +331,28 @@ export function CanvasSidebar({
   const canCreateCanvas = useAtomValue(canvasEnvironment.create.permissionAtom(environmentId));
   const activity = useCanvasActivity(gt`All canvases`, canvasBoardKey(environmentId, board.id));
   const boardsResult = useAtomValue(canvasEnvironment.list({ environmentId, input: {} }));
+  const projects = useProjects();
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const projectIconFallbacksByKey = useAtomValue(projectIconFallbacksByKeyAtom(groupingSettings));
+  const scratchWorkspaceRoot = serverConfigs.get(environmentId)?.scratchWorkspaceRoot;
+  const projectById = new Map(
+    projects
+      .filter((entry) => entry.environmentId === environmentId)
+      .map((entry) => [entry.id, entry] as const),
+  );
   const otherBoards = (AsyncResult.getOrElse(boardsResult, () => null)?.boards ?? [])
     .filter((entry) => entry.id !== board.id)
     .slice(0, 8);
 
+  const outlineScroll = useRef(0);
+  const restoreOutlineScroll = (element: HTMLDivElement | null) => {
+    if (!element) return;
+    element.scrollTop = outlineScroll.current;
+    return () => {
+      outlineScroll.current = element.scrollTop;
+    };
+  };
   const [editingThread, setEditingThread] = useState<CanvasNodeId>();
   const [expandedThreads, setExpandedThreads] = useState<ReadonlySet<CanvasNodeId>>(
     () => new Set(threads[0] ? [threads[0].id] : []),
@@ -460,7 +485,7 @@ export function CanvasSidebar({
   };
 
   const renderTitleMenu = (compact: boolean) => (
-    <div className={cn("min-w-0 flex-1 px-1.5 py-1", compact && "max-w-44")}>
+    <div className={cn("min-w-0 flex-1 px-1.5", !compact && "py-1")}>
       <div className="flex items-center gap-1 text-xs font-semibold text-foreground">
         {canRename ? (
           <CanvasTitleInput
@@ -499,24 +524,36 @@ export function CanvasSidebar({
                   <MenuGroupLabel>
                     <T>Switch canvas</T>
                   </MenuGroupLabel>
-                  {otherBoards.map((other) => (
-                    <MenuItem
-                      key={other.id}
-                      onClick={() => {
-                        void navigate({
-                          to: "/canvas/$environmentId/$canvasId",
-                          params: { environmentId, canvasId: other.id },
-                        });
-                      }}
-                    >
-                      <LayoutGridIcon />
-                      <span className="min-w-0 flex-1 truncate">{other.title}</span>
-                      <CanvasBoardIndicator environmentId={environmentId} board={other} />
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {other.nodeCount}
-                      </span>
-                    </MenuItem>
-                  ))}
+                  {otherBoards.map((other) => {
+                    const otherProject = projectById.get(other.projectId) ?? null;
+                    const otherIsScratch =
+                      otherProject !== null && isScratchProject(otherProject, scratchWorkspaceRoot);
+                    return (
+                      <MenuItem
+                        key={other.id}
+                        onClick={() => {
+                          void navigate({
+                            to: "/canvas/$environmentId/$canvasId",
+                            params: { environmentId, canvasId: other.id },
+                          });
+                        }}
+                      >
+                        <CanvasProjectIcon
+                          project={otherIsScratch ? null : otherProject}
+                          fallbackProjects={projectIconFallbacksByKey.get(
+                            `${environmentId}:${other.projectId}`,
+                          )}
+                          isScratch={otherIsScratch}
+                          className="size-4 shrink-0"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{other.title}</span>
+                        <CanvasBoardIndicator environmentId={environmentId} board={other} />
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {other.nodeCount}
+                        </span>
+                      </MenuItem>
+                    );
+                  })}
                 </MenuGroup>
               </>
             )}
@@ -543,16 +580,16 @@ export function CanvasSidebar({
     </div>
   );
 
-  const topOffsetClass = electron ? "top-[var(--workspace-topbar-height)]" : "top-3";
+  const panelClass = cn(
+    "pointer-events-auto absolute left-3 z-30 flex w-[min(17.5rem,calc(100%-1.5rem))] rounded-xl border border-border bg-card/95 backdrop-blur-md",
+    electron ? "top-[var(--workspace-topbar-height)]" : "top-3",
+  );
 
   if (!open) {
     return (
       <div
         data-canvas-sidebar="collapsed"
-        className={cn(
-          "pointer-events-auto absolute left-3 z-20 flex items-center gap-1 rounded-xl border border-border bg-card/95 px-1.5 py-1 shadow-lg backdrop-blur-md",
-          topOffsetClass,
-        )}
+        className={cn(panelClass, "items-center gap-1 px-1.5 py-1 shadow-lg")}
       >
         <SharedTooltipTrigger
           label={activity.tooltip}
@@ -807,12 +844,9 @@ export function CanvasSidebar({
     <aside
       data-canvas-sidebar="expanded"
       aria-label={gt`Canvas navigation`}
-      className={cn(
-        "pointer-events-auto absolute bottom-3 left-3 z-20 flex w-[min(17.5rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-md",
-        topOffsetClass,
-      )}
+      className={cn(panelClass, "bottom-3 flex-col overflow-hidden shadow-xl")}
     >
-      <header className="shrink-0 border-b border-border p-2">
+      <header className="shrink-0 border-b border-border px-1.5 pt-1 pb-2">
         <div className="flex items-center justify-between">
           <Button
             size="sm"
@@ -867,6 +901,7 @@ export function CanvasSidebar({
           <span className="text-xs text-muted-foreground tabular-nums">{threads.length}</span>
         </div>
         <div
+          ref={restoreOutlineScroll}
           className="min-h-0 flex-1 overflow-y-auto px-1.5 py-2"
           onMouseLeave={() => onHoverThread(undefined)}
         >

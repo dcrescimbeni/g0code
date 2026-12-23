@@ -7,6 +7,7 @@ import {
   EllipsisIcon,
   LayoutGridIcon,
   ListIcon,
+  MessageSquareDashedIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -31,11 +32,13 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/compone
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
+import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { CanvasActivityDot } from "./CanvasActivity";
+import { CanvasProjectIcon } from "./CanvasProjectIcon";
 import { canvasBoardKey, canvasBoardTone } from "./canvasUnread";
 import { useUiStateStore } from "~/uiStateStore";
 import { Spinner } from "~/components/ui/spinner";
@@ -43,13 +46,12 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import {
   filterAndSortCanvasHubEntries,
-  type CanvasHubEntry,
   type CanvasHubProjectOption,
   type CanvasHubSort,
   type CanvasHubViewMode,
 } from "./canvasHub";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
-import { useCanvasHub } from "./useCanvasHub";
+import { useCanvasHub, type CanvasHubEntryWithProject } from "./useCanvasHub";
 import { useCreateCanvas } from "./useCreateCanvas";
 
 const VIEW_MODE_STORAGE_KEY = "t3code:canvas-hub:view-mode";
@@ -143,10 +145,12 @@ function CanvasHubItem({
   entry,
   viewMode,
   showEnvironment,
+  deferIcon,
 }: {
-  readonly entry: CanvasHubEntry;
+  readonly entry: CanvasHubEntryWithProject;
   readonly viewMode: CanvasHubViewMode;
   readonly showEnvironment: boolean;
+  readonly deferIcon: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -294,7 +298,13 @@ function CanvasHubItem({
     return (
       <li className="group/canvas-card relative flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:border-foreground/20 hover:bg-accent/35">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background/80 text-muted-foreground">
-          <LayoutGridIcon className="size-4" aria-hidden />
+          <CanvasProjectIcon
+            project={entry.project}
+            fallbackProjects={entry.projectIconFallbacks}
+            isScratch={entry.isScratch}
+            className="size-4 shrink-0"
+            defer={deferIcon}
+          />
         </div>
         {draftTitle !== undefined ? (
           renameForm
@@ -345,18 +355,32 @@ function CanvasHubItem({
           <span className="absolute right-2 top-2 inline-flex rounded-full bg-card">{pill}</span>
         )}
       </div>
-      <div className="flex items-start gap-2 p-3">
+      <div className="p-3">
         {draftTitle !== undefined ? (
           renameForm
         ) : (
-          <Link
-            to="/canvas/$environmentId/$canvasId"
-            params={{ environmentId: entry.environmentId, canvasId: entry.board.id }}
-            className={cn(HUB_LINK, "rounded-xl")}
-          >
-            <div className="truncate text-sm font-medium text-foreground">{entry.board.title}</div>
+          <>
+            <div className="flex items-center gap-1.5">
+              <Link
+                to="/canvas/$environmentId/$canvasId"
+                params={{ environmentId: entry.environmentId, canvasId: entry.board.id }}
+                className={cn(HUB_LINK, "truncate rounded-xl text-sm font-medium text-foreground")}
+              >
+                {entry.board.title}
+              </Link>
+              {actionsMenu}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="min-w-0 truncate">{locationLabel}</span>
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <CanvasProjectIcon
+                  project={entry.project}
+                  fallbackProjects={entry.projectIconFallbacks}
+                  isScratch={entry.isScratch}
+                  className="size-3 shrink-0"
+                  defer={deferIcon}
+                />
+                <span className="truncate">{locationLabel}</span>
+              </span>
               <span aria-hidden>·</span>
               <span className="shrink-0 tabular-nums">{cardCountLabel}</span>
               {updatedLabel && (
@@ -366,9 +390,8 @@ function CanvasHubItem({
                 </>
               )}
             </div>
-          </Link>
+          </>
         )}
-        {actionsMenu}
       </div>
     </li>
   );
@@ -657,14 +680,15 @@ export function CanvasesHubPage() {
                 aria-pressed={effectiveProjectKey === noProjectOption.key}
                 onClick={() => setSelectedProjectKey(noProjectOption.key)}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
                   effectiveProjectKey === noProjectOption.key
                     ? "bg-accent text-accent-foreground"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >
-                <CanvasActivityDot tone={noProjectOption.tone} />
+                <MessageSquareDashedIcon className="size-3.5 shrink-0" aria-hidden />
                 {noProjectOption.title}
+                <CanvasActivityDot tone={noProjectOption.tone} />
               </button>
             )}
             {projectOptions.map((project) => {
@@ -676,14 +700,20 @@ export function CanvasesHubPage() {
                   aria-pressed={isActive}
                   onClick={() => setSelectedProjectKey(project.key)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
                     isActive
                       ? "bg-accent text-accent-foreground"
                       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                   )}
                 >
-                  <CanvasActivityDot tone={project.tone} />
+                  <ProjectFavicon
+                    project={project.project}
+                    fallbackProjects={project.projectIconFallbacks}
+                    className="size-3.5 shrink-0"
+                    defer={projectOptions.length > 6}
+                  />
                   {project.title}
+                  <CanvasActivityDot tone={project.tone} />
                 </button>
               );
             })}
@@ -784,6 +814,7 @@ export function CanvasesHubPage() {
                   entry={entry}
                   viewMode="list"
                   showEnvironment={showEnvironment}
+                  deferIcon={visibleEntries.length > 6}
                 />
               ))}
             </ul>
@@ -798,6 +829,7 @@ export function CanvasesHubPage() {
                   entry={entry}
                   viewMode="grid"
                   showEnvironment={showEnvironment}
+                  deferIcon={visibleEntries.length > 6}
                 />
               ))}
             </ul>

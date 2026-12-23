@@ -1,8 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { FolderIcon, LayoutGridIcon, MessageSquareDashedIcon, PlusIcon } from "lucide-react";
+import { LayoutGridIcon, MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { cn } from "~/lib/utils";
+import { ProjectFavicon } from "../ProjectFavicon";
 import { CanvasActivityDot } from "../canvas/CanvasActivity";
 import { filterAndSortCanvasHubEntries } from "../canvas/canvasHub";
 import { SidebarCanvasRow } from "../canvas/SidebarCanvasRow";
@@ -102,7 +103,12 @@ export function CanvasSidebarContent() {
                           : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
                       )}
                     >
-                      <FolderIcon className="size-4 shrink-0" aria-hidden />
+                      <ProjectFavicon
+                        project={project.project}
+                        fallbackProjects={project.projectIconFallbacks}
+                        className="size-4 shrink-0"
+                        defer={projectOptions.length > 6}
+                      />
                       <span className="min-w-0 flex-1 truncate">{project.title}</span>
                       <CanvasActivityDot tone={project.tone} />
                       <span className="shrink-0 rounded-sm bg-sidebar-row-active px-1.5 text-xs text-sidebar-muted-foreground tabular-nums">
@@ -120,11 +126,15 @@ export function CanvasSidebarContent() {
         </h3>
         {recent.length ? (
           <ul>
-            {recent.map(({ key, environmentId, board }) => (
+            {recent.map((entry) => (
               <SidebarCanvasRow
-                key={key}
-                environmentId={environmentId}
-                board={board}
+                key={entry.key}
+                environmentId={entry.environmentId}
+                board={entry.board}
+                project={entry.project}
+                projectIconFallbacks={entry.projectIconFallbacks}
+                isScratch={entry.isScratch}
+                deferIcon={recent.length > 6}
                 onOpen={close}
               />
             ))}

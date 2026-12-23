@@ -2724,9 +2724,6 @@ function CanvasSurface({
       }}
     >
       <div className="relative flex min-h-0 flex-1">
-        {isElectron && (
-          <div aria-hidden className="drag-region absolute inset-x-0 top-0 z-10 h-9" />
-        )}
         <div
           ref={(element) => {
             surface.current = element;
@@ -2750,6 +2747,9 @@ function CanvasSurface({
             setCardSelection();
           }}
         >
+          {isElectron && (
+            <div aria-hidden className="drag-region absolute inset-x-0 top-0 z-10 h-9" />
+          )}
           <ReactFlow
             nodes={nodes}
             edges={edges}

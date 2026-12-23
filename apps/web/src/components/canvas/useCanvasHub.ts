@@ -4,7 +4,7 @@ import {
   buildCanvasHubProjectOptions,
   NO_PROJECT_CANVAS_KEY,
   type CanvasHubEntry,
-  type CanvasHubProjectOption,
+  type CanvasHubRealProjectOption,
   type CanvasHubScratchProjectOption,
 } from "./canvasHub";
 import { summarizeCanvasActivity, type CanvasTone } from "./canvasUnread";
@@ -12,16 +12,38 @@ import { useCanvasCreationEnvironments, useScratchCanvasEnvironmentId } from "./
 import { groupBy } from "effect/Array";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import type { ProjectFaviconProject } from "~/components/ProjectFavicon";
+import { useClientSettings } from "~/hooks/useSettings";
 import { canvasBoardsStateByEnvironment } from "~/state/canvas";
 import { useProjects } from "~/state/entities";
 import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
+import { projectIconFallbacksByKeyAtom } from "~/state/projects";
 import { environmentServerConfigsAtom } from "~/state/server";
 import { useUiStateStore } from "~/uiStateStore";
 
-export type CanvasHubProjectOptionWithTone = CanvasHubProjectOption & {
+const EMPTY_PROJECT_ICON_FALLBACKS: ReadonlyArray<ProjectFaviconProject> = [];
+
+export type CanvasHubEntryWithProject = CanvasHubEntry & {
+  readonly isScratch: boolean;
+  readonly project: ProjectFaviconProject | null;
+  readonly projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
+};
+
+export type CanvasHubRealProjectOptionWithTone = CanvasHubRealProjectOption & {
+  readonly project: ProjectFaviconProject;
+  readonly projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   readonly tone: CanvasTone;
 };
+
+export type CanvasHubScratchProjectOptionWithTone = CanvasHubScratchProjectOption & {
+  readonly tone: CanvasTone;
+};
+
+export type CanvasHubProjectOptionWithTone =
+  | CanvasHubRealProjectOptionWithTone
+  | CanvasHubScratchProjectOptionWithTone;
 
 export function useCanvasHub() {
   const gt = useGT();
@@ -31,6 +53,9 @@ export function useCanvasHub() {
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const canvasCreationEnvironments = useCanvasCreationEnvironments();
   const scratchCanvasEnvironmentId = useScratchCanvasEnvironmentId();
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const projectIconFallbacksByKey = useAtomValue(projectIconFallbacksByKeyAtom(groupingSettings));
+  const seenBoards = useUiStateStore((state) => state.canvasBoardSeenAtByKey);
 
   const { entries: rawBoards, loading } = useAtomValue(
     canvasBoardsStateByEnvironment(JSON.stringify(connectedEnvironmentIds)),
@@ -55,7 +80,7 @@ export function useCanvasHub() {
     );
   };
 
-  const entries: CanvasHubEntry[] = rawBoards.map(({ environmentId, board }) => {
+  const entries: CanvasHubEntryWithProject[] = rawBoards.map(({ environmentId, board }) => {
     const physicalKey = scopedProjectKey(scopeProjectRef(environmentId, board.projectId));
     const project = projectByKey.get(physicalKey);
     const scratch = isScratchKey(physicalKey);
@@ -66,6 +91,13 @@ export function useCanvasHub() {
       board,
       projectKey: scratch ? NO_PROJECT_CANVAS_KEY : physicalKey,
       projectTitle: scratch ? gt`No project` : (project?.title ?? gt`Unknown project`),
+      isScratch: scratch,
+      project: !scratch && project ? project : null,
+      projectIconFallbacks:
+        !scratch && project
+          ? (projectIconFallbacksByKey.get(`${environmentId}:${board.projectId}`) ??
+            EMPTY_PROJECT_ICON_FALLBACKS)
+          : EMPTY_PROJECT_ICON_FALLBACKS,
     };
   });
 
@@ -84,17 +116,21 @@ export function useCanvasHub() {
       canCreate: canvasCreationEnvironments.includes(project.environmentId),
     }));
 
-  const seenBoards = useUiStateStore((state) => state.canvasBoardSeenAtByKey);
   const byProject = groupBy(entries, (entry) => entry.projectKey);
-  const projectOptions = buildCanvasHubProjectOptions(nonArchivedProjects, entries).map(
-    (project) => ({
-      ...project,
-      tone: summarizeCanvasActivity(byProject[project.key] ?? [], seenBoards).tone,
-    }),
-  );
+  const projectOptions: CanvasHubRealProjectOptionWithTone[] = buildCanvasHubProjectOptions(
+    nonArchivedProjects,
+    entries,
+  ).map((option) => ({
+    ...option,
+    project: projectByKey.get(option.key)!,
+    projectIconFallbacks:
+      projectIconFallbacksByKey.get(`${option.environmentId}:${option.projectId}`) ??
+      EMPTY_PROJECT_ICON_FALLBACKS,
+    tone: summarizeCanvasActivity(byProject[option.key] ?? [], seenBoards).tone,
+  }));
 
   const noProjectBoards = byProject[NO_PROJECT_CANVAS_KEY] ?? [];
-  const noProjectOption: (CanvasHubScratchProjectOption & { readonly tone: CanvasTone }) | null =
+  const noProjectOption: CanvasHubScratchProjectOptionWithTone | null =
     noProjectBoards.length > 0 || scratchCanvasEnvironmentId !== null
       ? {
           key: NO_PROJECT_CANVAS_KEY,

@@ -32,6 +32,14 @@
     opacity 120ms ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  [data-canvas-surface]
+    .react-flow__node:not(:hover, :focus-within, .selected)
+    .react-flow__handle:not(.connectingfrom, .connectingto) {
+    opacity: 0;
+  }
+}
+
 [data-canvas-surface] .react-flow__handle[data-canvas-handle-passive] {
   opacity: 0;
 }

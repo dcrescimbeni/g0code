@@ -46,14 +46,14 @@ function compareIsoDesc(a: string, b: string) {
   return a === b ? 0 : a < b ? 1 : -1;
 }
 
-export function filterAndSortCanvasHubEntries(
-  entries: readonly CanvasHubEntry[],
+export function filterAndSortCanvasHubEntries<T extends CanvasHubEntry>(
+  entries: readonly T[],
   options: {
     readonly projectKey: string | null;
     readonly query: string;
     readonly sort: CanvasHubSort;
   },
-): CanvasHubEntry[] {
+): T[] {
   const normalizedQuery = options.query.trim().toLowerCase();
   const filtered = entries.filter((entry) => {
     if (options.projectKey !== null && entry.projectKey !== options.projectKey) return false;

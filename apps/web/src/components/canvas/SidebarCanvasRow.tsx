@@ -2,23 +2,33 @@ import { CanvasBoardIndicator } from "./CanvasActivity";
 import type { CanvasBoard, EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { EllipsisIcon, LayoutGridIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { memo, useState } from "react";
 
+import type { ProjectFaviconProject } from "~/components/ProjectFavicon";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 
+import { CanvasProjectIcon } from "./CanvasProjectIcon";
 import { useCanvasBoardActions } from "./useCanvasBoardActions";
 
 export const SidebarCanvasRow = memo(function SidebarCanvasRow({
   environmentId,
   board,
+  project = null,
+  projectIconFallbacks,
+  isScratch = false,
+  deferIcon = false,
   onOpen,
 }: {
   environmentId: EnvironmentId;
   board: CanvasBoard;
-  onOpen?: () => void;
+  project?: ProjectFaviconProject | null | undefined;
+  projectIconFallbacks?: ReadonlyArray<ProjectFaviconProject> | undefined;
+  isScratch?: boolean | undefined;
+  deferIcon?: boolean | undefined;
+  onOpen?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const actions = useCanvasBoardActions(environmentId, board);
@@ -34,7 +44,14 @@ export const SidebarCanvasRow = memo(function SidebarCanvasRow({
           className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[status=active]:bg-sidebar-row-active data-[status=active]:font-medium"
           onClick={onOpen}
         >
-          <LayoutGridIcon className="size-4 shrink-0 text-sidebar-muted-foreground" aria-hidden />
+          <CanvasProjectIcon
+            project={project}
+            fallbackProjects={projectIconFallbacks}
+            isScratch={isScratch}
+            className="size-4 shrink-0"
+            fallbackClassName="text-sidebar-muted-foreground"
+            defer={deferIcon}
+          />
           <span className="min-w-0 flex-1 truncate">{board.title}</span>
           <CanvasBoardIndicator environmentId={environmentId} board={board} />
           <span
