@@ -111,13 +111,13 @@ describe("DesktopUpdates", () => {
         <feed xmlns="http://www.w3.org/2005/Atom">
           <entry>
             <updated>2026-12-20T12:00:00Z</updated>
-            <link rel="alternate" type="text/html" href="https://github.com/dcrescimbeni/t3code/releases/tag/v0.1.1-alpha"/>
+            <link rel="alternate" type="text/html" href="https://github.com/dcrescimbeni/g0code/releases/tag/v0.1.1-alpha"/>
             <title>g0 0.1.1-alpha</title>
             <content type="html">&lt;ul&gt;&lt;li&gt;fix: canvas zoom&lt;/li&gt;&lt;/ul&gt;</content>
           </entry>
           <entry>
             <updated>2026-12-19T12:00:00Z</updated>
-            <link rel="alternate" type="text/html" href="https://github.com/dcrescimbeni/t3code/releases/tag/v0.2.0-preview.20261219.1"/>
+            <link rel="alternate" type="text/html" href="https://github.com/dcrescimbeni/g0code/releases/tag/v0.2.0-preview.20261219.1"/>
             <title>v0.2.0-preview.20261219.1</title>
           </entry>
         </feed>`;
@@ -148,7 +148,7 @@ describe("DesktopUpdates", () => {
 
           const result = yield* updates.check("menu");
           assert.isTrue(result.checked);
-          assert.equal(requestedUrl, "https://github.com/dcrescimbeni/t3code/releases.atom");
+          assert.equal(requestedUrl, "https://github.com/dcrescimbeni/g0code/releases.atom");
           assert.equal(result.state.status, "manual");
           assert.equal(result.state.availableVersion, "0.1.1-alpha");
           assert.isFalse(result.state.enabled);

@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
 
-export const DESKTOP_RELEASE_REPOSITORY = "dcrescimbeni/t3code";
+export const DESKTOP_RELEASE_REPOSITORY = "dcrescimbeni/g0code";
 export const DESKTOP_RELEASES_PAGE_URL = `https://github.com/${DESKTOP_RELEASE_REPOSITORY}/releases`;
 export const DESKTOP_RELEASES_FEED_URL = `${DESKTOP_RELEASES_PAGE_URL}.atom`;
 

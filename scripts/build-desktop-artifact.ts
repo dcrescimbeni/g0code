@@ -4207,7 +4207,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     description:
       "g0 Code Canvas lets you branch from an agent's answer and compare approaches side by side. Bring an existing thread onto the canvas or start a new one. Use your existing coding agents to review changes and run commands in your projects.",
     license: "MIT",
-    homepage: "https://github.com/dcrescimbeni/t3code",
+    homepage: "https://github.com/dcrescimbeni/g0code",
     author: "g0 Code Canvas contributors",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(
